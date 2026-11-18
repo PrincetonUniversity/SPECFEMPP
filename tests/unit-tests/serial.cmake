@@ -286,6 +286,28 @@ specfem_add_script_test(SubviewDeviceDebug.InvalidSelection
   "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
   120 "layout subview coordinate out of bounds")
 
+specfem_add_test(hierarchical_layout_tile_tests
+  SOURCES experimental/layout/tile_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_tile_debug_tests
+  SOURCES experimental/layout/tile_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_tile_device_abort
+  SOURCES experimental/layout/tile_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(TileDeviceDebug.InvalidCoordinate
+  hierarchical_layout_tile_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout tile coordinate out of bounds")
 
 specfem_add_test(fortranio_test
   SOURCES   fortran_io/fortranio_tests.cpp
