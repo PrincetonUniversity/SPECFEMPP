@@ -261,7 +261,30 @@ specfem_add_test(hierarchical_layout_transform_device_abort
 specfem_add_script_test(TransformDeviceDebug.InvalidCoordinate
   hierarchical_layout_transform_device_abort
   "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
-  120)
+  120 "layout transformed coordinate out of bounds")
+
+specfem_add_test(hierarchical_layout_subview_tests
+  SOURCES experimental/layout/subview_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_subview_debug_tests
+  SOURCES experimental/layout/subview_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_subview_device_abort
+  SOURCES experimental/layout/subview_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(SubviewDeviceDebug.InvalidSelection
+  hierarchical_layout_subview_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout subview coordinate out of bounds")
 
 
 specfem_add_test(fortranio_test
