@@ -7,7 +7,7 @@
 #define NDEBUG
 #endif
 #endif
-#include "specfem/experimental/layout/kokkos.hpp"
+#include "specfem/experimental/layout/physical.hpp"
 #include "specfem/experimental/layout/tile.hpp"
 #include <limits>
 #include <utility>
@@ -427,7 +427,58 @@ void construct_layout() {
   const std::size_t tile = 0;
   [[maybe_unused]] const auto invalid =
       mapping.offset(hl::make_tuple(hl::make_tuple(hl::c<7>, tile), 1));
+#elif LAYOUT_COMPILE_CASE >= 84 && LAYOUT_COMPILE_CASE <= 96
+  const auto mapping = padded_2d();
+  using V = hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace>;
+  const V root("root", mapping);
+  const auto identity = hl::permute<hl::ModePath<>, 0, 1>(root);
+  const auto full = hl::subview(root, hl::all, hl::all);
+  const hl::ManagedView<const int, decltype(mapping), Kokkos::HostSpace>
+      readonly(root);
+#if LAYOUT_COMPILE_CASE == 84
+  hl::fill(readonly, 1);
+#elif LAYOUT_COMPILE_CASE == 85
+  hl::deep_copy(readonly, root);
+#elif LAYOUT_COMPILE_CASE == 86
+  hl::ManagedView<float, decltype(mapping), Kokkos::HostSpace> floats("floats",
+                                                                      mapping);
+  hl::deep_copy(root, floats);
+#elif LAYOUT_COMPILE_CASE == 87
+  (void)hl::create_mirror_view(identity);
+#elif LAYOUT_COMPILE_CASE == 88
+  hl::fill(identity, 1);
+#elif LAYOUT_COMPILE_CASE == 89
+  hl::deep_copy(root, identity);
+#elif LAYOUT_COMPILE_CASE == 90
+  hl::deep_copy(identity, root);
+#elif LAYOUT_COMPILE_CASE == 91
+  (void)hl::create_mirror_view(full);
+#elif LAYOUT_COMPILE_CASE == 92
+  hl::fill(full, 1);
+#elif LAYOUT_COMPILE_CASE == 93
+  hl::deep_copy(root, full);
+#elif LAYOUT_COMPILE_CASE == 94
+  hl::deep_copy(full, root);
+#elif LAYOUT_COMPILE_CASE == 95
+  const auto flat = hl::make_layout(hl::make_tuple(4), hl::make_tuple(1));
+  const auto nested = hl::make_layout(hl::make_tuple(hl::make_tuple(2, 2)),
+                                      hl::make_tuple(hl::make_tuple(1, 2)));
+  hl::ManagedView<int, decltype(flat), Kokkos::HostSpace> a("a", flat);
+  hl::ManagedView<int, decltype(nested), Kokkos::HostSpace> b("b", nested);
+  hl::deep_copy(a, b);
 #else
+  const auto transformed_mapping = hl::permute<hl::ModePath<>, 0, 1>(mapping);
+  const auto transformed =
+      hl::make_view(root.flat_storage().data(), 64, transformed_mapping);
+  (void)hl::create_mirror_view(transformed);
+#endif
+#else
+  const auto physical_mapping = padded();
+  const hl::ManagedView<int, decltype(physical_mapping), Kokkos::HostSpace>
+      physical("control", physical_mapping);
+  auto mirror = hl::create_mirror_view(physical);
+  hl::fill(mirror, 1);
+  hl::deep_copy(physical, mirror);
   [[maybe_unused]] const auto mapping =
       hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<2>, 3)),
                       hl::make_tuple(hl::make_tuple(hl::c<1>, 2)));
