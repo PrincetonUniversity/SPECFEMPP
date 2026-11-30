@@ -20,6 +20,11 @@ specfem_add_test(displacement_newmark_2d_tests
   LIBRARIES ${DISPLACEMENT_TEST_LIBS}
 )
 
+specfem_add_test(backward_reconstruction_tests
+  SOURCES   backward_reconstruction/backward_reconstruction_tests.cpp
+  LIBRARIES ${DISPLACEMENT_TEST_LIBS} specfem::io
+)
+
 # Multi-minute wall clock (full explicit reference runs + implicit solves), and the
 # whole body is behind #ifdef SPECFEM_ENABLE_TRILINOS -- see the note in
 # tests/unit-tests/serial.cmake. Exclude locally with `ctest -LE TRILINOS`, which
