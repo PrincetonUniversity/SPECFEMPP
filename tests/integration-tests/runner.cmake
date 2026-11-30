@@ -6,9 +6,11 @@
 
 # The injection section runs the cases with the plane-wave example plugin. They
 # need a built plugin, so they are registered only when this names one; the Jenkins
-# plugin pipeline (.jenkins/plugin_checks.gvy) sets it.
+# plugin pipeline (.jenkins/plugin_checks.gvy) sets it. The explicit_solver
+# section's injection cases use the in-tree FK plugin (target fk_injection)
+# instead, and are skipped at run time when it is not built.
 set(SPECFEM_INJECTION_TEST_PLUGIN "" CACHE FILEPATH
-  "Built plane-wave injection plugin (libplane_wave.so); enables the injection tests")
+  "Built plane-wave injection plugin (libplane_wave.so); enables the injection section")
 
 set(_tests_yaml ${CMAKE_CURRENT_SOURCE_DIR}/configurations/tests.yaml)
 # Re-run CMake configure when the yaml changes so new cases and sizes are picked up.
@@ -52,6 +54,7 @@ foreach(_section IN LISTS _runner_sections)
   set(_section_definitions "")
   set(_section_options "")
   set(_section_enabled TRUE)
+  set(_section_plugin_target "")
 
   if(_section STREQUAL "injection")
     if(NOT SPECFEM_INJECTION_TEST_PLUGIN)
@@ -67,6 +70,10 @@ foreach(_section IN LISTS _runner_sections)
       # second label would be silently dropped.
       set(_section_options LABELS injection_e2e TIMEOUT 1200)
     endif()
+  elseif(_section STREQUAL "explicit_solver" AND TARGET fk_injection)
+    set(_section_plugin_target fk_injection)
+    list(APPEND _section_definitions
+      "SPECFEM_INJECTION_TEST_PLUGIN=\"$<TARGET_FILE:fk_injection>\"")
   endif()
 
   if(_section_enabled)
@@ -82,7 +89,8 @@ foreach(_section IN LISTS _runner_sections)
         ${_section_definitions})
 
       if(nproc EQUAL 1)
-        specfem_add_test(${_section}_tests
+        set(_target ${_section}_tests)
+        specfem_add_test(${_target}
           NO_UNITY
           ${_section_options}
           SOURCES     runner.cpp common.cpp
@@ -98,7 +106,8 @@ foreach(_section IN LISTS _runner_sections)
         foreach(_case IN LISTS _runner_cases_${_section}_${nproc})
           list(APPEND _param_cases "Runner.Run/${_case}")
         endforeach()
-        specfem_add_test(${_section}_tests_mpi${nproc}
+        set(_target ${_section}_tests_mpi${nproc})
+        specfem_add_test(${_target}
           NO_UNITY
           MPI_RANKS   ${nproc}
           ${_section_options}
@@ -109,6 +118,10 @@ foreach(_section IN LISTS _runner_sections)
         )
       else()
         message(STATUS "${_section} tests on ${nproc} processes skipped: MPI is disabled")
+        continue()
+      endif()
+      if(_section_plugin_target)
+        add_dependencies(${_target} ${_section_plugin_target})
       endif()
     endforeach()
   endif()
