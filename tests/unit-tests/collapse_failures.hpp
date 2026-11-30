@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace specfem_test {
 
@@ -16,7 +17,8 @@ namespace specfem_test {
  * Use through COLLAPSE_FAILURES(message), which behaves like
  * SCOPED_TRACE(message). Assertions inside the scope are ordinary EXPECT_* /
  * ASSERT_* calls; on scope exit the first failure is re-reported (same file,
- * line and type) with the total count.
+ * line and type) with the total count. Results that are not failures, such as
+ * GTEST_SKIP(), are passed through unchanged.
  */
 class CollapseFailures {
 public:
@@ -32,6 +34,10 @@ public:
     // previous reporter before reporting the summary.
     trace_.reset();
     interceptor_.reset();
+    for (const auto &result : passed_through_) {
+      GTEST_MESSAGE_AT_(result.file_name(), result.line_number(),
+                        result.message(), result.type());
+    }
     if (!first_) {
       return;
     }
@@ -57,6 +63,7 @@ private:
     void
     ReportTestPartResult(const ::testing::TestPartResult &result) override {
       if (!result.failed()) {
+        owner_.passed_through_.push_back(result);
         return;
       }
       if (owner_.number_of_failures_++ == 0) {
@@ -72,6 +79,7 @@ private:
   int line_;
   std::size_t number_of_failures_ = 0;
   std::optional<::testing::TestPartResult> first_;
+  std::vector<::testing::TestPartResult> passed_through_;
   std::unique_ptr<Interceptor> interceptor_;
   std::optional<::testing::ScopedTrace> trace_;
 };

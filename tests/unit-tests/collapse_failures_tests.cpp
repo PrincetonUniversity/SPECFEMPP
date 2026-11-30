@@ -75,3 +75,32 @@ TEST(CollapseFailures, TraceAppearsOnce) {
   EXPECT_EQ(message.find("unique-trace-label", first + 1), std::string::npos)
       << message;
 }
+
+TEST(CollapseFailures, SkipPassesThrough) {
+  ::testing::TestPartResultArray results;
+  {
+    ::testing::ScopedFakeTestPartResultReporter reporter(
+        ::testing::ScopedFakeTestPartResultReporter::
+            INTERCEPT_ONLY_CURRENT_THREAD,
+        &results);
+    [] {
+      COLLAPSE_FAILURES("scope");
+      GTEST_SKIP() << "skipped inside the scope";
+    }();
+  }
+  ASSERT_EQ(results.size(), 1);
+  EXPECT_TRUE(results.GetTestPartResult(0).skipped());
+}
+
+TEST(CollapseFailures, AnyAssertionKind) {
+  EXPECT_NONFATAL_FAILURE(
+      {
+        COLLAPSE_FAILURES("scope");
+        for (int i = 0; i < 2; ++i) {
+          EXPECT_TRUE(i < 0);
+          EXPECT_STREQ("a", "b");
+          ADD_FAILURE() << "manual";
+        }
+      },
+      "6 failure(s)");
+}
