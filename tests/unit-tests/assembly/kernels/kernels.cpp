@@ -1,5 +1,5 @@
+#include "../../collapse_failures.hpp"
 #include "../../io/layout_oracle.hpp"
-#include "../../mismatch_recorder.hpp"
 #include "../test_fixture/test_fixture.hpp"
 #include "specfem/datatype.hpp"
 #include "specfem/element.hpp"
@@ -518,36 +518,35 @@ TEST_F(Assembly2D, kernels_io_layout) {
                 specfem_test::layout_oracle::read_npy_raw<type_real>(group + n +
                                                                      ".npy");
             check_shape(raw, n);
-            specfem_test::MismatchRecorder mismatches;
+            COLLAPSE_FAILURES(n);
             for (int e = 0; e < nelem; ++e)
               for (std::size_t iz = 0; iz < ngllz; ++iz)
                 for (std::size_t ix = 0; ix < ngllx; ++ix)
-                  mismatches.near(
+                  EXPECT_NEAR(
                       raw.at({ std::size_t(e), iz, ix }),
-                      assembly.mesh.h_coord(c, element_range(e), iz, ix), 1e-4,
-                      e, iz, ix);
-            EXPECT_TRUE(mismatches.result()) << n;
+                      assembly.mesh.h_coord(c, element_range(e), iz, ix), 1e-4)
+                      << "(" << e << ", " << iz << ", " << ix << ")";
           }
 
           // Kernels
           const auto &container =
               assembly.kernels
                   .template get_container<medium_tag, property_tag>();
-          container.for_each_host_view([&](const auto,
-                                           const std::string view_name) {
-            const auto raw =
-                specfem_test::layout_oracle::read_npy_raw<type_real>(
-                    group + view_name + ".npy");
-            check_shape(raw, view_name);
-            specfem_test::MismatchRecorder mismatches;
-            for (int e = 0; e < nelem; ++e)
-              for (std::size_t iz = 0; iz < ngllz; ++iz)
-                for (std::size_t ix = 0; ix < ngllx; ++ix)
-                  mismatches.near(raw.at({ std::size_t(e), iz, ix }),
-                                  element_range(e) + offset, 1e-4, e, iz, ix);
-            EXPECT_TRUE(mismatches.result()) << view_name;
-            ++n_checked;
-          });
+          container.for_each_host_view(
+              [&](const auto, const std::string view_name) {
+                const auto raw =
+                    specfem_test::layout_oracle::read_npy_raw<type_real>(
+                        group + view_name + ".npy");
+                check_shape(raw, view_name);
+                COLLAPSE_FAILURES(view_name);
+                for (int e = 0; e < nelem; ++e)
+                  for (std::size_t iz = 0; iz < ngllz; ++iz)
+                    for (std::size_t ix = 0; ix < ngllx; ++ix)
+                      EXPECT_NEAR(raw.at({ std::size_t(e), iz, ix }),
+                                  element_range(e) + offset, 1e-4)
+                          << "(" << e << ", " << iz << ", " << ix << ")";
+                ++n_checked;
+              });
         });
     EXPECT_GT(n_checked, 0);
     boost::filesystem::remove_all(temp_io_directory);
