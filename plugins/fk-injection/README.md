@@ -6,7 +6,8 @@ any number of solid layers, optionally with a fluid block on top. Use it to
 inject a teleseismic wavefield through the sides and bottom of a regional mesh.
 
 It is built with SPECFEM++ against the in-tree plugin SDK. It does not link any
-SPECFEM++ library; it uses SPECFEM++'s Kokkos for `Kokkos::mdspan` only.
+SPECFEM++ library, and of SPECFEM++'s Kokkos it uses only the header-only
+`Kokkos::mdspan`, not the Kokkos library.
 
 ## Build
 

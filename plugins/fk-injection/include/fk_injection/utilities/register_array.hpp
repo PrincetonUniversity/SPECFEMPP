@@ -1,6 +1,7 @@
 #pragma once
 
-#include <Kokkos_Core.hpp>
+// The header-only mdspan that Kokkos ships; it declares its types in Kokkos.
+#include <mdspan/mdspan.hpp>
 
 #include <complex>
 #include <concepts>

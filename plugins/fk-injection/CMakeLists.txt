@@ -1,8 +1,9 @@
 # FK injection plugin for SPECFEM++.
 #
-# Built with SPECFEM++ against the in-tree plugin SDK and SPECFEM++'s Kokkos;
-# it never links SPECFEM++ core targets or includes core headers. Kokkos is
-# used for Kokkos::mdspan only. Tests are added from tests/unit-tests.
+# Built with SPECFEM++ against the in-tree plugin SDK; it never links SPECFEM++
+# core targets or includes core headers. Of Kokkos it uses only the header-only
+# mdspan that Kokkos ships, never the Kokkos library. Tests are added from
+# tests/unit-tests.
 #
 # Everything but src/plugin_entry.cpp goes into fk_injection_impl, so the tests
 # can link it without the entry point. Host-only.
@@ -21,6 +22,22 @@ FetchContent_Declare(pocketfft
   DOWNLOAD_EXTRACT_TIMESTAMP FALSE
 )
 FetchContent_MakeAvailable(pocketfft)
+
+# The mdspan headers of SPECFEM++'s Kokkos: in its source tree when Kokkos is
+# built with SPECFEM++, next to its other headers when it is installed. The
+# plugin does not link Kokkos::kokkos: a device build would pull the Kokkos
+# runtime into the module, and Kokkos is not built position-independent.
+find_path(FK_INJECTION_MDSPAN_INCLUDE_DIR mdspan/mdspan.hpp
+  HINTS "${Kokkos_SOURCE_DIR}/tpls/mdspan/include"
+        "${Kokkos_DIR}/../../../include"
+        "${Kokkos_ROOT}/include"
+  NO_DEFAULT_PATH
+)
+if(NOT FK_INJECTION_MDSPAN_INCLUDE_DIR)
+  message(FATAL_ERROR
+    "fk-injection: mdspan/mdspan.hpp not found in SPECFEM++'s Kokkos. Set "
+    "FK_INJECTION_MDSPAN_INCLUDE_DIR to the directory that contains it.")
+endif()
 
 add_library(fk_injection_impl STATIC
   src/fk_injection_plugin.cpp
@@ -45,11 +62,12 @@ target_include_directories(fk_injection_impl PUBLIC
 )
 target_include_directories(fk_injection_impl SYSTEM PUBLIC
   ${pocketfft_SOURCE_DIR}
+  ${FK_INJECTION_MDSPAN_INCLUDE_DIR}
 )
-# The types speak the SDK's medium enum; Kokkos provides Kokkos::mdspan.
+# The types speak the SDK's medium enum.
 # SPECFEM++'s yaml-cpp is linked statically; the SDK's export control keeps
 # its symbols from clashing with the copy inside the executable.
-target_link_libraries(fk_injection_impl PUBLIC specfem::plugin_sdk Kokkos::kokkos
+target_link_libraries(fk_injection_impl PUBLIC specfem::plugin_sdk
                                         PRIVATE yaml-cpp::yaml-cpp)
 # Transforms run serially; parallelism, if any, is over sampled points.
 target_compile_definitions(fk_injection_impl PUBLIC
