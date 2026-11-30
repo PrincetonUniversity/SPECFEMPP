@@ -224,10 +224,12 @@ apply_adjoint_step(specfem::time_scheme::time_scheme &time_scheme,
  * predictor/corrector step across all media.
  *
  * Used by the @c combined solver to reverse-integrate the forward wavefield.
- * The coupling order is reversed relative to the forward/adjoint step (elastic
- * media are updated before acoustic), matching the reverse-time direction of
- * the reconstruction. Excludes @c elastic_psv_t, which the combined solver
- * does not support.
+ * The media are updated in the same order as the forward step: the acoustic
+ * update reads only displacements, which the predictor has already restored,
+ * while the elastic coupling term reads the acoustic acceleration, which the
+ * predictor zeroes. Only this order reproduces the forward accelerations, so
+ * the reconstruction inverts the forward step. Excludes @c elastic_psv_t,
+ * which the combined solver does not support.
  *
  * @tparam NGLL Number of GLL points per element edge
  * @tparam FieldType Wavefield tag to update (backward)
@@ -250,11 +252,17 @@ apply_backward_step(specfem::time_scheme::time_scheme &time_scheme,
   int dofs_updated = 0;
   int elements_updated = 0;
 
+  dofs_updated += time_scheme.apply_predictor_phase_backward(acoustic);
   dofs_updated += time_scheme.apply_predictor_phase_backward(elastic);
   dofs_updated += time_scheme.apply_predictor_phase_backward(elastic_psv);
   dofs_updated += time_scheme.apply_predictor_phase_backward(elastic_sh);
-  dofs_updated += time_scheme.apply_predictor_phase_backward(acoustic);
   dofs_updated += time_scheme.apply_predictor_phase_backward(poroelastic);
+
+  elements_updated +=
+      update_medium<NGLL,
+                    specfem::tags::Tags<DimensionTag, FieldType, acoustic>>(
+          assembly, mpi_buffers, istep);
+  dofs_updated += time_scheme.apply_corrector_phase_backward(acoustic);
 
   elements_updated +=
       update_medium<NGLL,
@@ -271,12 +279,6 @@ apply_backward_step(specfem::time_scheme::time_scheme &time_scheme,
   dofs_updated += time_scheme.apply_corrector_phase_backward(elastic);
   dofs_updated += time_scheme.apply_corrector_phase_backward(elastic_psv);
   dofs_updated += time_scheme.apply_corrector_phase_backward(elastic_sh);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, acoustic>>(
-          assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_backward(acoustic);
 
   elements_updated +=
       update_medium<NGLL,
