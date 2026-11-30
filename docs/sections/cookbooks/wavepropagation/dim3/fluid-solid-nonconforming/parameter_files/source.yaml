@@ -1,0 +1,14 @@
+number-of-sources: 1
+sources:
+- force:
+    Ricker:
+      f0: 0.5
+      factor: 1.0
+      tshift: 0.0
+    fx: 0
+    fy: 0
+    fz: 100000000000000.0
+    source_surf: false
+    x: -5000
+    y: 5000
+    z: -6000
