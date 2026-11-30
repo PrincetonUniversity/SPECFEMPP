@@ -241,6 +241,11 @@ specfem_add_test(domain_view_tests
             Kokkos::kokkos
 )
 
+specfem_add_test(collapse_failures_tests
+  SOURCES   collapse_failures_tests.cpp
+  LIBRARIES gtest_main
+)
+
 specfem_add_test(fortranio_test
   SOURCES   fortran_io/fortranio_tests.cpp
   LIBRARIES gtest_main

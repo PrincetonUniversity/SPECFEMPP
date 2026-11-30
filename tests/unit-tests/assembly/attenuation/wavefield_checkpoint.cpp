@@ -1,5 +1,5 @@
+#include "../../collapse_failures.hpp"
 #include "../../io/layout_oracle.hpp"
-#include "../../mismatch_recorder.hpp"
 #include "../test_fixture/test_fixture.hpp"
 #include "specfem/datatype/domain_view.hpp"
 #include "specfem/io.hpp"
@@ -138,20 +138,21 @@ TEST_F(Assembly2D, AttenuationCheckpointRoundTrip) {
           if (nspec_attn == 0)
             return;
           int salt = 0;
-          medium.for_each_checkpoint_view(
-              [&](const std::string &name, const auto &view) {
-                const int s = salt++;
-                std::size_t n_entries = 0;
-                specfem_test::MismatchRecorder mismatches;
-                impl::visit(view, [&](std::size_t e, std::size_t iz,
-                                      std::size_t ix, std::size_t j, auto &v) {
-                  mismatches.near(v, impl::pattern(s, e, iz, ix, j), 1e-3, e,
-                                  iz, ix, j);
-                  ++n_entries;
-                });
-                EXPECT_TRUE(mismatches.result()) << Test.name << " " << name;
-                EXPECT_GT(n_entries, 0u) << name;
+          medium.for_each_checkpoint_view([&](const std::string &name,
+                                              const auto &view) {
+            const int s = salt++;
+            std::size_t n_entries = 0;
+            {
+              COLLAPSE_FAILURES(Test.name + " " + name);
+              impl::visit(view, [&](std::size_t e, std::size_t iz,
+                                    std::size_t ix, std::size_t j, auto &v) {
+                EXPECT_NEAR(v, impl::pattern(s, e, iz, ix, j), 1e-3)
+                    << "(" << e << ", " << iz << ", " << ix << ", " << j << ")";
+                ++n_entries;
               });
+            }
+            EXPECT_GT(n_entries, 0u) << name;
+          });
           ++n_checked;
         });
 
@@ -320,32 +321,29 @@ TEST_F(Assembly2D, WavefieldCoordinatesLayout) {
           ASSERT_EQ(indices.shape.size(), 1u);
           ASSERT_EQ(indices.data.size(), n_elements);
 
-          specfem_test::MismatchRecorder element_mismatches;
-          specfem_test::MismatchRecorder x_mismatches;
-          specfem_test::MismatchRecorder z_mismatches;
-          for (std::size_t e = 0; e < n_elements; ++e) {
-            const int ispec = indices.data[e];
-            ASSERT_GE(ispec, 0);
-            ASSERT_LT(ispec, nspec);
-            element_mismatches.equal(ispec, elements(e), e);
-            for (int iz = 0; iz < ngllz; ++iz)
-              for (int ix = 0; ix < ngllx; ++ix) {
-                const int iglob = mapping.at({ e, static_cast<std::size_t>(iz),
-                                               static_cast<std::size_t>(ix) });
-                ASSERT_GE(iglob, 0);
-                ASSERT_LT(iglob, nglob);
-                x_mismatches.near(x.data[iglob],
-                                  assembly.mesh.h_coord(0, ispec, iz, ix), 1e-4,
-                                  e, iz, ix);
-                z_mismatches.near(z.data[iglob],
-                                  assembly.mesh.h_coord(1, ispec, iz, ix), 1e-4,
-                                  e, iz, ix);
-              }
+          {
+            COLLAPSE_FAILURES(Test.name);
+            for (std::size_t e = 0; e < n_elements; ++e) {
+              const int ispec = indices.data[e];
+              ASSERT_GE(ispec, 0);
+              ASSERT_LT(ispec, nspec);
+              EXPECT_EQ(ispec, elements(e)) << "e=" << e;
+              for (int iz = 0; iz < ngllz; ++iz)
+                for (int ix = 0; ix < ngllx; ++ix) {
+                  const int iglob =
+                      mapping.at({ e, static_cast<std::size_t>(iz),
+                                   static_cast<std::size_t>(ix) });
+                  ASSERT_GE(iglob, 0);
+                  ASSERT_LT(iglob, nglob);
+                  EXPECT_NEAR(x.data[iglob],
+                              assembly.mesh.h_coord(0, ispec, iz, ix), 1e-4)
+                      << "(" << e << ", " << iz << ", " << ix << ")";
+                  EXPECT_NEAR(z.data[iglob],
+                              assembly.mesh.h_coord(1, ispec, iz, ix), 1e-4)
+                      << "(" << e << ", " << iz << ", " << ix << ")";
+                }
+            }
           }
-          EXPECT_TRUE(element_mismatches.result())
-              << Test.name << " element_indices";
-          EXPECT_TRUE(x_mismatches.result()) << Test.name << " X";
-          EXPECT_TRUE(z_mismatches.result()) << Test.name << " Z";
           ++n_media;
         });
 
