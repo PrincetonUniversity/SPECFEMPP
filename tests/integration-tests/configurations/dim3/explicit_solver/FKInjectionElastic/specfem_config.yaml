@@ -1,0 +1,47 @@
+parameters:
+
+  header:
+    title: FK injection, two-layer elastic
+    description: |
+      Material systems : Slow elastic layer (30 km) over elastic half-space
+      Source : FK plane-wave injection (P) on the Stacey boundary
+      Boundary conditions : Stacey absorbing (sides + bottom), free surface top
+
+  simulation-setup:
+    quadrature:
+      quadrature-type: GLL4
+
+    solver:
+      time-marching:
+        time-scheme:
+          type: Newmark
+          dt: 0.3
+          nstep: 600
+
+    simulation-mode:
+      forward:
+        writer:
+          seismogram:
+            format: ascii
+            directory: "./"
+
+  receivers:
+    stations: "configurations/dim3/explicit_solver/FKInjectionElastic/STATIONS"
+    angle: 0.0
+    seismogram-type:
+      - displacement
+      - velocity
+      - acceleration
+    nstep_between_samples: 1
+
+  run-setup:
+    number-of-processors: 1
+    number-of-runs: 1
+
+  databases:
+    mesh-database: "configurations/dim3/explicit_solver/FKInjectionElastic/database.bin"
+
+  sources: "configurations/dim3/explicit_solver/FKInjectionElastic/source.yaml"
+
+  injection:
+    method: stacey
