@@ -39,3 +39,4 @@ add_subdirectory(dim3/fk_injection_ocean)
 
 # 3D global
 add_subdirectory(dim3_globe/global_small_mesh)
+add_subdirectory(dim3_globe/basic_spherical_earth_chunk_isotropic_prem)
