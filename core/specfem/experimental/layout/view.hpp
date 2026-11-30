@@ -6,26 +6,30 @@
 /** @cond */
 namespace specfem::experimental::layout_impl {
 
-template <typename T> struct BorrowedStorage {
+template <typename T> class BorrowedStorage {
+public:
   KOKKOS_INLINE_FUNCTION constexpr BorrowedStorage() = default;
 
   KOKKOS_INLINE_FUNCTION constexpr BorrowedStorage(T *data, std::size_t size)
-      : pointer(data), capacity(size) {}
+      : pointer_(data), capacity_(size) {}
 
   template <typename U>
     requires std::is_convertible_v<U (*)[], T (*)[]>
   KOKKOS_INLINE_FUNCTION constexpr BorrowedStorage(
       const BorrowedStorage<U> &other)
-      : pointer(other.pointer), capacity(other.capacity) {}
+      : pointer_(other.data()), capacity_(other.size()) {}
 
-  T *pointer = nullptr;
-  std::size_t capacity = 0;
-
-  KOKKOS_INLINE_FUNCTION constexpr T *data() const { return pointer; }
-  KOKKOS_INLINE_FUNCTION constexpr std::size_t size() const { return capacity; }
-  KOKKOS_INLINE_FUNCTION constexpr T &access(std::size_t offset) const {
-    return pointer[offset];
+  KOKKOS_INLINE_FUNCTION constexpr T *data() const { return pointer_; }
+  KOKKOS_INLINE_FUNCTION constexpr std::size_t size() const {
+    return capacity_;
   }
+  KOKKOS_INLINE_FUNCTION constexpr T &access(std::size_t offset) const {
+    return pointer_[offset];
+  }
+
+private:
+  T *pointer_ = nullptr;
+  std::size_t capacity_ = 0;
 };
 
 struct ViewAccess;

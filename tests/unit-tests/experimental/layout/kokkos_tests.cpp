@@ -110,6 +110,23 @@ TEST(LAYOUT_KOKKOS_SUITE, StaticAndMixedExtents) {
   specfem::testing::layout_kokkos_impl::expect_native_writes(fixed);
 }
 
+TEST(LAYOUT_KOKKOS_SUITE, DerivedWrapperDeducesNativeBase) {
+  using wrapper_type = specfem::datatype::ScalarElementViewType<
+      int, specfem::element::dimension_tag::dim2, 5, Kokkos::HostSpace,
+      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using native_type = typename wrapper_type::type;
+  int buffer[25] = {};
+  wrapper_type wrapper;
+  static_cast<native_type &>(wrapper) = native_type(buffer);
+  const native_type &native = wrapper;
+  const auto direct = hl::make_view(wrapper);
+  const auto through_base = hl::make_view(native);
+  static_assert(std::is_same_v<decltype(direct), decltype(through_base)>);
+  EXPECT_EQ(&direct(hl::make_tuple(3, 4)), &through_base(hl::make_tuple(3, 4)));
+  direct(hl::make_tuple(3, 4)) = 41;
+  EXPECT_EQ(wrapper(3, 4), 41);
+}
+
 TEST(LAYOUT_KOKKOS_SUITE, RetainsManagedSubview) {
   const auto view = [] {
     Kokkos::View<int ***, Kokkos::HostSpace> parent("parent", 3, 8, 5);

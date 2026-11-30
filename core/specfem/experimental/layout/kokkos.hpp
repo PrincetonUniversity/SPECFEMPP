@@ -26,7 +26,6 @@ template <typename NativeView> struct KokkosStorage {
   KOKKOS_INLINE_FUNCTION std::size_t size() const { return native.span(); }
   KOKKOS_INLINE_FUNCTION typename NativeView::reference_type
   access(std::size_t offset) const {
-#ifndef NDEBUG
     using memory_space = typename NativeView::memory_space;
     KOKKOS_IF_ON_HOST(
         (require(Kokkos::SpaceAccessibility<Kokkos::DefaultHostExecutionSpace,
@@ -36,7 +35,6 @@ template <typename NativeView> struct KokkosStorage {
         (require(Kokkos::SpaceAccessibility<Kokkos::DefaultExecutionSpace,
                                             memory_space>::accessible,
                  "layout access to inaccessible memory space");))
-#endif
     return native.data()[offset];
   }
 };

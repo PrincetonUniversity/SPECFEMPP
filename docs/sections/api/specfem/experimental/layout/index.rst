@@ -146,18 +146,22 @@ validity from padding.
 certified mapping. The mapping may have a different hierarchy or rank, but its
 offsets must be relative to ``native.data()`` and its required span must fit
 ``native.span()``. This overload does not infer validity restrictions for a flat
-backing allocation.
+backing allocation. On a strided subview, ``native.span()`` includes parent
+elements outside the subview, so a mapping that fits the span can still reach
+them.
 
 Supported native layouts are ``LayoutLeft``, ``LayoutRight`` and ``LayoutStride``
 with ordinary element references. Atomic proxies and custom accessors/layouts
-are not supported. Adapt production scratch wrappers through their native
-``::type`` base explicitly:
+are not supported. Scratch wrappers that publicly derive from ``Kokkos::View``,
+such as ``ScalarElementViewType``, deduce their native base and can be passed
+directly:
 
 .. code-block:: cpp
 
-    using native_type = typename ScratchWrapper::type;
-    const native_type &native_scratch = scratch;
-    const auto view = hl::make_view(native_scratch);
+    const auto view = hl::make_view(scratch);
+
+A wrapper without a public ``Kokkos::View`` base must be converted to its
+native view type before adaptation.
 
 A const handle over mutable elements still permits writes. A native view of
 const elements gives const references. The adapter retains the native memory
