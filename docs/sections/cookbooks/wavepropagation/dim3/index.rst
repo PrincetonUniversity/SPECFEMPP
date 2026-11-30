@@ -15,3 +15,4 @@
     homogeneous-isotropic-force/index.rst
     CUBIT/index.rst
     Gmsh/index.rst
+    fluid-solid-nonconforming/index.rst
