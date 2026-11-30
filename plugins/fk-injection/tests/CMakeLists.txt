@@ -93,13 +93,21 @@ specfem_add_test(injection_depth_series_tests
               gtest
 )
 
+# The example configuration is read at run time, so it is copied into the test
+# directory: CI runs ctest on a compute node that cannot see the source tree.
+# configure_file() copies it again whenever the example changes.
+set(FK_INJECTION_EXAMPLE_CONFIG
+  "${SPECFEM_TEST_OUTPUT_DIR}/fk-injection/fk.yaml")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../fk.yaml"
+  "${FK_INJECTION_EXAMPLE_CONFIG}" COPYONLY)
+
 specfem_add_test(fk_injection_plugin_config_tests
   LABELS      fk_injection
   SOURCES     runner.cpp
               plugin_config_tests.cpp
   LIBRARIES   fk_injection_impl
               gtest
-  DEFINITIONS "FK_INJECTION_EXAMPLE_CONFIG=\"${CMAKE_CURRENT_SOURCE_DIR}/../fk.yaml\""
+  DEFINITIONS "FK_INJECTION_EXAMPLE_CONFIG=\"${FK_INJECTION_EXAMPLE_CONFIG}\""
 )
 
 specfem_add_test(fk_injection_plugin_tests
