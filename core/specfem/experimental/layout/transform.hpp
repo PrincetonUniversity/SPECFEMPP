@@ -646,7 +646,8 @@ KOKKOS_INLINE_FUNCTION constexpr auto inherited_steps(const Parent &parent) {
     } else {
       const auto bounds =
           logical_bounds(parent, std::make_index_sequence<Parent::rank()>{});
-      return tuple_make(LogicalBoundsStep<decltype(bounds)>{ bounds });
+      return tuple_make(
+          LogicalBoundsStep<std::remove_cvref_t<decltype(bounds)>>{ bounds });
     }
   } else {
     return tuple_make(MappingStep<Parent>{ parent });
