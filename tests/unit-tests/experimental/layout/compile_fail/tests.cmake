@@ -29,7 +29,20 @@ set(_layout_diagnostics
     "uniqueness not certified"
     "layout broadcast"
     "read-only|const|modifiable"
-    "ordinary element references")
+    "ordinary element references"
+    "layout permutation must list every child once"
+    "layout permutation must list every child once"
+    "layout permutation must list every child once"
+    "layout transform path out of range"
+    "layout permutation requires a tuple"
+    "layout group interval out of range or empty"
+    "layout group interval out of range or empty"
+    "layout group interval out of range or empty"
+    "layout ungroup cannot select root"
+    "layout ungroup requires a tuple child"
+    "layout transform path must select tuple children"
+    "constant coordinate"
+    "read-only|const|modifiable")
 foreach(_mode IN ITEMS debug release)
   set(_case 0)
   foreach(_diagnostic IN LISTS _layout_diagnostics)

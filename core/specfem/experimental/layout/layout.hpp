@@ -640,5 +640,17 @@ struct LayoutAccess {
   }
 };
 
+// The protocol every mapping provides to transformations and views. Coordinate
+// queries (valid and offset) are templates and are not listed here.
+template <typename M>
+concept Mapping = requires(const M &mapping) {
+  { M::rank() } -> std::convertible_to<std::size_t>;
+  mapping.shape();
+  mapping.strides();
+  mapping.envelope_size();
+  { mapping.empty() } -> std::same_as<bool>;
+  { mapping.required_span_size() } -> std::convertible_to<std::size_t>;
+};
+
 } // namespace specfem::experimental::layout_impl
 /** @endcond */

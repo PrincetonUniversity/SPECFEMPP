@@ -240,6 +240,30 @@ specfem_add_test(hierarchical_layout_kokkos_diagnostic_tests
   NO_UNITY
 )
 
+specfem_add_test(hierarchical_layout_transform_tests
+  SOURCES experimental/layout/transform_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_transform_debug_tests
+  SOURCES experimental/layout/transform_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_transform_device_abort
+  SOURCES experimental/layout/transform_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(TransformDeviceDebug.InvalidCoordinate
+  hierarchical_layout_transform_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120)
+
+
 specfem_add_test(fortranio_test
   SOURCES   fortran_io/fortranio_tests.cpp
   LIBRARIES gtest_main

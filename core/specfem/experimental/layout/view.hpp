@@ -143,6 +143,17 @@ make_view(T *data, std::size_t capacity, const Mapping &mapping) {
 /** @cond */
 namespace specfem::experimental::layout_impl {
 
+// Views are recognised by type only, never by their members, so a mapping that
+// happens to expose layout() is still a mapping.
+template <typename T> struct ViewTraits {
+  static constexpr bool is_view = false;
+};
+
+template <typename T, typename Mapping, typename Storage>
+struct ViewTraits<layout::View<T, Mapping, Storage>> {
+  static constexpr bool is_view = true;
+};
+
 // The single propagation operation shared by future layout transformations.
 struct ViewAccess {
   template <typename T, typename Storage, typename Mapping>
