@@ -24,8 +24,10 @@ def preprocess_data(X, Z, **kwargs):
     X = np.asarray(X).ravel()
     Z = np.asarray(Z).ravel()
 
-    xi = np.linspace(X.min(), X.max(), 100)
-    zi = np.linspace(Z.min(), Z.max(), 100)
+    # 250 m spacing, so that thin wavefronts are not aliased by the plot grid
+    spacing = 250.0
+    xi = np.arange(X.min(), X.max() + spacing / 2, spacing)
+    zi = np.arange(Z.min(), Z.max() + spacing / 2, spacing)
 
     X_grid, Z_grid = np.meshgrid(xi, zi)
 
