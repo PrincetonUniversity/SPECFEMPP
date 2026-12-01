@@ -8,7 +8,7 @@ namespace {
 
 // Elastic isotropic Fréchet derivatives (2D), following Tromp et al. 2005.
 //
-// PSV (kap = lambdaplus2mu - mu, i.e. the 2D modulus lambda + mu):
+// PSV (kap = kappa, the bulk modulus lambda + 2/3 mu):
 //   K_kappa = -kap * dt * div(s^adj) * div(s^b)
 //   K_mu    = -2 mu * dt * [ eps^adj : eps^b - 1/3 * div(s^adj) div(s^b) ]
 //   K_rho   = -rho * dt * ( ddot(s^adj) . s^b )
@@ -67,7 +67,7 @@ TEST(FrechetDerivatives, ElasticIsotropic2D_PSV_Basic) {
           properties, adjoint_velocity, adjoint_acceleration,
           backward_displacement, adjoint_derivatives, backward_derivatives, dt);
 
-  const type_real kap = properties.lambdaplus2mu() - properties.mu();
+  const type_real kap = properties.kappa();
   const type_real ad_xx = adjoint_derivatives.du(0, 0);
   const type_real ad_xz =
       0.5 * (adjoint_derivatives.du(1, 0) + adjoint_derivatives.du(0, 1));
@@ -159,11 +159,12 @@ TEST(FrechetDerivatives, ElasticIsotropic2D_PSV_ZeroFields) {
   EXPECT_TRUE(kernels == expected) << message.str();
 }
 
-// Hardcoded-literal case with kappa=3, mu=3, rho=2, dt=1 so that
-// kap = lambdaplus2mu - mu = (3 + 4/3*3) - 3 = 4, and unit strain/field values:
+// Hardcoded-literal case with kappa=3, mu=3, rho=2, dt=1 and unit strain/field
+// values:
 //   div^adj = div^b = 2, eps:eps = 2, ddot(s^adj).s^b = 1
-//   K_kappa = -4*1*4 = -16,  K_mu = -2*3*1*(2/3) = -4,  K_rho = -2*1*1 = -2
-//   K_rhop  = -22,  K_beta = 2*(-4 - 1*(-16)) = 24,  K_alpha = 2*2*(-16) = -64
+//   K_kappa = -3*1*4 = -12,  K_mu = -2*3*1*(2/3) = -4,  K_rho = -2*1*1 = -2
+//   K_rhop  = -18,  K_beta = 2*(-4 - 4/3*(-12)) = 24,
+//   K_alpha = 2*(1 + 4/3)*(-12) = -56
 TEST(FrechetDerivatives, ElasticIsotropic2D_PSV_Literal) {
   static constexpr auto dimension = specfem::element::dimension_tag::dim2;
   static constexpr auto medium_tag = specfem::element::medium_tag::elastic_psv;
@@ -212,9 +213,9 @@ TEST(FrechetDerivatives, ElasticIsotropic2D_PSV_Literal) {
   KernelsType expected;
   expected.rho() = -2.0;
   expected.mu() = -4.0;
-  expected.kappa() = -16.0;
-  expected.rhop() = -22.0;
-  expected.alpha() = -64.0;
+  expected.kappa() = -12.0;
+  expected.rhop() = -18.0;
+  expected.alpha() = -56.0;
   expected.beta() = 24.0;
 
   std::ostringstream message;

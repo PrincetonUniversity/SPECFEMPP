@@ -21,6 +21,8 @@ namespace medium_physics {
  * Calculates sensitivity kernels for elastic properties in PSV wave
  * propagation. Based on Tromp et al. 2005, computes kernels for density (ρ),
  * shear modulus (μ), bulk modulus (κ), and derived parameters (ρ', α, β).
+ * Here \f$ \kappa = \lambda + \frac{2}{3}\mu \f$, as in the 3D formulation,
+ * not the plane-strain modulus \f$ \lambda + \mu \f$.
  *
  * The kernels are computed using deviatoric strain tensor formulations:
  * \f[
@@ -60,7 +62,7 @@ KOKKOS_FUNCTION specfem::point::kernels<Tags> compute_frechet_derivatives(
     const specfem::point::field_derivatives<Tags> &backward_derivatives,
     const type_real &dt) {
 
-  const auto kappa = properties.lambdaplus2mu() - properties.mu();
+  const auto kappa = properties.kappa();
 
   /*
   In the following the explanation for the SH wave kernels is given.
