@@ -246,8 +246,10 @@ plot the kernels to visualize the banana donut kernels.
 Visualizing the kernels
 -----------------------
 
-Lastly if the kernels are stored in ASCII format, we can use numpy to read the
-kernels and plot them.
+Lastly, we can use numpy to read the kernels and plot them. The script below
+draws two figures: the kernels SPECFEM++ computes (``plot_kernels``), and, for
+comparison with the paper, the same kernels with the old scaling of
+:math:`K_\kappa` (``plot_old_formulation``, see the addendum).
 
 .. literalinclude:: plot.py
     :language: python
@@ -292,6 +294,20 @@ The figure below shows the same simulation with the old scaling, drawn with
 the layout and the stepped colour bar of the paper. It is **not** what
 SPECFEM++ computes. It is kept for reference because it is the closest match
 we obtain to the published Fig. 9.
+
+No second simulation is needed to draw it. The model is homogeneous, so the old
+kernels are a recombination of the computed ones, done in ``old_formulation``
+of the plotting script:
+
+.. math::
+
+    K_\kappa^{\mathrm{old}} = \frac{\lambda + \mu}{\lambda + \tfrac{2}{3}\mu}
+        K_\kappa,
+    \qquad
+    K_\alpha^{\mathrm{old}} = 2 \left(1 + \frac{4\mu}{3(\lambda + \mu)}\right)
+        K_\kappa^{\mathrm{old}},
+    \qquad
+    K_{\rho'}^{\mathrm{old}} = K_\rho + K_\kappa^{\mathrm{old}} + K_\mu .
 
 .. figure:: Kernels_OLD_FORMULATION.png
     :alt: Kernels computed with the old kappa scaling
