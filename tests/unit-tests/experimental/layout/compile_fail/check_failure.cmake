@@ -26,7 +26,7 @@ if(diagnostic MATCHES "error: expression must have a constant value" AND
      diagnostic MATCHES "(span|product|add|multiply)\\(")
     return()
   elseif(EXPECTED STREQUAL "nonnull backing" AND
-         diagnostic MATCHES "require\\(data != nullptr")
+         diagnostic MATCHES "require\\(storage_\\.data\\(\\) != nullptr")
     return()
   elseif(EXPECTED STREQUAL "uniqueness not certified" AND
          diagnostic MATCHES "require_unique\\(")
