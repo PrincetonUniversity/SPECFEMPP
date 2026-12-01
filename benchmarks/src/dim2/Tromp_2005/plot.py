@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
 from scipy.interpolate import griddata
 
 
@@ -40,13 +41,31 @@ def preprocess_data(X, Z, **kwargs):
     return X_grid, Z_grid, data
 
 
+# Colour scale of Tromp et al. (2005), Fig. 9: red (negative), yellow (zero),
+# blue (positive), in units of 1e-8 s m^-2.
+KERNEL_SCALE = 1.0e-8
+LEVELS = np.linspace(-1.5, 1.5, 301)
+
+
+def tromp_colormap():
+    colors = [
+        "#7f0000",
+        "#e31a1c",
+        "#f98020",
+        "#fdc530",
+        "#ffee33",
+        "#c4e03c",
+        "#55bb66",
+        "#2b6cc4",
+        "#08306b",
+    ]
+    return LinearSegmentedColormap.from_list("tromp_2005", colors)
+
+
 # Plot the data
 def plot_data(ax, X, Z, data, title, cmap):
-    # ax.contourf(X, Z, data, cmap = cmap, levels=1000, vmin = -1.5e-8, vmax = 1.5e-8)
-    # bar levels
-    _ = plt.colorbar(
-        ax.contourf(X, Z, data, cmap=cmap, levels=1000, vmin=-1.5e-8, vmax=1.5e-8),
-        ax=ax,
+    contours = ax.contourf(
+        X, Z, data / KERNEL_SCALE, cmap=cmap, levels=LEVELS, extend="both"
     )
     ax.set_title(title)
     ax.set_xlabel("X (km)")
@@ -60,7 +79,7 @@ def plot_data(ax, X, Z, data, title, cmap):
     ax.set_xticklabels(["{:.0f}".format(x / 1000) for x in ax.get_xticks()])
     ax.set_yticklabels(["{:.0f}".format(x / 1000) for x in ax.get_yticks()])
 
-    return
+    return contours
 
 
 def plot_kernels(input_directory, output):
@@ -81,9 +100,8 @@ def plot_kernels(input_directory, output):
     beta_grid = data["beta"]
 
     # Plot the data
-    _, ax = plt.subplots(3, 2, figsize=(10, 8))
-    plt.subplots_adjust(hspace=0.5)
-    cmap = plt.get_cmap("RdYlGn")
+    fig, ax = plt.subplots(3, 2, figsize=(10, 8), layout="constrained")
+    cmap = tromp_colormap()
 
     ## plot mu
     plot_data(ax[0, 0], X_grid, Z_grid, mu_grid, r"$\kappa_\mu$", cmap)
@@ -101,7 +119,18 @@ def plot_kernels(input_directory, output):
     plot_data(ax[2, 0], X_grid, Z_grid, rho_grid, r"$\kappa_\rho$", cmap)
 
     # ## plot rhop
-    plot_data(ax[2, 1], X_grid, Z_grid, rhop_grid, r"$\kappa_\rho'$", cmap)
+    contours = plot_data(ax[2, 1], X_grid, Z_grid, rhop_grid, r"$\kappa_\rho'$", cmap)
+
+    # One colour bar for all six kernels
+    colorbar = fig.colorbar(
+        contours,
+        ax=ax,
+        orientation="horizontal",
+        shrink=0.5,
+        aspect=30,
+        ticks=np.arange(-1.5, 1.6, 0.5),
+    )
+    colorbar.set_label(r"traveltime kernel K ($10^{-8}$ s m$^{-2}$)")
 
     plt.savefig(output, dpi=300)
 
