@@ -1,6 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, ListedColormap
+from matplotlib.colors import ListedColormap
 from scipy.interpolate import griddata
 from scipy.optimize import minimize_scalar
 
@@ -14,9 +14,11 @@ SOURCE = (50.0e3, 40.0e3)
 RECEIVER = (150.0e3, 40.0e3)
 SURFACE = 80.0e3
 
-# Kernels are plotted in units of 1e-8 s m^-2, between -1.5 and 1.5
+# Kernels are plotted in units of 1e-8 s m^-2, between -1.5 and 1.5, in the 21
+# steps of the colour bar of Tromp et al. (2005), Fig. 9
 KERNEL_SCALE = 1.0e-8
 KERNEL_LIMIT = 1.5
+LEVELS = np.linspace(-KERNEL_LIMIT, KERNEL_LIMIT, 22)
 
 # Panels in the order of Tromp et al. (2005), Fig. 9, filled column by column
 PANELS = [
@@ -78,24 +80,7 @@ def old_formulation(kernels):
     return old
 
 
-# Smooth colour scale: red (negative), yellow (zero), blue (positive)
-def smooth_colormap():
-    colors = [
-        "#7f0000",
-        "#e31a1c",
-        "#f98020",
-        "#fdc530",
-        "#ffee33",
-        "#c4e03c",
-        "#55bb66",
-        "#2b6cc4",
-        "#08306b",
-    ]
-    return LinearSegmentedColormap.from_list("tromp_2005", colors)
-
-
-# The 21 steps of the colour bar of Tromp et al. (2005), Fig. 9, with black
-# below and white above the range
+# Colours of the 21 steps, with black below and white above the range
 def paper_colormap():
     colors = [
         "#8c2123",
@@ -140,8 +125,8 @@ def bounce_points():
     return [SOURCE[0] + offset - p_leg, SOURCE[0] + p_leg]
 
 
-# Draw the six kernels with one shared colour bar
-def plot_panels(X_grid, Z_grid, data, colormap, levels, paper_layout=False):
+# Draw the six kernels in the layout of the paper, with one shared colour bar
+def plot_panels(X_grid, Z_grid, data):
     fig, ax = plt.subplots(3, 2, figsize=(10, 8.4), sharex=True, layout="constrained")
 
     for (key, label), axis in zip(PANELS, ax.T.ravel()):
@@ -149,8 +134,8 @@ def plot_panels(X_grid, Z_grid, data, colormap, levels, paper_layout=False):
             X_grid / 1e3,
             Z_grid / 1e3,
             data[key] / KERNEL_SCALE,
-            cmap=colormap,
-            levels=levels,
+            cmap=paper_colormap(),
+            levels=LEVELS,
             extend="both",
         )
         axis.set_title(label, loc="left")
@@ -161,13 +146,10 @@ def plot_panels(X_grid, Z_grid, data, colormap, levels, paper_layout=False):
         axis.set_xticks([0, 50, 100, 150, 200])
         axis.set_yticks([0, 40, 80])
 
-        if paper_layout:
-            axis.plot(SOURCE[0] / 1e3, SOURCE[1] / 1e3, "*", ms=11, mfc="none", mec="k")
-            axis.plot(
-                RECEIVER[0] / 1e3, RECEIVER[1] / 1e3, "s", ms=7, mfc="none", mec="k"
-            )
-            for x in bounce_points():
-                axis.plot(x / 1e3, 84.5, "v", ms=7, mfc="white", mec="k", clip_on=False)
+        axis.plot(SOURCE[0] / 1e3, SOURCE[1] / 1e3, "*", ms=11, mfc="none", mec="k")
+        axis.plot(RECEIVER[0] / 1e3, RECEIVER[1] / 1e3, "s", ms=7, mfc="none", mec="k")
+        for x in bounce_points():
+            axis.plot(x / 1e3, 84.5, "v", ms=7, mfc="white", mec="k", clip_on=False)
 
     for axis in ax[2]:
         axis.set_xlabel("x (km)")
@@ -179,7 +161,7 @@ def plot_panels(X_grid, Z_grid, data, colormap, levels, paper_layout=False):
         shrink=0.4,
         aspect=25,
         ticks=np.arange(-KERNEL_LIMIT, KERNEL_LIMIT + 0.1, 0.5),
-        extendfrac=0.0 if paper_layout else None,
+        extendfrac=0.0,
     )
     colorbar.set_label(r"traveltime kernel K ($10^{-8}$ s m$^{-2}$)")
 
@@ -191,20 +173,18 @@ def plot_kernels(input_directory, output):
     kernels = load_data(input_directory)
     X_grid, Z_grid, data = preprocess_data(kernels)
 
-    levels = np.linspace(-KERNEL_LIMIT, KERNEL_LIMIT, 301)
-    fig = plot_panels(X_grid, Z_grid, data, smooth_colormap(), levels)
+    fig = plot_panels(X_grid, Z_grid, data)
     fig.savefig(output, dpi=300)
 
     return
 
 
-# The same kernels with the old K_kappa scaling, in the layout of the paper
+# The same kernels with the old K_kappa scaling
 def plot_old_formulation(input_directory, output):
     kernels = old_formulation(load_data(input_directory))
     X_grid, Z_grid, data = preprocess_data(kernels)
 
-    levels = np.linspace(-KERNEL_LIMIT, KERNEL_LIMIT, 22)
-    fig = plot_panels(X_grid, Z_grid, data, paper_colormap(), levels, paper_layout=True)
+    fig = plot_panels(X_grid, Z_grid, data)
     fig.suptitle(
         "OLD FORMULATION\n"
         "Kκ scaled with λ + μ instead of the bulk modulus "
@@ -213,7 +193,7 @@ def plot_old_formulation(input_directory, output):
         fontweight="bold",
         color="#a00000",
     )
-    fig.savefig(output, dpi=200)
+    fig.savefig(output, dpi=300)
 
     return
 

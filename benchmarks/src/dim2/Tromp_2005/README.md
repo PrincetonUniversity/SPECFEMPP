@@ -8,14 +8,15 @@ This example reproduces the results from Fig 9 of [Tromp et al. 2005](https://do
   `K_kappa` scaled by the bulk modulus `kappa = lambda + 2/3 mu` as in Eqs. 16-20
   of the paper.
 - `Reference_Kernels/Kernels_OLD_FORMULATION.png`: the same simulation with
-  `K_kappa` scaled by `lambda + mu`, drawn with the layout and colour bar of the
-  paper's Fig. 9. This scaling is inconsistent with the rest of the kernel
+  `K_kappa` scaled by `lambda + mu`. This scaling is inconsistent with the rest of the kernel
   formulas and is **not** what SPECFEM++ computes; the image is kept because it
   is the closest match to the published figure. No second simulation is needed:
   in this homogeneous model the old kernels are a recombination of the computed
   ones (`old_formulation` in `plot.py`).
 
 The workflow writes both figures to `OUTPUT_FILES`.
+
+Both figures use the layout and the colour bar of the paper's Fig. 9.
 
 The source is a horizontal point force with the first derivative of a Gaussian as
 source time function (Eq. 95 of the paper, there called a Ricker wavelet).

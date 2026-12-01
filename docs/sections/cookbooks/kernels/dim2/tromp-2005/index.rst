@@ -260,8 +260,9 @@ comparison with the paper, the same kernels with the old scaling of
     :width: 800
     :align: center
 
-    The six P-SV kernels for the PS+SP arrival, on the colour scale of Fig. 9
-    of Tromp et al. 2005.
+    The six P-SV kernels for the PS+SP arrival, in the layout and on the
+    colour scale of Fig. 9 of Tromp et al. 2005. The star is the source, the
+    square the receiver and the triangles the PS and SP bounce points.
 
 Addendum: the bulk-modulus kernel and the published figure
 ----------------------------------------------------------
@@ -290,9 +291,8 @@ changes :math:`K_{\rho'}`; :math:`K_\mu`, :math:`K_\beta` and :math:`K_\rho`
 are not affected. SPECFEM++ therefore uses the bulk modulus, as the 3D kernels
 do.
 
-The figure below shows the same simulation with the old scaling, drawn with
-the layout and the stepped colour bar of the paper. It is **not** what
-SPECFEM++ computes. It is kept for reference because it is the closest match
+The figure below shows the same simulation with the old scaling, drawn like
+the figure above. It is **not** what SPECFEM++ computes. It is kept for reference because it is the closest match
 we obtain to the published Fig. 9.
 
 No second simulation is needed to draw it. The model is homogeneous, so the old
