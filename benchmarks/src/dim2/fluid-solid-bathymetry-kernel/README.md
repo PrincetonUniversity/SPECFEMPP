@@ -25,14 +25,20 @@ kernel workflow follows `../Tromp_2005`.
    (`OUTPUT_FILES/ForwardWavefield`, about 0.4 GB), pressure at the hydrophone with
    a sample every step.
 2. `compute_adjoint_sources.py`: the traveltime signal
-   `g(t) = -dp_w/dt / integral((dp_w/dt)^2 dt)` of the pressure trace multiplied by a
-   cosine-tapered window (3.2 to 4.2 s, 20 % taper at each end, zero elsewhere), then
-   `s(t) = -d^2g/dt^2`. For a pressure measurement in a fluid the source of the adjoint
-   potential equation is minus the second time derivative of the adjoint signal
-   (Luo et al. 2013, Geophysics 78(4), eq. A-13); the solver injects the file as is.
-   It is read as a scalar `P-component` of an `adjoint-source`, which an acoustic
-   receiver needs; its time axis must match the simulation's (start time and `dt`),
-   hence one sample per step.
+   `g(t) = -w dp/dt / N`, `N = integral((w dp/dt)^2 dt)`, with `w` a cosine-tapered
+   window (3.2 to 4.2 s, 20 % taper at each end, zero elsewhere), and the injected
+   source `s(t) = -d^2g/dt^2 = w d^3p/dt^3 / N`. For a pressure measurement in a fluid
+   the source of the adjoint potential equation is minus the second time derivative
+   of the adjoint signal (Luo et al. 2013, Geophysics 78(4), eq. A-13); the solver
+   injects the file as is. The time derivatives are taken of the unwindowed trace and
+   the window is applied last (the window's own derivatives are dropped;
+   differentiating the taper puts spikes at its corners). They are spectral, on the
+   zero-padded and lightly end-tapered trace, with a cosine low-pass that passes up
+   to 2.5 f0 (15 Hz) and is zero from 3.5 f0 (21 Hz), f0 read from the generated
+   `line_source.yaml`, so that round-off in the stored trace is not amplified.
+   The file is read as a scalar `P-component` of an `adjoint-source`, which an
+   acoustic receiver needs; its time axis must match the simulation's (start time
+   and `dt`), hence one sample per step.
 3. Combined run: adjoint field plus reconstructed forward field. Kernels go to
    `OUTPUT_FILES/kernels/Kernels/<medium>/<name>.npy`, the pressure recorded from the
    reconstructed field to `OUTPUT_FILES/results_backward`.
@@ -44,7 +50,7 @@ file name in `adjoint_source.yaml.in` if `dt` changes.
 ## Figures and tables (in `OUTPUT_FILES`)
 
 - `adjoint_source.png`: pressure with the window shaded, the window function, the
-  traveltime signal g(t) and the injected source -g''(t) on a shared time axis.
+  traveltime signal g(t) and the injected source w d^3p/dt^3 / N on a shared time axis.
 - `reconstruction.png`: forward pressure against the pressure from the reconstructed
   field. The offset between the two recordings is not assumed: shifts -2 to 2 are
   tried, the table is written to `reconstruction_shifts.txt` and the best shift is
