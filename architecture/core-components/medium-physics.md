@@ -18,6 +18,12 @@ This namespace provides **stateless, templated compute functions** that encode t
 | `compute_cosserat_couple_stress` | Cosserat couple-stress tensor |
 | `mass_matrix_component` | Per-point mass matrix contribution |
 
+### Adjoint convention in fluids
+
+In a kernel run the adjoint acoustic potential χ† is the adjoint pressure (Luo, Tromp, Denel and Calandra 2013, *Geophysics* 78(4), Appendix A), so the fluid-solid coupling of the adjoint wavefield differs from the forward one. The solid is loaded by the adjoint potential, with traction −χ† n (eq. A-23), and the fluid is driven by minus the normal adjoint acceleration of the solid, −n · ü† (eq. A-22). The forward and backward (reconstructed) wavefields use the forward terms, χ̈ n on the solid and n · u in the fluid, which follow from s = ρ⁻¹ ∇χ and p = −∂²χ/∂t² (eqs. A-4, A-5). Here n is the outward normal of the element receiving the term.
+
+`specfem::element_coupling::attributes<Dimension, Interface>::coupled_data_class(wavefield)` selects the kind of coupled field each side reads: acoustic acceleration or potential on the solid side, elastic displacement or acceleration on the fluid side. `coupled_field_t<Connection, Wavefield>` is the matching point type. The point physics in `core/specfem/medium/dim2/coupling_terms/` and `core/specfem/medium/dim3/coupling_terms/` has one overload per coupled-field kind, so the field type alone selects the formula. The update order these terms require is described under the combined solver in [solver.md](solver.md#combined-solver-simulationtypecombined).
+
 ---
 
 ## Algorithms (`specfem::algorithms`)
