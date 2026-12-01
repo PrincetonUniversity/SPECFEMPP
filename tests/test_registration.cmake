@@ -485,13 +485,19 @@ endfunction()
 function(specfem_add_script_test name target script timeout)
     set(_script "${SPECFEM_TEST_OUTPUT_DIR}/${name}_runner.cmake")
     set(_registration "${SPECFEM_TEST_OUTPUT_DIR}/${name}_test.cmake")
+    set(_program "${SPECFEM_TEST_OUTPUT_DIR}/$<TARGET_FILE_NAME:${target}>")
     configure_file("${script}" "${_script}" COPYONLY)
-    set_target_properties(${target} PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY "$<1:${SPECFEM_TEST_OUTPUT_DIR}>")
+    # Link in the build tree so the CUDA compiler wrapper never sees the
+    # standalone directory in its linker arguments.
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:${target}>" "${_program}"
+        VERBATIM)
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${_registration}")
 
     string(CONCAT _test_definition
         "add_test([==[${name}]==] [==[${CMAKE_COMMAND}]==]\n"
-        "    [==[-DPROGRAM=$<TARGET_FILE:${target}>]==] -P [==[${_script}]==])\n"
+        "    [==[-DPROGRAM=${_program}]==] -P [==[${_script}]==])\n"
         "set_tests_properties([==[${name}]==] PROPERTIES\n"
         "    WORKING_DIRECTORY [==[${SPECFEM_TEST_OUTPUT_DIR}]==] TIMEOUT ${timeout})\n")
     file(GENERATE OUTPUT "${_registration}" CONTENT "${_test_definition}")
