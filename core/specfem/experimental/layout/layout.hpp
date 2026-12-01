@@ -28,10 +28,14 @@ KOKKOS_INLINE_FUNCTION constexpr void require(bool condition,
   return a + b;
 }
 
+KOKKOS_INLINE_FUNCTION constexpr bool product_fits(std::size_t a,
+                                                   std::size_t b) {
+  return a == 0 || b <= std::numeric_limits<std::size_t>::max() / a;
+}
+
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr std::size_t
 multiply(std::size_t a, std::size_t b) {
-  require(a == 0 || b <= std::numeric_limits<std::size_t>::max() / a,
-          "layout multiplication overflow");
+  require(product_fits(a, b), "layout multiplication overflow");
   return a * b;
 }
 
@@ -452,6 +456,7 @@ public:
    * @param strides Corresponding element strides.
    */
   KOKKOS_INLINE_FUNCTION constexpr Layout(Shape shape, Strides strides)
+    requires std::is_same_v<Displacement, layout_impl::static_zero>
       : Layout(layout_impl::DeriveTag{}, shape, strides, true) {
     check_root_descriptor();
   }
@@ -469,6 +474,7 @@ public:
    */
   KOKKOS_INLINE_FUNCTION constexpr Layout(Shape shape, Strides strides,
                                           bool enabled)
+    requires std::is_same_v<Displacement, layout_impl::static_zero>
       : Layout(layout_impl::DeriveTag{}, shape, strides, enabled) {
     check_root_descriptor();
   }

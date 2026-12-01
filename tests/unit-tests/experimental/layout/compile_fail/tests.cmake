@@ -55,7 +55,9 @@ set(_layout_diagnostics
     "range out of order or out of range"
     "range out of order or out of range"
     "range bounds must be integers"
-    "selector must be an index, all, range or tuple")
+    "selector must be an index, all, range or tuple"
+    "range out of order or out of range"
+    "range out of order or out of range")
 foreach(_mode IN ITEMS debug release)
   set(_case 0)
   foreach(_diagnostic IN LISTS _layout_diagnostics)

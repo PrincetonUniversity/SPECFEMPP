@@ -85,9 +85,9 @@ exactly, and reorganized mappings report their parent's answer. A subview can
 return false even when it selects only invalid parent coordinates, such as tile
 padding; anything reorganized from such a subview inherits that answer. Root
 layouts use rectangular bounds and an optional ``enabled`` argument to
-``make_layout``. Passing false disables the entire logical domain. Future
-transformations must preserve all inherited restrictions independently of
-offset metadata.
+``make_layout``. Passing false disables the entire logical domain.
+Transformations preserve the parent's logical restrictions, including for
+coordinates inside the derived rectangular envelope.
 
 Construction diagnoses type-known backing-span errors at compile time, with or
 without an enabled flag. No runtime flag can make such a layout valid. Backing
@@ -125,8 +125,8 @@ retain the original backing handle and capacity. Subview displacements stay
 relative to that original pointer, so the view never moves its pointer.
 Rebinding checks backing capacity in debug builds, but does not establish
 parent-domain correspondence. Each transformation must establish that property.
-Rebinding is not a public reshape operation. General transformations are
-separate implementation steps.
+Use ``permute``, ``group``, ``ungroup``, and ``subview`` to transform a layout or
+view.
 
 Native Kokkos storage
 ---------------------
@@ -241,7 +241,7 @@ without ``NDEBUG``.
 In release builds no certification code runs, and constructing an uncertified
 layout has undefined behavior.
 
-Future transformations build derived layouts through an internal path that does
+Transformations build derived layouts through an internal path that does
 not certify again. Each transformation must guarantee that every valid derived
 coordinate corresponds to exactly one valid parent coordinate with the same
 offset, so the parent's certificate carries over. Certifying again would

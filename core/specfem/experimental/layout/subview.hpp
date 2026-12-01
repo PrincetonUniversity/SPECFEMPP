@@ -147,15 +147,30 @@ template <typename T, T Value>
 inline constexpr bool is_zero_constant_v<std::integral_constant<T, Value>> =
     Value == 0;
 
+template <typename Begin, typename End>
+KOKKOS_INLINE_FUNCTION constexpr void check_static_range_bounds() {
+  static_assert(is_index_v<Begin> && is_index_v<End>,
+                "layout subview range bounds must be integers");
+  if constexpr (Constant<Begin>) {
+    static_assert(nonnegative(Begin{}),
+                  "layout subview range out of order or out of range");
+  }
+  if constexpr (Constant<End>) {
+    static_assert(nonnegative(End{}),
+                  "layout subview range out of order or out of range");
+  }
+  if constexpr (static_range_v<layout::Range<Begin, End>>) {
+    static_assert(ordered(unsigned_value(Begin{}), unsigned_value(End{})),
+                  "layout subview range out of order or out of range");
+  }
+}
+
 template <typename Shape, typename Begin, typename End>
 KOKKOS_INLINE_FUNCTION constexpr void
 check_range(const Shape &shape, const layout::Range<Begin, End> &range) {
-  // Repeats the check in range() for a Range built as an aggregate.
-  static_assert(is_index_v<Begin> && is_index_v<End>,
-                "layout subview range bounds must be integers");
-  if constexpr (static_range_v<layout::Range<Begin, End>> &&
-                StaticTree<Shape>::value) {
-    static_assert(range_in_bounds(Begin{}, End{}, product(Shape{})),
+  check_static_range_bounds<Begin, End>();
+  if constexpr (Constant<End> && StaticTree<Shape>::value) {
+    static_assert(ordered(unsigned_value(End{}), product(Shape{})),
                   "layout subview range out of order or out of range");
   }
   require(range_in_bounds(range.begin, range.end, product(shape)),
@@ -185,11 +200,17 @@ range_displacement(const Stride &stride, const Block &block,
   } else if constexpr (static_range_v<layout::Range<Begin, End>> &&
                        Constant<Stride> && Constant<Block>) {
     constexpr std::size_t begin = unsigned_value(Begin{});
-    constexpr std::size_t value =
-        begin == unsigned_value(End{})
-            ? 0
-            : multiply(begin / integer(Block{}), integer(Stride{}));
-    return std::integral_constant<std::size_t, value>{};
+    if constexpr (begin == unsigned_value(End{})) {
+      return static_zero{};
+    } else {
+      constexpr auto start_block = begin / integer(Block{});
+      constexpr auto step = integer(Stride{});
+      if constexpr (product_fits(start_block, step)) {
+        return std::integral_constant<std::size_t, start_block * step>{};
+      } else {
+        return enabled ? multiply(start_block, step) : std::size_t{ 0 };
+      }
+    }
   } else {
     const std::size_t begin = unsigned_value(range.begin);
     return !enabled || begin == unsigned_value(range.end)
@@ -261,6 +282,22 @@ KOKKOS_INLINE_FUNCTION constexpr auto block_count(const Count &count,
   }
 }
 
+// An empty range needs no block product. Use one so the same shape
+// calculation can set the slowest extent to zero.
+template <typename Shape, typename Count>
+KOKKOS_INLINE_FUNCTION constexpr auto range_block(const Shape &shape,
+                                                  const Count &count) {
+  constexpr auto one = std::integral_constant<std::size_t, 1>{};
+  if constexpr (is_zero_constant_v<Count>) {
+    return one;
+  } else if constexpr (Constant<Count>) {
+    return layout_impl::extent(replace_last_leaf(shape, one));
+  } else {
+    return integer(count) == 0 ? std::size_t{ 1 }
+                               : product(replace_last_leaf(shape, one));
+  }
+}
+
 // A range on a nested node keeps every leaf but the slowest one, L. The start
 // must be a multiple of the block P formed by the other leaves. L covers
 // ceil(n / P) blocks; validity removes the rounded tail.
@@ -276,8 +313,8 @@ range_nested(const Shape &shape, const Stride &stride,
     return make_selected(layout::make_tuple(shape), layout::make_tuple(stride),
                          static_zero{});
   } else {
-    const auto block = layout_impl::extent(
-        replace_last_leaf(shape, std::integral_constant<std::size_t, 1>{}));
+    const auto count = range_count(range);
+    const auto block = range_block(shape, count);
     using block_type = std::remove_cvref_t<decltype(block)>;
     if constexpr (static_range_v<range_type> && Constant<block_type>) {
       static_assert(unsigned_value(Begin{}) == unsigned_value(End{}) ||
@@ -285,7 +322,6 @@ range_nested(const Shape &shape, const Stride &stride,
                     "layout subview range start not aligned to nested mode "
                     "blocks");
     }
-    const auto count = range_count(range);
     require(integer(count) == 0 ||
                 unsigned_value(range.begin) % integer(block) == 0,
             "layout subview range start not aligned to nested mode blocks");
@@ -558,15 +594,7 @@ namespace specfem::experimental::layout {
 template <typename Begin, typename End>
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr Range<Begin, End>
 range(Begin begin, End end) {
-  static_assert(layout_impl::is_index_v<Begin> && layout_impl::is_index_v<End>,
-                "layout subview range bounds must be integers");
-  if constexpr (layout_impl::static_range_v<Range<Begin, End>>) {
-    static_assert(layout_impl::nonnegative(Begin{}) &&
-                      layout_impl::nonnegative(End{}) &&
-                      layout_impl::ordered(layout_impl::unsigned_value(Begin{}),
-                                           layout_impl::unsigned_value(End{})),
-                  "layout subview range out of order or out of range");
-  }
+  layout_impl::check_static_range_bounds<Begin, End>();
   return { begin, end };
 }
 

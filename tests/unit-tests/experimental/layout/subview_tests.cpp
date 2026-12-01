@@ -258,6 +258,11 @@ TEST(SUBVIEW_SUITE, PreservesInheritedValidity) {
   const auto p = hl::permute<hl::ModePath<>, 1, 0>(s);
   const auto q = hl::subview(hl::permute<hl::ModePath<>, 1, 0>(parent), hl::all,
                              hl::make_tuple(hl::all, hl::range(1, 3)));
+  const auto ungroup_after = hl::ungroup<hl::ModePath<0>>(s);
+  const auto ungroup_before = hl::subview(hl::ungroup<hl::ModePath<0>>(parent),
+                                          hl::all, hl::range(1, 3), hl::all);
+  const auto cycled = hl::permute<hl::ModePath<>, 2, 0, 1>(ungroup_after);
+  EXPECT_FALSE(s.valid(hl::make_tuple(hl::c<-1>, 0)));
   for (int c = 0; c < 2; ++c) {
     for (int b = 0; b < 2; ++b) {
       for (int a = 0; a < 2; ++a) {
@@ -268,7 +273,15 @@ TEST(SUBVIEW_SUITE, PreservesInheritedValidity) {
         EXPECT_EQ(s.valid(hl::make_tuple(a + 2 * b, c)), expected);
         EXPECT_EQ(p.valid(hl::make_tuple(c, a + 2 * b)), expected);
         EXPECT_EQ(q.valid(hl::make_tuple(c, hl::make_tuple(a, b))), expected);
+        const auto flat = hl::make_tuple(a, b, c);
+        const auto rotated = hl::make_tuple(c, a, b);
+        EXPECT_EQ(ungroup_after.valid(flat), expected);
+        EXPECT_EQ(ungroup_before.valid(flat), expected);
+        EXPECT_EQ(cycled.valid(rotated), expected);
         if (expected) {
+          EXPECT_EQ(ungroup_after.offset(flat), offset);
+          EXPECT_EQ(ungroup_before.offset(flat), offset);
+          EXPECT_EQ(cycled.offset(rotated), offset);
           EXPECT_EQ(s.offset(coordinate), static_cast<std::size_t>(offset));
           EXPECT_EQ(p.offset(hl::make_tuple(c, a + 2 * b)),
                     static_cast<std::size_t>(offset));
@@ -336,7 +349,7 @@ TEST(SUBVIEW_SUITE, EmptyAndScalar) {
 // An empty parent needs no representable span, so its strides can be huge.
 // Selecting from it computes no displacement and diagnoses nothing.
 TEST(SUBVIEW_SUITE, EmptyParentSkipsDisplacement) {
-  const std::size_t huge = std::numeric_limits<std::size_t>::max() / 2;
+  constexpr std::size_t huge = std::numeric_limits<std::size_t>::max() / 2;
   const auto disabled =
       hl::make_layout(hl::make_tuple(2, 4), hl::make_tuple(1, huge), false);
   const auto zero = hl::make_layout(hl::make_tuple(0, 4),
@@ -350,6 +363,35 @@ TEST(SUBVIEW_SUITE, EmptyParentSkipsDisplacement) {
   check(hl::subview(disabled, hl::all, hl::range(3, 4)), hl::make_tuple(0, 0));
   check(hl::subview(zero, hl::all, 3), hl::make_tuple(0));
   check(hl::subview(zero, hl::all, hl::range(3, 4)), hl::make_tuple(0, 0));
+  const auto mixed = hl::make_layout(hl::make_tuple(0, hl::c<4>),
+                                     hl::make_tuple(hl::c<1>, hl::c<huge>));
+  check(hl::subview(mixed, hl::all, hl::range(hl::c<3>, hl::c<4>)),
+        hl::make_tuple(0, 0));
+}
+
+TEST(SUBVIEW_SUITE, EmptyNestedRangeSkipsBlockProduct) {
+  constexpr auto maximum = std::numeric_limits<std::size_t>::max();
+  constexpr auto parent = hl::make_layout(
+      hl::make_tuple(hl::make_tuple(hl::c<maximum>, hl::c<2>, hl::c<0>)),
+      hl::make_tuple(hl::make_tuple(hl::c<1>, hl::c<1>, hl::c<1>)));
+  const auto check = [](const auto &s) {
+    const auto &mode = hl::get<0>(s.shape());
+    EXPECT_EQ(hl::get<0>(mode), std::numeric_limits<std::size_t>::max());
+    EXPECT_EQ(hl::get<1>(mode), 2u);
+    EXPECT_EQ(hl::get<2>(mode), 0u);
+    EXPECT_EQ(s.required_span_size(), 0u);
+    EXPECT_TRUE(s.empty());
+    EXPECT_FALSE(s.valid(hl::make_tuple(0)));
+  };
+  constexpr auto fixed = hl::subview(parent, hl::range(hl::c<0>, hl::c<0>));
+  static_assert(fixed.required_span_size() == 0);
+  check(fixed);
+  check(hl::subview(parent, hl::range(0, 0)));
+
+  const auto dynamic =
+      hl::make_layout(hl::make_tuple(hl::make_tuple(maximum, 2, 0)),
+                      hl::make_tuple(hl::make_tuple(1, 1, 1)));
+  check(hl::subview(dynamic, hl::range(0, 0)));
 }
 
 TEST(SUBVIEW_SUITE, StaticMetadata) {

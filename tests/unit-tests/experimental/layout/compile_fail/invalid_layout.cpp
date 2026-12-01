@@ -262,6 +262,16 @@ void construct_layout() {
   [[maybe_unused]] const auto result =
       hl::subview(parent, std::true_type{}, hl::all);
 
+#elif LAYOUT_COMPILE_CASE == 51
+  const auto parent = hl::make_layout(hl::make_tuple(3), hl::make_tuple(1));
+  [[maybe_unused]] const auto result =
+      hl::subview(parent, hl::Range{ hl::c<2>, hl::c<1> });
+
+#elif LAYOUT_COMPILE_CASE == 52
+  const auto parent = hl::make_layout(hl::make_tuple(3), hl::make_tuple(1));
+  [[maybe_unused]] const auto result =
+      hl::subview(parent, hl::Range{ hl::c<-1>, 2 });
+
 #else
   [[maybe_unused]] const auto mapping =
       hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<2>, 3)),
