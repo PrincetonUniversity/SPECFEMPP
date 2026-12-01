@@ -1,6 +1,7 @@
 #pragma once
 
 #include "specfem/algorithms.hpp"
+#include "specfem/datatype.hpp"
 #include "specfem/element.hpp"
 #include "specfem/point.hpp"
 
@@ -10,49 +11,83 @@ namespace specfem {
 namespace medium_physics {
 
 /**
- * @defgroup specfem_medium_frechet_derivative_dim2_elastic_isotropic
+ * @defgroup specfem_medium_frechet_derivative_elastic_isotropic
  *
  */
 
 /**
- * @ingroup specfem_medium_frechet_derivative_dim2_elastic_isotropic
- * @brief Compute Fréchet derivatives for 2D elastic PSV isotropic media.
+ * @defgroup specfem_medium_frechet_derivative_dim2_elastic_sh_isotropic
  *
- * Calculates sensitivity kernels for elastic properties in PSV wave
- * propagation. Based on Tromp et al. 2005, computes kernels for density (ρ),
- * shear modulus (μ), bulk modulus (κ), and derived parameters (ρ', α, β).
- * Here \f$ \kappa = \lambda + \frac{2}{3}\mu \f$, as in the 3D formulation,
- * not the plane-strain modulus \f$ \lambda + \mu \f$.
+ */
+
+/**
+ * @ingroup specfem_medium_frechet_derivative_elastic_isotropic
+ * @brief Compute Fréchet derivatives for elastic isotropic media (2D P-SV
+ * and 3D).
  *
- * The kernels are computed using deviatoric strain tensor formulations:
+ * One formulation for both dimensions, with \f$ n \f$ the number of spatial
+ * dimensions. The strain is split into its trace
+ * \f$ \theta = \nabla \cdot u \f$ and its traceless part
+ * \f$ \varepsilon - \frac{\theta}{n} I \f$, and the modulus that goes with
+ * that split is \f$ \kappa_n = \lambda + \frac{2}{n}\mu \f$.
+ *
+ * Each call returns the contribution \f$ \Delta K \f$ of one time step of
+ * size \f$ \Delta t \f$; a kernel \f$ K \f$ is the sum of these over all time
+ * steps, which approximates the time integral:
  * \f[
- *  \Delta K_{kappa} = -\kappa \Delta t \, \text{div}(u^{\dagger}) \cdot
- * \text{div}(u^b)
+ *  \Delta K_{\kappa} = -\kappa_n \Delta t \, \theta^{\dagger} \theta^b
  * \f]
  * \f[
- *  \Delta K_{mu} = -2\mu \Delta t \left[ \varepsilon^{\dagger} : \varepsilon^b
- * -
- * \frac{1}{3} \Delta K_{kappa} \right]
+ *  \Delta K_{\mu} = -2\mu \Delta t \left[ \varepsilon^{\dagger} :
+ *  \varepsilon^b - \frac{1}{n} \theta^{\dagger} \theta^b \right]
  * \f]
  * \f[
- *  \Delta K_{rho} = -\rho \Delta t \, \ddot{u}^{\dagger} \cdot u^b
+ *  \Delta K_{\rho} = -\rho \Delta t \, \ddot{u}^{\dagger} \cdot u^b
  * \f]
+ * The bracket in \f$ K_\mu \f$ is the contraction of the deviatoric strains
+ * \f$ D = \varepsilon - \frac{\theta}{n} I \f$, evaluated without building
+ * them:
+ * \f[
+ *  D^{\dagger} : D^b = \varepsilon^{\dagger} : \varepsilon^b
+ *  - \frac{2}{n} \theta^{\dagger} \theta^b
+ *  + \frac{\theta^{\dagger} \theta^b}{n^2} \, I : I
+ *  = \varepsilon^{\dagger} : \varepsilon^b
+ *  - \frac{1}{n} \theta^{\dagger} \theta^b ,
+ * \f]
+ * since \f$ \varepsilon : I = \theta \f$ and \f$ I : I = n \f$.
+ *
+ * With \f$ c_n = 2(n-1)/n \f$, so that
+ * \f$ \rho\alpha^2 = \kappa_n + c_n \mu \f$,
+ * \f[
+ *  K_{\rho'} = K_{\rho} + K_{\kappa} + K_{\mu}, \quad
+ *  K_{\alpha} = 2 \left( 1 + c_n \frac{\mu}{\kappa_n} \right) K_{\kappa},
+ *  \quad
+ *  K_{\beta} = 2 \left( K_{\mu} - c_n \frac{\mu}{\kappa_n} K_{\kappa}
+ *  \right)
+ * \f]
+ * In 3D this is Tromp et al. 2005, Eqs. 14-20. In 2D \f$ K_\kappa \f$ and
+ * \f$ K_\mu \f$ are sensitivities to \f$ \lambda + \mu \f$ and to
+ * \f$ \mu \f$ at fixed \f$ \lambda + \mu \f$. The stored property
+ * `kappa()` is \f$ \lambda + \frac{2}{3}\mu \f$ in both dimensions.
  *
  * @tparam Tags Compile-time tag bundle (dimension, medium, property, SIMD)
- *
- * @param properties Elastic material properties (ρ, μ, κ)
- * @param adjoint_velocity Adjoint velocity field
+ * @param properties Elastic material properties
+ * (\f$ \rho, \mu, \kappa \f$)
+ * @param adjoint_velocity Adjoint velocity field (unused)
  * @param adjoint_acceleration Adjoint acceleration field
  * @param backward_displacement Backward displacement field
- * @param adjoint_derivatives Spatial derivatives of adjoint field
- * @param backward_derivatives Spatial derivatives of backward field
+ * @param adjoint_derivatives Spatial derivatives of the adjoint field
+ * @param backward_derivatives Spatial derivatives of the backward field
  * @param dt Time step size
- * @return Point kernels containing all elastic parameter sensitivities
+ * @return Point kernels
+ * (\f$ K_\rho, K_\mu, K_\kappa, K_{\rho'}, K_\alpha, K_\beta \f$)
  */
 template <typename Tags>
-  requires(Tags::dimension_tag == specfem::element::dimension_tag::dim2 &&
-           Tags::medium_tag == specfem::element::medium_tag::elastic_psv &&
-           Tags::property_tag == specfem::element::property_tag::isotropic)
+  requires(Tags::property_tag == specfem::element::property_tag::isotropic &&
+           ((Tags::dimension_tag == specfem::element::dimension_tag::dim2 &&
+             Tags::medium_tag == specfem::element::medium_tag::elastic_psv) ||
+            (Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&
+             Tags::medium_tag == specfem::element::medium_tag::elastic)))
 KOKKOS_FUNCTION specfem::point::kernels<Tags> compute_frechet_derivatives(
     const specfem::point::properties<Tags> &properties,
     const specfem::point::velocity<Tags> &adjoint_velocity,
@@ -62,114 +97,54 @@ KOKKOS_FUNCTION specfem::point::kernels<Tags> compute_frechet_derivatives(
     const specfem::point::field_derivatives<Tags> &backward_derivatives,
     const type_real &dt) {
 
-  const auto kappa = properties.kappa();
+  (void)adjoint_velocity;
 
-  /*
-  In the following the explanation for the SH wave kernels is given.
+  constexpr int ndim = specfem::element::dimension<Tags::dimension_tag>::dim;
 
-  Computing the deviatoric strain tensor for SH waves:
+  const auto mu = properties.mu();
 
-                         strain epsilon
-    D = [    dux_dx         1/2(dux_dy+duy_dx) 1/2(dux_dz+duz_dx),
-        1/2(duy_dx+dux_dy)     duy_dy         1/2(duy_dz+duz_dy),
-        1/2(duz_dx+dux_dz) 1/2(duz_dy+duy_dz)     duz_dz   ]
+  // The n-dimensional modulus kappa_n = lambda + 2 mu / n. The stored
+  // property is lambda + 2 mu / 3, which is kappa_n only in 3D.
+  auto kappa = properties.kappa();
+  if constexpr (ndim == 2) {
+    // (lambda + 2 mu / 3) + mu / 3 = lambda + mu
+    kappa += static_cast<type_real>(1.0 / 3.0) * mu;
+  }
 
-                              trace of strain diagonalized
-         [ 1/3 (dux_dx + duy_dy + duz_dz)       0                  0,
-      -    0             1/3 (dux_dx + duy_dy + duz_dz)            0,
-           0                    0     1/3 (dux_dx + duy_dy + duz_dx)  ]
-
-  We use `s` as the "standard" wavefield and `s#` as the adjoint wavefield.
-  We use `ad_` as prefix for the adjoint strainfield, and `b_` as prefix for
-  the "standard" strainfield.
-  */
-
-  // Compute the gradient of the adjoint field
-  // ad_dsxx = 0.5 * (ds#x/dx + ds#x/dx) = ds#x/dx
-  const auto ad_dsxx = adjoint_derivatives.du(0, 0);
-
-  // ad_dsxz = 0.5 * (ds#x/dz + ds#z/dx)
-  const auto ad_dsxz =
-      static_cast<type_real>(0.5) *
-      (adjoint_derivatives.du(1, 0) + adjoint_derivatives.du(0, 1));
-
-  // ad_dszz = 0.5 * (ds#z/dz + ds#z/dz) = ds#z/dz
-  const auto ad_dszz = adjoint_derivatives.du(1, 1);
-
-  // Compute the gradient of the backward field
-  // b_dsxx = 0.5 * (dsx/dx + dsx/dx) = dsx/dx
-  const auto b_dsxx = backward_derivatives.du(0, 0);
-
-  // b_dsxz = 0.5 * (dsx/dz + dsz/dx)
-  const auto b_dsxz =
-      static_cast<type_real>(0.5) *
-      (backward_derivatives.du(1, 0) + backward_derivatives.du(0, 1));
-
-  // b_dszz = 0.5 * (dsz/dz + dsz/dz) = dsz/dz
-  const auto b_dszz = backward_derivatives.du(1, 1);
-
-  // what's this?
-  // --------------------------------------
-  // const type_real kappa_kl =
-  //     -1.0 * kappa * dt * ((ad_dsxx + ad_dszz) * (b_dsxx + b_dszz));
-  // const type_real mu_kl = -2.0 * properties.mu * dt *
-  //                         (ad_dsxx * b_dsxx + ad_dszz * b_dszz +
-  //                          2.0 * ad_dsxz * b_dsxz - 1.0 / 3.0 * kappa_kl);
-  // const type_real rho_kl =
-  //     -1.0 * properties.rho * dt *
-  //     (adjoint_field.acceleration * backward_field.displacement);
-  // --------------------------------------
-
-  // In the papers we use dagger for the notation of the adjoint wavefield
-  // here I'm using #
-
-  // Part of Tromp et al. 2005, Eq 18
   // div(s#) * div(s)
-  auto kappa_kl = (ad_dsxx + ad_dszz) * (b_dsxx + b_dszz);
+  const auto trace_product = specfem::datatype::trace(adjoint_derivatives.du) *
+                             specfem::datatype::trace(backward_derivatives.du);
 
-  // Part of Tromp et al. 2005, Eq 17
-  // [eps+ : eps] - 1/3 [div (s#) * div(s)]
-  // I am not clear on how we get to the following form but from the
-  // GPU cuda code from the fortran code I assume that there is an
-  // assumption being made that eps#_i * eps_j = eps#_j * eps_i in the
-  // isotropic case due to the symmetry of the voigt notation stiffness
-  // matrix. Since x
-  auto mu_kl = (ad_dsxx * b_dsxx + ad_dszz * b_dszz +
-                static_cast<type_real>(2.0) * ad_dsxz * b_dsxz -
-                static_cast<type_real>(1.0 / 3.0) * kappa_kl);
+  // eps# : eps
+  const auto strain_contraction = specfem::datatype::symmetric_contraction(
+      adjoint_derivatives.du, backward_derivatives.du);
 
-  // This notation/naming is confusing with respect to the physics.
-  // Should be forward.acceleration dotted with adjoint displacement
-  // See Tromp et al. 2005, Equation 14.
-  auto rho_kl =
-      adjoint_acceleration.get_data() * backward_displacement.get_data();
+  const auto kappa_kl =
+      static_cast<type_real>(-1.0) * kappa * dt * trace_product;
+  // D# : D = eps# : eps - tr(eps#) tr(eps) / n for D = eps - tr(eps) / n I
+  const auto mu_kl =
+      static_cast<type_real>(-2.0) * mu * dt *
+      (strain_contraction - static_cast<type_real>(1.0 / ndim) * trace_product);
+  const auto rho_kl =
+      static_cast<type_real>(-1.0) * properties.rho() * dt *
+      (adjoint_acceleration.get_data() * backward_displacement.get_data());
 
-  // Finishing the kernels
-  kappa_kl = static_cast<type_real>(-1.0) * kappa * dt * kappa_kl;
-  mu_kl = static_cast<type_real>(-2.0) * properties.mu() * dt * mu_kl;
-  rho_kl = static_cast<type_real>(-1.0) * properties.rho() * dt * rho_kl;
+  // rho alpha^2 = kappa_n + 2 (n - 1) / n * mu
+  const auto shear_to_bulk =
+      static_cast<type_real>(2.0 * (ndim - 1) / ndim) * mu / kappa;
 
-  // rho' kernel, first term in Equation 20
   const auto rhop_kl = rho_kl + kappa_kl + mu_kl;
-
-  // beta (shear wave) kernel, second term in Equation 20
-  const auto beta_kl = static_cast<type_real>(2.0) *
-                       (mu_kl - static_cast<type_real>(4.0 / 3.0) *
-                                    properties.mu() / kappa * kappa_kl);
-
-  // alpha (compressional wave) kernel, third and last term in Eq. 20
-  // of Tromp et al 2005.
-  const auto alpha_kl =
-      static_cast<type_real>(2.0) *
-      (static_cast<type_real>(1.0) +
-       static_cast<type_real>(4.0 / 3.0) * properties.mu() / kappa) *
-      kappa_kl;
+  const auto beta_kl =
+      static_cast<type_real>(2.0) * (mu_kl - shear_to_bulk * kappa_kl);
+  const auto alpha_kl = static_cast<type_real>(2.0) *
+                        (static_cast<type_real>(1.0) + shear_to_bulk) *
+                        kappa_kl;
 
   return { rho_kl, mu_kl, kappa_kl, rhop_kl, alpha_kl, beta_kl };
 }
 
 /**
- * @ingroup specfem_medium_frechet_derivative_dim2_elastic_isotropic
+ * @ingroup specfem_medium_frechet_derivative_dim2_elastic_sh_isotropic
  * @brief Compute Fréchet derivatives for 2D elastic SH isotropic media.
  *
  * Calculates sensitivity kernels for SH (shear horizontal) wave propagation
