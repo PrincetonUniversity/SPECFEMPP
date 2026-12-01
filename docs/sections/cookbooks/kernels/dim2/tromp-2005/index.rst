@@ -138,6 +138,10 @@ pay attention to:
        :language: yaml
        :caption: forward_sources.yaml
 
+   The source is a horizontal point force. Its source time function is the
+   first derivative of a Gaussian (``dGaussian``): this is the function given
+   in Eq. 95 of the paper, although the paper calls it a Ricker wavelet.
+
 
 With the above input files, we can run the forward simulation.
 
@@ -254,4 +258,45 @@ kernels and plot them.
     :width: 800
     :align: center
 
-    Kernels.
+    The six P-SV kernels for the PS+SP arrival, on the colour scale of Fig. 9
+    of Tromp et al. 2005.
+
+Addendum: the bulk-modulus kernel and the published figure
+----------------------------------------------------------
+
+The kernels above follow Eqs. 16-20 of the paper, in which :math:`\kappa` is
+the bulk modulus :math:`\kappa = \lambda + \tfrac{2}{3}\mu`:
+
+.. math::
+
+    K_\kappa = -\kappa \int_0^T
+        \left[\nabla \cdot \mathbf{s}^\dagger\right]
+        \left[\nabla \cdot \mathbf{s}\right] dt,
+    \qquad
+    K_\alpha = 2 \left(1 + \frac{4\mu}{3\kappa}\right) K_\kappa,
+    \qquad
+    K_{\rho'} = K_\rho + K_\kappa + K_\mu .
+
+In two dimensions it is tempting to scale :math:`K_\kappa` with the
+plane-strain modulus :math:`\lambda + \mu` instead, and earlier versions of
+SPECFEM++ did so, following SPECFEM2D. That choice is inconsistent with the
+traceless deviator in :math:`K_\mu` and with the factor
+:math:`4\mu / 3\kappa` in :math:`K_\alpha` and :math:`K_\beta`, both of which
+assume :math:`\kappa = \lambda + \tfrac{2}{3}\mu`. For the model of this
+example it makes :math:`K_\kappa` 17 % and :math:`K_\alpha` 10 % too large and
+changes :math:`K_{\rho'}`; :math:`K_\mu`, :math:`K_\beta` and :math:`K_\rho`
+are not affected. SPECFEM++ therefore uses the bulk modulus, as the 3D kernels
+do.
+
+The figure below shows the same simulation with the old scaling, drawn with
+the layout and the stepped colour bar of the paper. It is **not** what
+SPECFEM++ computes. It is kept for reference because it is the closest match
+we obtain to the published Fig. 9.
+
+.. figure:: Kernels_OLD_FORMULATION.png
+    :alt: Kernels computed with the old kappa scaling
+    :width: 800
+    :align: center
+
+    OLD FORMULATION: :math:`K_\kappa` scaled with :math:`\lambda + \mu`. Shown
+    only for comparison with Fig. 9 of Tromp et al. 2005.
