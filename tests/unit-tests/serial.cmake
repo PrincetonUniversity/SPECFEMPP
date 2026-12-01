@@ -258,11 +258,10 @@ specfem_add_test(hierarchical_layout_transform_device_abort
   NO_UNITY
   NO_CTEST
 )
-add_test(NAME TransformDeviceDebug.InvalidCoordinate
-  COMMAND ${CMAKE_COMMAND}
-    "-DPROGRAM=$<TARGET_FILE:hierarchical_layout_transform_device_abort>"
-    -P "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake")
-set_tests_properties(TransformDeviceDebug.InvalidCoordinate PROPERTIES TIMEOUT 120)
+specfem_add_script_test(TransformDeviceDebug.InvalidCoordinate
+  hierarchical_layout_transform_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120)
 
 
 specfem_add_test(fortranio_test
