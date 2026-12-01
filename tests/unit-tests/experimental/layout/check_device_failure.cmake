@@ -1,6 +1,6 @@
 # Isolate Kokkos aborts, including GPU assertions, from the test runner.
 execute_process(
-  COMMAND "${PROGRAM}" --invalid-device-coordinate
+  COMMAND "${PROGRAM}"
   RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err
 )
 if(result STREQUAL "0")

@@ -274,6 +274,8 @@ remain those of the original view.
 ``ModePath<I...>`` selects a node by walking child positions. An empty path
 selects the root tuple. Topology requests are compile-time values. Extents and
 strides can remain runtime values without losing other leaves' static types.
+Static queries keep the same return types as on a layout, so ``offset(coord)``
+on a fully static result returns ``std::integral_constant<std::size_t, N>``.
 
 * ``permute<Path, Order...>`` lists all immediate children of the selected tuple
   exactly once in their new order.

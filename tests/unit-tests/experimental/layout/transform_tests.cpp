@@ -6,7 +6,6 @@
 #endif
 #include "specfem/experimental/layout/kokkos.hpp"
 #include "specfem/experimental/layout/transform.hpp"
-#include <cstring>
 #include <gtest/gtest.h>
 #include <set>
 #include <type_traits>
@@ -47,17 +46,32 @@ TEST(TRANSFORM_SUITE, CoordinateOracle) {
   EXPECT_EQ(transformed.required_span_size(), parent.required_span_size());
   EXPECT_FALSE(transformed.valid(hl::make_tuple(12, 0)));
   EXPECT_FALSE(transformed.valid(hl::make_tuple(-1, 0)));
+  EXPECT_FALSE(transformed.valid(hl::make_tuple(hl::c<-1>, 0)));
+  const auto grouped = hl::group<hl::ModePath<>, 0, 2>(parent);
+  EXPECT_FALSE(grouped.valid(hl::make_tuple(hl::c<-1>)));
 }
 
 TEST(TRANSFORM_SUITE, CompositionsAndOffsets) {
   constexpr auto static_parent = hl::make_layout(
       hl::make_tuple(hl::c<2>, hl::c<3>), hl::make_tuple(hl::c<1>, hl::c<8>));
   constexpr auto static_group = hl::group<hl::ModePath<>, 0, 2>(static_parent);
-  static_assert(static_group.offset(hl::make_tuple(hl::c<5>)) == 17);
+  using static_17 = std::integral_constant<std::size_t, 17>;
+  static_assert(
+      std::is_same_v<decltype(static_group.offset(hl::make_tuple(hl::c<5>))),
+                     static_17>);
   constexpr auto static_permuted =
       hl::permute<hl::ModePath<0>, 1, 0>(static_group);
   constexpr auto static_flat = hl::ungroup<hl::ModePath<0>>(static_permuted);
-  static_assert(static_flat.offset(hl::make_tuple(hl::c<2>, hl::c<1>)) == 17);
+  static_assert(std::is_same_v<decltype(static_permuted.offset(hl::make_tuple(
+                                   hl::make_tuple(hl::c<2>, hl::c<1>)))),
+                               static_17>);
+  static_assert(std::is_same_v<decltype(static_flat.offset(
+                                   hl::make_tuple(hl::c<2>, hl::c<1>))),
+                               static_17>);
+  // A runtime coordinate still gives a runtime offset.
+  static_assert(
+      std::is_same_v<decltype(static_flat.offset(hl::make_tuple(2, hl::c<1>))),
+                     std::size_t>);
 
   const auto parent = hl::make_layout(hl::make_tuple(hl::c<2>, 3, hl::c<2>),
                                       hl::make_tuple(hl::c<1>, 8, hl::c<32>));
@@ -162,6 +176,10 @@ TEST(TRANSFORM_SUITE, PreservesInheritedValidity) {
   const auto nested = hl::permute<hl::ModePath<0>, 1, 0>(g);
   const auto flat =
       hl::ungroup<hl::ModePath<1>>(hl::ungroup<hl::ModePath<0>>(nested));
+  // 3-cycles are not their own inverse, so validity checks the inversion order.
+  const auto cycled = hl::permute<hl::ModePath<>, 2, 0, 1>(u);      // (c, a, b)
+  const auto rotated = hl::permute<hl::ModePath<>, 1, 2, 0>(u);     // (b, c, a)
+  const auto twice = hl::permute<hl::ModePath<>, 1, 2, 0>(rotated); // (c, a, b)
   int data[12];
   for (auto &value : data) {
     value = -1;
@@ -187,6 +205,9 @@ TEST(TRANSFORM_SUITE, PreservesInheritedValidity) {
                       hl::make_tuple(hl::make_tuple(c, hl::make_tuple(a, b)))),
                   expected);
         EXPECT_EQ(flat.valid(hl::make_tuple(c, a, b)), expected);
+        EXPECT_EQ(cycled.valid(hl::make_tuple(c, a, b)), expected);
+        EXPECT_EQ(rotated.valid(hl::make_tuple(b, c, a)), expected);
+        EXPECT_EQ(twice.valid(hl::make_tuple(c, a, b)), expected);
         const auto coordinate = hl::make_tuple(c, a + 2 * b);
         const bool valid = view.layout().valid(coordinate);
         EXPECT_EQ(valid, expected);
@@ -196,6 +217,9 @@ TEST(TRANSFORM_SUITE, PreservesInheritedValidity) {
         EXPECT_EQ(data[offset], expected ? offset : -1);
         if (expected) {
           EXPECT_EQ(flat.offset(hl::make_tuple(c, a, b)), offset);
+          EXPECT_EQ(cycled.offset(hl::make_tuple(c, a, b)), offset);
+          EXPECT_EQ(rotated.offset(hl::make_tuple(b, c, a)), offset);
+          EXPECT_EQ(twice.offset(hl::make_tuple(c, a, b)), offset);
         }
       }
     }
@@ -203,6 +227,14 @@ TEST(TRANSFORM_SUITE, PreservesInheritedValidity) {
   EXPECT_FALSE(p.valid(hl::make_tuple(2, 0)));
   EXPECT_FALSE(g.valid(hl::make_tuple(-1)));
   EXPECT_FALSE(nested.valid(hl::make_tuple(12)));
+  // Negative constants are a query like any other out-of-bounds coordinate.
+  EXPECT_FALSE(p.valid(hl::make_tuple(hl::c<-1>, 0)));
+  EXPECT_FALSE(p.valid(hl::make_tuple(0, hl::make_tuple(hl::c<-1>, 0))));
+  EXPECT_FALSE(g.valid(hl::make_tuple(hl::c<-1>)));
+  EXPECT_FALSE(u.valid(hl::make_tuple(0, hl::c<-1>, 0)));
+  EXPECT_FALSE(nested.valid(hl::make_tuple(hl::c<-1>)));
+  EXPECT_FALSE(flat.valid(hl::make_tuple(hl::c<-1>, 0, 0)));
+  EXPECT_FALSE(view.layout().valid(hl::make_tuple(hl::c<-1>, 0)));
 }
 
 TEST(TRANSFORM_SUITE, AliasingAndLifetime) {
@@ -245,6 +277,39 @@ TEST(TRANSFORM_SUITE, AliasingAndLifetime) {
 }
 
 namespace specfem::testing::layout_transform_impl {
+// A mapping, not a view, that also exposes a layout() accessor.
+struct WrappingMapping : restricted_base {
+  WrappingMapping()
+      : restricted_base(hl::make_tuple(hl::make_tuple(2, 3), 2),
+                        hl::make_tuple(hl::make_tuple(1, 2), 6)) {}
+  const restricted_base &layout() const { return *this; }
+};
+
+template <typename Object>
+constexpr bool permutable = requires(const Object &object) {
+  hl::permute<hl::ModePath<>, 1, 0>(object);
+};
+} // namespace specfem::testing::layout_transform_impl
+
+TEST(TRANSFORM_SUITE, AcceptsOnlyMappingsAndViews) {
+  using specfem::testing::layout_transform_impl::permutable;
+  const specfem::testing::layout_transform_impl::WrappingMapping wrapping;
+  const auto p = hl::permute<hl::ModePath<>, 1, 0>(wrapping);
+  EXPECT_EQ(p.offset(hl::make_tuple(1, hl::make_tuple(1, 2))),
+            wrapping.offset(hl::make_tuple(hl::make_tuple(1, 2), 1)));
+
+  using view = decltype(hl::make_view(
+      static_cast<int *>(nullptr), 0,
+      hl::make_layout(hl::make_tuple(2, 3), hl::make_tuple(1, 2))));
+  static_assert(permutable<decltype(wrapping)>);
+  static_assert(permutable<decltype(p)>);
+  static_assert(permutable<view>);
+  static_assert(!permutable<int>);
+  static_assert(!permutable<decltype(hl::make_tuple(2, 3))>);
+  static_assert(!permutable<Kokkos::View<int **, Kokkos::HostSpace>>);
+}
+
+namespace specfem::testing::layout_transform_impl {
 void expect_kernel_reorganization();
 } // namespace specfem::testing::layout_transform_impl
 
@@ -278,23 +343,17 @@ TEST(TRANSFORM_SUITE, KernelReorganization) {
   specfem::testing::layout_transform_impl::expect_kernel_reorganization();
 }
 
+namespace specfem::testing::layout_transform_impl {
+class TransformEnvironment : public ::testing::Environment {
+public:
+  void SetUp() override { Kokkos::initialize(); }
+  void TearDown() override { Kokkos::finalize(); }
+};
+} // namespace specfem::testing::layout_transform_impl
+
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
-  Kokkos::initialize(argc, argv);
-  if (argc == 2 && std::strcmp(argv[1], "--invalid-device-coordinate") == 0) {
-    Kokkos::View<std::size_t *> result("invalid_result", 1);
-    Kokkos::parallel_for(
-        "invalid_transform", 1, KOKKOS_LAMBDA(int i) {
-          const auto parent =
-              hl::make_layout(hl::make_tuple(2, 3), hl::make_tuple(1, 2));
-          const auto g = hl::group<hl::ModePath<>, 0, 2>(parent);
-          result(i) = g.offset(hl::make_tuple(i + 6));
-        });
-    Kokkos::fence();
-    Kokkos::finalize();
-    return 0;
-  }
-  const int result = RUN_ALL_TESTS();
-  Kokkos::finalize();
-  return result;
+  ::testing::AddGlobalTestEnvironment(
+      new specfem::testing::layout_transform_impl::TransformEnvironment);
+  return RUN_ALL_TESTS();
 }

@@ -247,11 +247,23 @@ KOKKOS_INLINE_FUNCTION constexpr auto expand_scalar(const Shape &shape,
   }
 }
 
+// Bounds have already passed, so the leaf is nonnegative. valid() still
+// instantiates this for a negative constant, which integer() would reject at
+// compile time, so convert without its leaf checks.
+template <typename T>
+KOKKOS_INLINE_FUNCTION constexpr std::size_t coordinate_index(T value) {
+  if constexpr (Constant<T>) {
+    return static_cast<std::size_t>(T::value);
+  } else {
+    return static_cast<std::size_t>(value);
+  }
+}
+
 template <typename Shape, typename Coordinate>
 KOKKOS_INLINE_FUNCTION constexpr auto
 expand_coordinate(const Shape &shape, const Coordinate &coord) {
   if constexpr (!TupleTraits<Coordinate>::is_tuple) {
-    return expand_scalar(shape, integer(coord));
+    return expand_scalar(shape, coordinate_index(coord));
   } else if constexpr (TupleTraits<Coordinate>::rank == 0) {
     return layout::make_tuple();
   } else {
@@ -295,9 +307,9 @@ public:
            parent_.valid(Operation::backward(
                parent_.shape(), expand_coordinate(shape(), coord)));
   }
+  // Same return type as Layout::offset, so fully static offsets stay constants.
   template <typename Coordinate>
-  KOKKOS_INLINE_FUNCTION constexpr std::size_t
-  offset(const Coordinate &coord) const {
+  KOKKOS_INLINE_FUNCTION constexpr auto offset(const Coordinate &coord) const {
     if (checks_enabled()) {
       require(valid(coord), "layout transformed coordinate out of bounds");
     }
@@ -309,9 +321,14 @@ private:
   Descriptor descriptor_;
 };
 
+// A layout View or a mapping. Views transform their mapping and keep their
+// storage.
+template <typename Object>
+concept Transformable = ViewTraits<Object>::is_view || Mapping<Object>;
+
 template <typename Operation, typename Object>
 KOKKOS_INLINE_FUNCTION constexpr auto reorganize(const Object &object) {
-  if constexpr (requires { object.layout(); }) {
+  if constexpr (ViewTraits<Object>::is_view) {
     return ViewAccess::rebind_layout(object,
                                      reorganize<Operation>(object.layout()));
   } else {
@@ -332,7 +349,8 @@ namespace specfem::experimental::layout {
  * @brief Reorder all immediate children of a selected tuple without copying.
  * @tparam Path ModePath selecting a tuple, including the root.
  * @tparam Order Every child index exactly once in its new order.
- * @tparam Object Mapping or layout View type.
+ * @tparam Object Mapping or layout View type. Other types do not satisfy
+ * the constraint.
  * @param object Parent whose domain, offsets and storage lifetime are retained.
  * @return Mapping or view with reordered metadata and transported validity.
  *
@@ -341,6 +359,7 @@ namespace specfem::experimental::layout {
  * debug builds and is undefined behavior in release builds.
  */
 template <typename Path, std::size_t... Order, typename Object>
+  requires layout_impl::Transformable<Object>
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto
 permute(const Object &object) {
   return layout_impl::reorganize<
@@ -352,7 +371,8 @@ permute(const Object &object) {
  * @tparam Path ModePath selecting the tuple containing the children.
  * @tparam First First child to group.
  * @tparam Count Positive number of children to group. One adds a tuple level.
- * @tparam Object Mapping or layout View type.
+ * @tparam Object Mapping or layout View type. Other types do not satisfy
+ * the constraint.
  * @param object Parent whose offsets, domain and ownership are retained.
  * @return Mapping or view with a nested mode in first-leaf-fastest order.
  *
@@ -360,6 +380,7 @@ permute(const Object &object) {
  * permutation first. Runtime-invalid access has the same rules as permute.
  */
 template <typename Path, std::size_t First, std::size_t Count, typename Object>
+  requires layout_impl::Transformable<Object>
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto
 group(const Object &object) {
   return layout_impl::reorganize<
@@ -371,7 +392,8 @@ group(const Object &object) {
  * copying.
  * @tparam Path ModePath selecting a tuple child. Root and leaf paths are
  * invalid.
- * @tparam Object Mapping or layout View type.
+ * @tparam Object Mapping or layout View type. Other types do not satisfy
+ * the constraint.
  * @param object Parent whose offsets, domain and ownership are retained.
  * @return Mapping or view with the selected tuple level removed.
  *
@@ -379,6 +401,7 @@ group(const Object &object) {
  * Runtime-invalid access has the same rules as permute.
  */
 template <typename Path, typename Object>
+  requires layout_impl::Transformable<Object>
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto
 ungroup(const Object &object) {
   return layout_impl::reorganize<layout_impl::UngroupOperation<Path>>(object);

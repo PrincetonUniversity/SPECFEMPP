@@ -252,9 +252,15 @@ specfem_add_test(hierarchical_layout_transform_debug_tests
   DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
   NO_UNITY
 )
+specfem_add_test(hierarchical_layout_transform_device_abort
+  SOURCES experimental/layout/transform_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
 add_test(NAME TransformDeviceDebug.InvalidCoordinate
   COMMAND ${CMAKE_COMMAND}
-    "-DPROGRAM=$<TARGET_FILE:hierarchical_layout_transform_debug_tests>"
+    "-DPROGRAM=$<TARGET_FILE:hierarchical_layout_transform_device_abort>"
     -P "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake")
 set_tests_properties(TransformDeviceDebug.InvalidCoordinate PROPERTIES TIMEOUT 120)
 
