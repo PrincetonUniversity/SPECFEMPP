@@ -193,6 +193,18 @@ TEST(HierarchicalLayoutDebug, TileRequests) {
   EXPECT_DEATH(static_cast<void>(hl::tile(m, 4).offset(hl::make_tuple(7))),
                "tile coordinate out of bounds");
 }
+TEST(HierarchicalLayoutDebug, TileRejectsDisplacedSpanOverflow) {
+  constexpr auto maximum = std::numeric_limits<std::size_t>::max();
+  constexpr auto stride = (maximum - 1) / 3;
+  const auto parent =
+      hl::make_layout(hl::make_tuple(4), hl::make_tuple(stride));
+  const auto slice = hl::subview(parent, hl::range(1, 4));
+  EXPECT_EQ(slice.required_span_size(), 3 * stride + 1);
+  EXPECT_EQ(slice.offset(hl::make_tuple(2)), 3 * stride);
+  // Tiling rounds up to four slots. Only the padding would exceed the span.
+  EXPECT_DEATH(static_cast<void>(hl::tile(slice, 2)), "addition overflow");
+}
+
 TEST(HierarchicalLayoutDebug, TileRegressionCertification) {
   EXPECT_DEATH(static_cast<void>(
                    hl::make_layout(hl::make_tuple(hl::make_tuple(4, 2), 3),
