@@ -69,14 +69,16 @@ def preprocess_data(kernels):
 def old_formulation(kernels):
     mu = DENSITY * S_VELOCITY**2
     lambda_ = DENSITY * P_VELOCITY**2 - 2.0 * mu
-    bulk_modulus = lambda_ + 2.0 / 3.0 * mu
-    plane_strain_modulus = lambda_ + mu
+    # the 2D modulus lambda + 2 mu / n, n = 2
+    kappa = lambda_ + mu
 
+    # The old code used the 2D modulus with the 3D constants: 1/3 instead of
+    # 1/2 in the deviator of K_mu, 4/3 instead of 1 in K_alpha and K_beta.
     old = dict(kernels)
-    old["kappa"] = kernels["kappa"] * plane_strain_modulus / bulk_modulus
-    old["alpha"] = 2.0 * (1.0 + 4.0 / 3.0 * mu / plane_strain_modulus) * old["kappa"]
-    old["rhop"] = kernels["rho"] + old["kappa"] + kernels["mu"]
-    # K_mu, K_beta and K_rho do not depend on the choice
+    old["mu"] = kernels["mu"] + mu / (3.0 * kappa) * kernels["kappa"]
+    old["alpha"] = 2.0 * (1.0 + 4.0 / 3.0 * mu / kappa) * kernels["kappa"]
+    old["rhop"] = kernels["rho"] + kernels["kappa"] + old["mu"]
+    # K_kappa, K_beta and K_rho are the same in both
     return old
 
 
@@ -187,8 +189,8 @@ def plot_old_formulation(input_directory, output):
     fig = plot_panels(X_grid, Z_grid, data)
     fig.suptitle(
         "OLD FORMULATION\n"
-        "Kκ scaled with λ + μ instead of the bulk modulus "
-        "κ = λ + 2μ/3; not what SPECFEM++ computes",
+        "3D constants (1/3, 4/3) in the 2D kernels: Kμ, Kα and Kρ′ differ; "
+        "not what SPECFEM++ computes",
         fontsize=11,
         fontweight="bold",
         color="#a00000",

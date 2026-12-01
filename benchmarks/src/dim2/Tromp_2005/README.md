@@ -4,15 +4,18 @@ This example reproduces the results from Fig 9 of [Tromp et al. 2005](https://do
 
 ## Reference kernels
 
-- `Reference_Kernels/Kernels.png`: the kernels this benchmark produces, with
-  `K_kappa` scaled by the bulk modulus `kappa = lambda + 2/3 mu` as in Eqs. 16-20
-  of the paper.
-- `Reference_Kernels/Kernels_OLD_FORMULATION.png`: the same simulation with
-  `K_kappa` scaled by `lambda + mu`. This scaling is inconsistent with the rest of the kernel
-  formulas and is **not** what SPECFEM++ computes; the image is kept because it
-  is the closest match to the published figure. No second simulation is needed:
-  in this homogeneous model the old kernels are a recombination of the computed
-  ones (`old_formulation` in `plot.py`).
+- `Reference_Kernels/Kernels.png`: the kernels this benchmark produces. SPECFEM++
+  uses one formulation in 2D and 3D, with `n` the number of dimensions:
+  `kappa = lambda + 2 mu / n`, a deviator with `1/n` in `K_mu`, and the factor
+  `2 (n - 1) / n` in `K_alpha` and `K_beta`. In this 2D benchmark that is
+  `kappa = lambda + mu`, `1/2` and `1`.
+- `Reference_Kernels/Kernels_OLD_FORMULATION.png`: the same simulation with the
+  old constants, `lambda + mu` together with the 3D values `1/3` and `4/3`. This
+  mix changes `K_mu`, `K_alpha` and `K_rho'` and is **not** what SPECFEM++
+  computes; the image is kept because it is the closest match to the published
+  figure. No second simulation is needed: in this homogeneous model the old
+  kernels are a recombination of the computed ones (`old_formulation` in
+  `plot.py`).
 
 The workflow writes both figures to `OUTPUT_FILES`.
 

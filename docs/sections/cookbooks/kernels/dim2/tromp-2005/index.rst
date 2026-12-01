@@ -248,8 +248,8 @@ Visualizing the kernels
 
 Lastly, we can use numpy to read the kernels and plot them. The script below
 draws two figures: the kernels SPECFEM++ computes (``plot_kernels``), and, for
-comparison with the paper, the same kernels with the old scaling of
-:math:`K_\kappa` (``plot_old_formulation``, see the addendum).
+comparison with the paper, the same kernels in the old formulation
+(``plot_old_formulation``, see the addendum).
 
 .. literalinclude:: plot.py
     :language: python
@@ -264,55 +264,71 @@ comparison with the paper, the same kernels with the old scaling of
     colour scale of Fig. 9 of Tromp et al. 2005. The star is the source, the
     square the receiver and the triangles the PS and SP bounce points.
 
-Addendum: the bulk-modulus kernel and the published figure
-----------------------------------------------------------
+Addendum: the kernels in two dimensions and the published figure
+----------------------------------------------------------------
 
-The kernels above follow Eqs. 16-20 of the paper, in which :math:`\kappa` is
-the bulk modulus :math:`\kappa = \lambda + \tfrac{2}{3}\mu`:
+SPECFEM++ uses one formulation of the isotropic kernels in two and three
+dimensions. With :math:`n` the number of spatial dimensions,
+:math:`\theta = \nabla \cdot \mathbf{s}` and
+:math:`\boldsymbol{\varepsilon}` the strain, the strain is split into its trace
+and its traceless part
+:math:`\mathbf{D} = \boldsymbol{\varepsilon} - \tfrac{\theta}{n}\mathbf{I}`,
+and the modulus that goes with that split is
+:math:`\kappa = \lambda + \tfrac{2}{n}\mu`:
 
 .. math::
 
-    K_\kappa = -\kappa \int_0^T
-        \left[\nabla \cdot \mathbf{s}^\dagger\right]
-        \left[\nabla \cdot \mathbf{s}\right] dt,
+    K_\kappa = -\kappa \int_0^T \theta^\dagger \theta \, dt,
     \qquad
-    K_\alpha = 2 \left(1 + \frac{4\mu}{3\kappa}\right) K_\kappa,
+    K_\mu = -2\mu \int_0^T \left[
+        \boldsymbol{\varepsilon}^\dagger : \boldsymbol{\varepsilon}
+        - \frac{1}{n} \theta^\dagger \theta \right] dt,
+
+.. math::
+
+    K_\alpha = 2 \left(1 + c_n \frac{\mu}{\kappa}\right) K_\kappa,
     \qquad
-    K_{\rho'} = K_\rho + K_\kappa + K_\mu .
+    K_\beta = 2 \left(K_\mu - c_n \frac{\mu}{\kappa} K_\kappa\right),
+    \qquad
+    K_{\rho'} = K_\rho + K_\kappa + K_\mu,
+    \qquad
+    c_n = \frac{2(n-1)}{n} .
 
-In two dimensions it is tempting to scale :math:`K_\kappa` with the
-plane-strain modulus :math:`\lambda + \mu` instead, and earlier versions of
-SPECFEM++ did so, following SPECFEM2D. That choice is inconsistent with the
-traceless deviator in :math:`K_\mu` and with the factor
-:math:`4\mu / 3\kappa` in :math:`K_\alpha` and :math:`K_\beta`, both of which
-assume :math:`\kappa = \lambda + \tfrac{2}{3}\mu`. For the model of this
-example it makes :math:`K_\kappa` 17 % and :math:`K_\alpha` 10 % too large and
-changes :math:`K_{\rho'}`; :math:`K_\mu`, :math:`K_\beta` and :math:`K_\rho`
-are not affected. SPECFEM++ therefore uses the bulk modulus, as the 3D kernels
-do.
+For :math:`n = 3` these are Eqs. 16-20 of the paper
+(:math:`\kappa = \lambda + \tfrac{2}{3}\mu`, :math:`c_3 = \tfrac{4}{3}`). In
+this two-dimensional example :math:`\kappa = \lambda + \mu`, the deviator
+carries :math:`\tfrac{1}{2}` and :math:`c_2 = 1`. The paper quotes the model's
+bulk modulus as :math:`5.20 \times 10^{10}` Pa, which is
+:math:`\lambda + \tfrac{2}{3}\mu`; the modulus of the two-dimensional kernel is
+:math:`\lambda + \mu = 6.09 \times 10^{10}` Pa.
 
-The figure below shows the same simulation with the old scaling, drawn like
-the figure above. It is **not** what SPECFEM++ computes. It is kept for reference because it is the closest match
-we obtain to the published Fig. 9.
+Earlier versions of SPECFEM++, following SPECFEM2D, used the two-dimensional
+modulus :math:`\lambda + \mu` together with the three-dimensional constants
+:math:`\tfrac{1}{3}` and :math:`\tfrac{4}{3}`. That mix leaves
+:math:`K_\kappa`, :math:`K_\beta` and :math:`K_\rho` unchanged, but for the
+model of this example it makes :math:`K_\alpha` 10 % too large and changes
+:math:`K_\mu` and :math:`K_{\rho'}`.
+
+The figure below shows the same simulation with the old constants, drawn like
+the figure above. It is **not** what SPECFEM++ computes. It is kept for
+reference because it is the closest match we obtain to the published Fig. 9.
 
 No second simulation is needed to draw it. The model is homogeneous, so the old
 kernels are a recombination of the computed ones, done in ``old_formulation``
-of the plotting script:
+of the plotting script (:math:`\kappa = \lambda + \mu`):
 
 .. math::
 
-    K_\kappa^{\mathrm{old}} = \frac{\lambda + \mu}{\lambda + \tfrac{2}{3}\mu}
-        K_\kappa,
+    K_\mu^{\mathrm{old}} = K_\mu + \frac{\mu}{3\kappa} K_\kappa,
     \qquad
-    K_\alpha^{\mathrm{old}} = 2 \left(1 + \frac{4\mu}{3(\lambda + \mu)}\right)
-        K_\kappa^{\mathrm{old}},
+    K_\alpha^{\mathrm{old}} = 2 \left(1 + \frac{4\mu}{3\kappa}\right) K_\kappa,
     \qquad
-    K_{\rho'}^{\mathrm{old}} = K_\rho + K_\kappa^{\mathrm{old}} + K_\mu .
+    K_{\rho'}^{\mathrm{old}} = K_\rho + K_\kappa + K_\mu^{\mathrm{old}} .
 
 .. figure:: Kernels_OLD_FORMULATION.png
-    :alt: Kernels computed with the old kappa scaling
+    :alt: Kernels computed with the old constants
     :width: 800
     :align: center
 
-    OLD FORMULATION: :math:`K_\kappa` scaled with :math:`\lambda + \mu`. Shown
-    only for comparison with Fig. 9 of Tromp et al. 2005.
+    OLD FORMULATION: the three-dimensional constants in the two-dimensional
+    kernels. Shown only for comparison with Fig. 9 of Tromp et al. 2005.
