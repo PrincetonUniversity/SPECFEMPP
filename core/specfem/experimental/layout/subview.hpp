@@ -538,40 +538,45 @@ check_logical_selectors(const Parent &parent, const Selectors &selectors,
   (check_logical_selector<J>(parent, layout::get<J>(selectors)), ...);
 }
 
-template <typename Selectors> struct SubviewTransport {
+// Stores the parent's shape, for lower levels, and the selector values, to map
+// a coordinate back. Nested ranges reject their rounded-up tail. Release builds
+// skip the construction checks on runtime selectors, so the step also checks
+// the parent's envelope: valid() then stays false after an out-of-range index,
+// as it did when derived mappings kept a parent copy.
+template <typename Selectors, typename ParentShape> struct SubviewStep {
   Selectors selectors;
-  KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
-    return "layout subview coordinate out of bounds";
-  }
-  template <typename Parent, typename Descriptor>
+  ParentShape parent_shape;
+  template <typename Shape, typename Coordinate>
   KOKKOS_INLINE_FUNCTION constexpr auto
-  span(const Parent &parent, const Descriptor &descriptor) const {
-    return Kokkos::min(descriptor.required_span_size(),
-                       parent.required_span_size());
+  back(const Shape &shape, const Coordinate &coord, bool &ok) const {
+    const auto parent =
+        back_children(shape, selectors, coord, ok,
+                      std::make_index_sequence<TupleTraits<Selectors>::rank>{});
+    ok = ok && bounds(parent_shape, parent);
+    return make_level(parent_shape, parent);
   }
   // A kept mode reports the parent's logical extent, a range its count, and a
   // nested tuple selection its envelope.
-  template <std::size_t I, typename Parent, typename Descriptor>
-  KOKKOS_INLINE_FUNCTION constexpr auto
-  extent(const Parent &parent, const Descriptor &descriptor) const {
+  template <std::size_t I, std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION constexpr auto extent(const Steps &steps,
+                                               const Shape &shape) const {
     constexpr std::size_t j = KeptSource<Selectors>::template value<I>();
     const auto &selector = layout::get<j>(selectors);
     using selector_type = std::remove_cvref_t<decltype(selector)>;
     if constexpr (is_all_v<selector_type>) {
-      return mapping_extent<j>(parent);
+      return walk_extent<j, K + 1>(steps, parent_shape);
     } else if constexpr (is_range_v<selector_type>) {
       return range_count(selector);
     } else {
-      return descriptor.template extent<I>();
+      return layout_impl::extent(layout::get<I>(shape));
     }
   }
-  template <typename Shape, typename ParentShape, typename Coordinate>
-  KOKKOS_INLINE_FUNCTION constexpr auto
-  back(const Shape &shape, const ParentShape &, const Coordinate &coord,
-       bool &ok) const {
-    return back_children(
-        shape, selectors, coord, ok,
-        std::make_index_sequence<TupleTraits<Selectors>::rank>{});
+};
+
+struct SubviewKind {
+  static constexpr SpanRule span_rule = SpanRule::bounded;
+  KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
+    return "layout subview coordinate out of bounds";
   }
 };
 
@@ -594,9 +599,10 @@ template <typename Selectors> struct Subview {
       const auto descriptor = LayoutAccess::derive(
           selected.shape, selected.strides, enabled,
           sum(parent.displacement(), selected.displacement));
-      return DerivedMapping<Parent, std::remove_cvref_t<decltype(descriptor)>,
-                            SubviewTransport<Selectors>>(parent, descriptor,
-                                                         { selectors });
+      using parent_shape = std::remove_cvref_t<decltype(parent.shape())>;
+      return derive_mapping<SubviewKind>(
+          parent, descriptor,
+          SubviewStep<Selectors, parent_shape>{ selectors, parent.shape() });
     }
   }
 };
