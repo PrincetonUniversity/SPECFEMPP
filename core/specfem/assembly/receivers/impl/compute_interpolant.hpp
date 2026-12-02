@@ -27,6 +27,7 @@ namespace receivers_impl {
  * index
  * @throws std::invalid_argument if a local coordinate is not finite or an
  * interpolant spatial extent differs from the node count
+ * @throws std::overflow_error if a basis value is too large to represent
  */
 template <typename NodeView, typename InterpolantView>
 void compute_interpolant(const specfem::point::local_coordinates<
@@ -74,6 +75,7 @@ void compute_interpolant(const specfem::point::local_coordinates<
  * index
  * @throws std::invalid_argument if a local coordinate is not finite or an
  * interpolant spatial extent differs from the node count
+ * @throws std::overflow_error if a basis value is too large to represent
  */
 template <typename NodeView, typename InterpolantView>
 void compute_interpolant(const specfem::point::local_coordinates<

@@ -40,6 +40,7 @@ namespace quadrature_impl {
  *
  * @throws std::invalid_argument for empty input, a non-finite or duplicate
  * node, or a non-finite coordinate.
+ * @throws std::overflow_error if a result is too large to represent.
  */
 template <typename Real>
 specfem::quadrature::BasisValues<Real>
@@ -80,6 +81,10 @@ namespace quadrature {
  * @return Basis values and derivatives in newly allocated host views
  * @throws std::invalid_argument if `nodes` is empty, holds a non-finite or
  * duplicate value, or if `x` is not finite after conversion
+ * @throws std::overflow_error if a basis value or derivative at `x` is too
+ * large to represent in `Real`, for example far outside the nodes or for
+ * nearly coincident nodes. Nodes anywhere in the finite range of `Real` are
+ * accepted; their differences do not need to be representable.
  */
 template <typename NodeView>
 BasisValues<typename NodeView::non_const_value_type> evaluate_basis(

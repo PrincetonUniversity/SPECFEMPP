@@ -264,3 +264,88 @@ TYPED_TEST(EvaluateBasisTest, AcceptsViewKindsCallersPass) {
     }
   }
 }
+
+TYPED_TEST(EvaluateBasisTest, HandlesNodesNearTheFloatingRange) {
+  using Real = TypeParam;
+  // b - (-b) and x - (-b) overflow Real, but every basis value is O(1).
+  const Real b = std::numeric_limits<Real>::max() * Real(0.9);
+  const Real tol = TestFixture::bound(3, Real(2));
+
+  const auto two = TestFixture::make_nodes({ -b, b });
+  const auto at_center = specfem::quadrature::evaluate_basis(two, Real(0));
+  EXPECT_NEAR(at_center.values(0), Real(0.5), tol);
+  EXPECT_NEAR(at_center.values(1), Real(0.5), tol);
+  // dl/dx = -+1 / (2b), a small but representable number.
+  const Real slope = Real(0.5) / b;
+  EXPECT_NEAR(at_center.derivatives(0), -slope, slope * tol);
+  EXPECT_NEAR(at_center.derivatives(1), slope, slope * tol);
+
+  const auto at_node = specfem::quadrature::evaluate_basis(two, -b);
+  EXPECT_NEAR(at_node.values(0), Real(1), Real(0));
+  EXPECT_NEAR(at_node.values(1), Real(0), Real(0));
+
+  // Worked by hand on {-b, 0, b} at x = b / 2: {-1/8, 3/4, 3/8}.
+  const auto three = TestFixture::make_nodes({ -b, Real(0), b });
+  const auto inside = specfem::quadrature::evaluate_basis(three, b / Real(2));
+  EXPECT_NEAR(inside.values(0), Real(-0.125), tol);
+  EXPECT_NEAR(inside.values(1), Real(0.75), tol);
+  EXPECT_NEAR(inside.values(2), Real(0.375), tol);
+}
+
+TYPED_TEST(EvaluateBasisTest, RejectsResultsThatOverflow) {
+  using Real = TypeParam;
+  // l_0(x) on {-1, 0, 1} is x (x - 1) / 2, which exceeds max() here.
+  const auto nodes = TestFixture::make_nodes({ Real(-1), Real(0), Real(1) });
+  const Real far = Real(4) * std::sqrt(std::numeric_limits<Real>::max());
+  EXPECT_THROW(specfem::quadrature::evaluate_basis(nodes, far),
+               std::overflow_error);
+
+  // Nodes four subnormal steps apart give derivatives near 1 / denorm_min.
+  const Real step = std::numeric_limits<Real>::denorm_min();
+  const auto close = TestFixture::make_nodes({ Real(0), Real(4) * step });
+  EXPECT_THROW(specfem::quadrature::evaluate_basis(close, Real(0)),
+               std::overflow_error);
+}
+
+// Lagrange bases are invariant under scaling: on nodes s * x_k the basis at
+// s * x has the same values and derivatives divided by s. Checking this near
+// the ends of the floating range catches any intermediate overflow or
+// underflow, such as forming x_j - x_k for nodes near +-max().
+TYPED_TEST(EvaluateBasisTest, IsInvariantUnderScalingAcrossTheFloatingRange) {
+  using Real = TypeParam;
+  const Real huge = std::numeric_limits<Real>::max() / Real(2);
+  const Real tiny = std::numeric_limits<Real>::min() *
+                    std::pow(Real(2), std::numeric_limits<Real>::digits);
+  for (const Real scale : { huge, tiny }) {
+    for (int n = 2; n <= 10; ++n) {
+      const auto nodes = TestFixture::chebyshev_nodes(n);
+      typename TestFixture::HostView scaled("scaled", n);
+      for (int k = 0; k < n; ++k) {
+        scaled(k) = scale * nodes(k);
+      }
+      for (const Real x : TestFixture::probe_points(nodes)) {
+        const auto reference = specfem::quadrature::evaluate_basis(nodes, x);
+        const auto basis =
+            specfem::quadrature::evaluate_basis(scaled, scale * x);
+        Real value_scale = 0, derivative_scale = 0;
+        for (int j = 0; j < n; ++j) {
+          value_scale += std::abs(reference.values(j));
+          derivative_scale += std::abs(reference.derivatives(j));
+        }
+        for (int j = 0; j < n; ++j) {
+          EXPECT_NEAR(basis.values(j), reference.values(j),
+                      TestFixture::bound(n, value_scale))
+              << "scale=" << scale << " n=" << n << " x=" << x << " j=" << j;
+          // Derivatives near 1 / max() are subnormal, where rounding error is
+          // absolute (denorm_min per operation) rather than relative.
+          const Real subnormal_slack = Real(4) * static_cast<Real>(n) *
+                                       std::numeric_limits<Real>::denorm_min() *
+                                       scale;
+          EXPECT_NEAR(basis.derivatives(j) * scale, reference.derivatives(j),
+                      TestFixture::bound(n, derivative_scale) + subnormal_slack)
+              << "scale=" << scale << " n=" << n << " x=" << x << " j=" << j;
+        }
+      }
+    }
+  }
+}
