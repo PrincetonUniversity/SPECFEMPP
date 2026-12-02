@@ -1,4 +1,4 @@
-file(GLOB_RECURSE IO_SOURCE_FILES "./*.cpp" "./**/*.cpp")
+file(GLOB_RECURSE IO_SOURCE_FILES "*.cpp")
 
 # Keep the reader independent of the mesh/assembly/source IO stack so external
 # source time functions can use it without introducing a static-library cycle.
