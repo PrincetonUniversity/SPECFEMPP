@@ -30,7 +30,6 @@
 .. toctree::
     :maxdepth: 1
 
-    seismogram_reader
     seismogram_writer
 
 

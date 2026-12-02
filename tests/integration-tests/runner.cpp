@@ -14,16 +14,23 @@
 #include "common.hpp"
 #include "specfem/injection/options.hpp"
 #include "specfem/io.hpp"
+#include "specfem/logger.hpp"
 #include "specfem/mpi.hpp"
 #include "specfem/program/dim3/program.hpp"
 #include "specfem/runtime_configuration.hpp"
 #include "yaml-cpp/yaml.h"
 #include <gtest/gtest.h>
 
+#include <array>
 #include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
+#include <map>
 #include <optional>
+#include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifndef SPECFEM_TEST_NPROC
@@ -33,6 +40,49 @@
 #ifndef SPECFEM_TEST_SECTION
 #define SPECFEM_TEST_SECTION "explicit_solver"
 #endif
+
+namespace integration_runner_impl {
+
+using TraceOwners = std::map<std::string, int>;
+
+std::array<TraceOwners, 3>
+read_trace_owners(const std::filesystem::path &log_base, const int nproc) {
+  std::array<TraceOwners, 3> owners;
+  for (int rank = 0; rank < nproc; ++rank) {
+    std::ostringstream suffix;
+    suffix << ".rank" << std::setfill('0') << std::setw(5) << rank << ".log";
+    std::ifstream log(log_base.string() + suffix.str());
+    EXPECT_TRUE(log.is_open()) << log_base.string() + suffix.str();
+    std::size_t mode = 0;
+    std::string line;
+    while (std::getline(log, line)) {
+      if (line.find("Starting explicit rank-local output") !=
+          std::string::npos) {
+        mode = 1;
+      } else if (line.find("Starting main-rank output") != std::string::npos) {
+        mode = 2;
+      } else if (line.find("ASCII file for station ") != std::string::npos) {
+        const auto prefix = line.find(" written to: ");
+        const auto suffix = line.rfind(" from rank ");
+        if (prefix == std::string::npos || suffix == std::string::npos) {
+          ADD_FAILURE() << line;
+          continue;
+        }
+        const auto filename_start =
+            prefix + std::string_view(" written to: ").size();
+        const auto filename =
+            line.substr(filename_start, suffix - filename_start);
+        const auto [entry, inserted] = owners[mode].emplace(filename, rank);
+        EXPECT_TRUE(inserted) << filename << " written by ranks "
+                              << entry->second << " and " << rank;
+        EXPECT_EQ(line.substr(suffix), " from rank " + std::to_string(rank));
+      }
+    }
+  }
+  return owners;
+}
+
+} // namespace integration_runner_impl
 
 class Runner
     : public ::testing::TestWithParam<specfem::integration_tests::Case> {};
@@ -49,32 +99,45 @@ TEST_P(Runner, Run) {
 
   const specfem::integration_tests::RunDirectory directory(test_case.name);
 
+  const bool check_output_ranks =
+      test_case.name == "MPIHomogeneousHalfspaceSmallNoABCForceSource";
+  const auto log_base = directory.path() / "output_ranks";
+  if (check_output_ranks) {
+    specfem::Logger::set_log_file(log_base.string(), true, true);
+    specfem::Logger::set_log_level(specfem::LogLevel::DEBUG);
+  }
+
   // Runs the case, with or without its injection, and returns the parameters
   // it ran with.
-  const auto run = [&](const std::filesystem::path &output,
-                       const bool with_injection) {
-    YAML::Node parameters = YAML::LoadFile(config.specfem_config);
-    parameters["parameters"]["simulation-setup"]["simulation-mode"]["forward"]
-              ["writer"]["seismogram"]["directory"] = output.string();
-    if (!with_injection)
-      parameters["parameters"].remove("injection");
+  const auto run =
+      [&](const std::filesystem::path &output, const bool with_injection,
+          const std::optional<bool> write_from_main = std::nullopt) {
+        YAML::Node parameters = YAML::LoadFile(config.specfem_config);
+        auto seismogram =
+            parameters["parameters"]["simulation-setup"]["simulation-mode"]
+                      ["forward"]["writer"]["seismogram"];
+        seismogram["directory"] = output.string();
+        if (write_from_main.has_value())
+          seismogram["write-from-main"] = *write_from_main;
+        if (!with_injection)
+          parameters["parameters"].remove("injection");
 
-    if (specfem::MPI::main_proc())
-      std::filesystem::create_directories(output);
-    specfem::MPI::sync_all();
+        if (specfem::MPI::main_proc())
+          std::filesystem::create_directories(output);
+        specfem::MPI::sync_all();
 
-    std::optional<specfem::injection::PluginOptions> plugin;
+        std::optional<specfem::injection::PluginOptions> plugin;
 #ifdef SPECFEM_INJECTION_TEST_PLUGIN
-    if (with_injection && !config.plugin_config.empty())
-      plugin = specfem::injection::PluginOptions{
-        SPECFEM_INJECTION_TEST_PLUGIN,
-        std::filesystem::absolute(config.plugin_config).string()
-      };
+        if (with_injection && !config.plugin_config.empty())
+          plugin = specfem::injection::PluginOptions{
+            SPECFEM_INJECTION_TEST_PLUGIN,
+            std::filesystem::absolute(config.plugin_config).string()
+          };
 #endif
-    specfem::program::program_3d(parameters, {}, false, plugin);
-    specfem::MPI::sync_all();
-    return parameters;
-  };
+        specfem::program::program_3d(parameters, {}, false, plugin);
+        specfem::MPI::sync_all();
+        return parameters;
+      };
 
   const auto simulated = directory.path() / "simulated";
   const YAML::Node parameters = run(simulated, true);
@@ -102,12 +165,42 @@ TEST_P(Runner, Run) {
     run(*without_injection, false);
   }
 
+  const auto rank_local = directory.path() / "rank_local";
+  const auto main_rank = directory.path() / "main_rank";
+  if (check_output_ranks) {
+    specfem::Logger::debug("Starting explicit rank-local output");
+    run(rank_local, true, false);
+    specfem::Logger::debug("Starting main-rank output");
+    run(main_rank, true, true);
+  }
+
   if (!specfem::MPI::main_proc())
     return;
 
   const specfem::runtime_configuration::setup setup(parameters);
   const auto stations = specfem::integration_tests::read_stations(
       parameters["parameters"]["receivers"]["stations"].as<std::string>());
+
+  if (check_output_ranks) {
+    const auto owners =
+        integration_runner_impl::read_trace_owners(log_base, test_case.nproc);
+    ASSERT_FALSE(owners[0].empty());
+    EXPECT_EQ(owners[0], owners[1]);
+    EXPECT_EQ(owners[0].size(), owners[2].size());
+    bool non_main_owner = false;
+    for (const auto &[file, rank] : owners[0]) {
+      non_main_owner |= rank != 0;
+      const auto owner = owners[2].find(file);
+      ASSERT_NE(owner, owners[2].end()) << file;
+      EXPECT_EQ(owner->second, 0) << file;
+    }
+    EXPECT_TRUE(non_main_owner);
+    for (const auto &output : { rank_local, main_rank }) {
+      specfem::integration_tests::expect_matches_reference_traces(
+          output, config.traces, stations, setup.get_seismogram_types(),
+          setup.get_dt(), config.tolerance);
+    }
+  }
 
   if (config.compare == "fortran") {
     specfem::integration_tests::expect_matches_reference_traces(

@@ -5,6 +5,7 @@
 #include "specfem/mesh.hpp"
 #include "specfem/quadrature.hpp"
 #include "specfem/runtime_configuration.hpp"
+#include "specfem/seismogram/reader.hpp"
 #include "specfem/solver.hpp"
 #include "specfem/timescheme.hpp"
 #include "yaml-cpp/yaml.h"
@@ -328,7 +329,7 @@ TEST_P(Newmark, 2D) {
       for (int icomp = 0; icomp < ncomponents; icomp++) {
         const auto trace =
             Kokkos::subview(traces, icomp, Kokkos::ALL, Kokkos::ALL);
-        specfem::io::seismogram_reader reader(
+        specfem::seismogram::Reader reader(
             filenames[icomp], specfem::enums::seismogram_format::ascii, trace);
         reader.read();
       }

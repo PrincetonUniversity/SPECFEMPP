@@ -16,4 +16,5 @@ target_link_libraries(
         ${BOOST_LIBS}
         Kokkos::kokkos
         specfem::io_backends
+        specfem::seismogram
 )
