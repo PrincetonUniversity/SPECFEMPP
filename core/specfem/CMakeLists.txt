@@ -1,10 +1,13 @@
 # Configure the setup headers
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/setup.hpp.in
                ${CMAKE_BINARY_DIR}/include/specfem/setup.hpp)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/globe/database_format.hpp.in
+               ${CMAKE_BINARY_DIR}/include/specfem/globe/database_format.hpp)
 
 # Add the configure files to the clean target
 set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_CLEAN_FILES
     ${CMAKE_BINARY_DIR}/include/specfem/setup.hpp
+    ${CMAKE_BINARY_DIR}/include/specfem/globe/database_format.hpp
 )
 
 # Generate version.hpp at build time so the git hash stays in sync after commits
@@ -77,6 +80,7 @@ add_subdirectory(element_connections)
 add_subdirectory(enums)
 add_subdirectory(jacobian)
 add_subdirectory(linear_system)
+add_subdirectory(injection)
 add_subdirectory(io)
 add_subdirectory(io_backends)
 add_subdirectory(macros)
@@ -115,6 +119,10 @@ target_link_libraries(specfem_core_interface
         specfem::ellipticity
         specfem::enums
         specfem::globe
+        specfem::injection
+        specfem::injection_session
+        specfem::injection_points
+        specfem::injection_methods
         specfem::io
         specfem::io_backends
         specfem::logger

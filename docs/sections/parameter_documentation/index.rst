@@ -677,6 +677,14 @@ Parameter definitions
 
                             :possible values: [string]
 
+                        .. note::
+
+                            With ``format: HDF5``, a ``Kernels.xmf`` file is
+                            written next to ``Kernels.h5``. Open it in ParaView
+                            with the "XDMF Reader" (not the "Xdmf3 Reader") to
+                            view every element group with its kernels as point
+                            data.
+
 
                     .. dropdown:: ``display`` [optional]
 
@@ -893,12 +901,19 @@ Parameter definitions
 
             databases:
                 mesh-database: /path/to/mesh_database.bin
+                writer:
+                  properties:
+                    format: HDF5
+                    directory: /path/to/output/folder
 
 
         .. dropdown:: ``mesh-database``
             :open:
 
             Location of the fortran binary database file defining the mesh
+
+            A SPECFEM3D_GLOBE thin database (written by ``xmeshfem3D_globe``
+            with ``SPECFEMPP_DATABASE = .true.``) is run with ``specfem globe``.
 
             :default value: None
 
@@ -928,10 +943,71 @@ Parameter definitions
 
                 mesh-parameters: /path/to/mesh_parameters.bin
 
+        .. dropdown:: ``writer`` [optional]
+
+            Writes the material properties at every GLL point after the
+            assembly is built.
+
+            .. code-block:: yaml
+                :caption: Example
+
+                writer:
+                  properties:
+                    format: HDF5
+                    directory: /path/to/output/folder
+
+            .. dropdown:: ``properties``
+
+                Property writer parameters.
+
+                .. dropdown:: ``format`` [optional]
+
+                    Output format of the properties.
+
+                    :default value: NPY
+
+                    :possible values: [ASCII, HDF5, ADIOS2, NPY, NPZ]
+
+                .. dropdown:: ``directory`` [optional]
+
+                    Existing folder receiving the properties.
+
+                    :default value: Current working directory
+
+                    :possible values: [string]
+
+                .. note::
+
+                    With ``format: HDF5``, a ``Properties.xmf`` file is written
+                    next to ``Properties.h5``. Open it in ParaView with the
+                    "XDMF Reader" (not the "Xdmf3 Reader"): every element group
+                    appears as a quadrilateral (2D) or hexahedral (3D) mesh over
+                    its GLL points, with the stored properties and the derived
+                    quantities below as point data. Coloring by ``vp`` with a
+                    categorical colormap separates layers of one medium.
+
+                    .. list-table:: Derived quantities
+                        :header-rows: 1
+
+                        * - Medium, property
+                          - Derived
+                        * - elastic (P-SV, SH, 3D), isotropic; Cosserat
+                          - ``vp``, ``vs``
+                        * - elastic (P-SV, SH), anisotropic
+                          - ``vp``, ``vs`` (vertical, from ``c33``, ``c55``)
+                        * - elastic (3D), anisotropic
+                          - ``vp``, ``vs`` (Voigt averages)
+                        * - acoustic, isotropic
+                          - ``vp``, ``rho``
+                        * - poroelastic, isotropic
+                          - ``vs``, ``rho``
+
 
     .. dropdown:: ``sources``
 
-        Define sources
+        Define sources. Required, except in a 3D run with an ``injection``
+        section, where it may be omitted when the incident field comes
+        entirely from the injection plugin.
 
         :default value: None
 
@@ -1074,3 +1150,66 @@ Parameter definitions
                 attenuation-frequency-band:
                     - 0.1 Hz
                     - 10.0 Hz
+
+    .. dropdown:: ``injection`` [optional]
+
+        Apply an incident wavefield provided by an injection plugin (3D forward
+        simulations only). The plugin is selected on the command line with
+        ``--injection-plugin`` and receives its own configuration file through
+        ``--injection-config``; this section is required exactly when a plugin
+        is given.
+
+        This section describes how SPECFEM++ applies and buffers the incident
+        field. Everything about the field itself (wave type, incidence, source
+        time function, background model, time origin) belongs in the plugin's
+        configuration file, so unknown keys are rejected. Plugin step
+        :math:`s` is simulation time :math:`t_0 + s\,\Delta t`.
+
+        The mesh must declare injection faces (``STACEY_AS_INJECTION_BOUNDARY``
+        or ``INJECTION_XMIN/XMAX/YMIN/YMAX/BOTTOM/TOP`` in the mesher's
+        parameter file).
+
+        .. code-block:: yaml
+            :caption: Example injection section
+
+            injection:
+                method: stacey
+                window-steps: 64
+
+        .. dropdown:: ``method``
+
+            Injection method: how the solver applies the incident field.
+
+            :default value: None
+
+            :possible values: [string] Name of a registered method. Built
+                in: ``stacey``, which injects through the Stacey absorbing
+                boundary at elastic isotropic and anisotropic points; the
+                injection faces must be Stacey faces.
+
+        .. dropdown:: ``window-steps`` [optional]
+
+            Number of time steps the plugin fills per call.
+
+            :default value: As many as fit in ``memory-budget``, at most the
+                number of time steps.
+
+            :possible values: [int] At least 1.
+
+        .. dropdown:: ``memory-budget`` [optional]
+
+            Memory for the host staging and device buffers of the incident
+            field, in MiB. Used to choose ``window-steps`` when it is not set.
+
+            :default value: 256
+
+            :possible values: [int] At least 1.
+
+        .. dropdown:: ``validate`` [optional]
+
+            Reject non-finite values (NaN, Inf) returned by the plugin, naming
+            the point, component and step.
+
+            :default value: True in debug builds, false otherwise.
+
+            :possible values: [bool]
