@@ -6,9 +6,11 @@
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/assembly/receivers.hpp"
 #include "specfem/assembly/receivers/impl/broadcast_medium_tags.hpp"
+#include "specfem/assembly/receivers/impl/compute_interpolant.hpp"
 #include "specfem/element.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/mpi.hpp"
+#include "specfem/program/abort.hpp"
 #include "specfem/quadrature.hpp"
 #include "specfem/setup.hpp"
 #include <Kokkos_Core.hpp>
@@ -45,7 +47,6 @@ specfem::assembly::receivers<specfem::element::dimension_tag::dim3>::receivers(
 
   // Discretization from the mesh
   this->nspec = mesh.nspec;
-  const auto &element_grid = mesh.element_grid;
 
   // MPI-aware receiver location with inside-preference: prefer elements where
   // xi/eta/gamma ∈ [-1,1]; fall back to minimum distance if no rank has an
@@ -110,33 +111,17 @@ specfem::assembly::receivers<specfem::element::dimension_tag::dim3>::receivers(
           /*root_only=*/false);
     }
 
-    const auto xi = mesh.h_xi;
-    const auto eta = mesh.h_xi;   // Use same as dim2 pattern
-    const auto gamma = mesh.h_xi; // Use same as dim2 pattern
-
-    auto [hxi_receiver, hpxi_receiver] =
-        specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-            lcoord.xi, element_grid.ngllx, xi);
-
-    auto [heta_receiver, hpeta_receiver] =
-        specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-            lcoord.eta, element_grid.nglly, eta);
-
-    auto [hgamma_receiver, hpgamma_receiver] =
-        specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-            lcoord.gamma, element_grid.ngllz, gamma);
-
-    for (int iz = 0; iz < element_grid.ngllz; ++iz) {
-      for (int iy = 0; iy < element_grid.nglly; ++iy) {
-        for (int ix = 0; ix < element_grid.ngllx; ++ix) {
-          type_real hlagrange =
-              hxi_receiver(ix) * heta_receiver(iy) * hgamma_receiver(iz);
-
-          h_lagrange_interpolant(ireceiver, iz, iy, ix, 0) = hlagrange;
-          h_lagrange_interpolant(ireceiver, iz, iy, ix, 1) = hlagrange;
-          h_lagrange_interpolant(ireceiver, iz, iy, ix, 2) = hlagrange;
-        }
-      }
+    // A rejected coordinate ends the run on every rank. Throwing would leave
+    // the other ranks waiting in broadcast_medium_tags.
+    try {
+      specfem::assembly::receivers_impl::compute_interpolant(
+          lcoord, mesh.h_xi,
+          Kokkos::subview(h_lagrange_interpolant, ireceiver, Kokkos::ALL,
+                          Kokkos::ALL, Kokkos::ALL, Kokkos::ALL));
+    } catch (const std::invalid_argument &e) {
+      specfem_abort("Receiver " + network_name + "." + station_name + " (" +
+                        lcoord.print() + "): " + e.what(),
+                    30);
     }
   }
 
