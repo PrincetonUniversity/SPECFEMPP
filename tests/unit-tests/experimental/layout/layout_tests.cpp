@@ -151,6 +151,23 @@ void specfem::testing::hierarchical_layout_impl::write_device_storage(
       });
 }
 
+TEST(HierarchicalLayout, RootConstructorsRequireStaticZeroDisplacement) {
+  using Shape = decltype(hl::make_tuple(2));
+  using Strides = decltype(hl::make_tuple(1));
+  using Root = hl::Layout<Shape, Strides>;
+  using StaticDisplaced =
+      hl::Layout<Shape, Strides, std::integral_constant<std::size_t, 5>>;
+  using DynamicDisplaced = hl::Layout<Shape, Strides, std::size_t>;
+  static_assert(std::is_constructible_v<Root, Shape, Strides>);
+  static_assert(std::is_constructible_v<Root, Shape, Strides, bool>);
+  static_assert(!std::is_constructible_v<StaticDisplaced, Shape, Strides>);
+  static_assert(
+      !std::is_constructible_v<StaticDisplaced, Shape, Strides, bool>);
+  static_assert(!std::is_constructible_v<DynamicDisplaced, Shape, Strides>);
+  static_assert(
+      !std::is_constructible_v<DynamicDisplaced, Shape, Strides, bool>);
+}
+
 TEST(HierarchicalLayout, DomainTileWritesMatchProductionMapping) {
   specfem::testing::hierarchical_layout_impl::expect_domain_tile_writes<32>();
   specfem::testing::hierarchical_layout_impl::expect_domain_tile_writes<64>();

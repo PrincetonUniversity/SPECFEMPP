@@ -485,7 +485,7 @@ endfunction()
 
 # Run a CMake script with PROGRAM set to the path of a build-only test target.
 # Both CTest entry points include the same registration and use the staged files.
-function(specfem_add_script_test name target script timeout)
+function(specfem_add_script_test name target script timeout expected)
     set(_script "${SPECFEM_TEST_OUTPUT_DIR}/${name}_runner.cmake")
     set(_registration "${SPECFEM_TEST_OUTPUT_DIR}/${name}_test.cmake")
     set(_program "${SPECFEM_TEST_OUTPUT_DIR}/$<TARGET_FILE_NAME:${target}>")
@@ -500,7 +500,7 @@ function(specfem_add_script_test name target script timeout)
 
     string(CONCAT _test_definition
         "add_test([==[${name}]==] [==[${CMAKE_COMMAND}]==]\n"
-        "    [==[-DPROGRAM=${_program}]==] -P [==[${_script}]==])\n"
+        "    [==[-DPROGRAM=${_program}]==] [==[-DEXPECTED=${expected}]==] -P [==[${_script}]==])\n"
         "set_tests_properties([==[${name}]==] PROPERTIES\n"
         "    WORKING_DIRECTORY [==[${SPECFEM_TEST_OUTPUT_DIR}]==] TIMEOUT ${timeout})\n")
     file(GENERATE OUTPUT "${_registration}" CONTENT "${_test_definition}")
