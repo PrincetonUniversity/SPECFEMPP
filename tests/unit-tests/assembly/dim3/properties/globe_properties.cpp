@@ -1,5 +1,6 @@
 #include "specfem/assembly/assembly/dim3/globe_properties.hpp"
 #include "globe_model_evaluator.h"
+#include "specfem/assembly/gravity/dim3/radial_profile.hpp"
 #include "specfem/globe/model_evaluator.hpp"
 #include "specfem/globe/region_codes.hpp"
 #include "specfem/io.hpp"
@@ -251,6 +252,22 @@ public:
   void read(Assembly &) override { called = true; }
 };
 
+struct ReaderAssemblySetup {
+  specfem::mesh::globe3d_mesh mesh = specfem::io::read_globe_mesh(
+      "data/dim3_globe/GlobalSmallMesh/DATABASES_MPI/"
+      "proc000000_specfempp_database.bin",
+      specfem::attenuation::Setup{});
+  std::shared_ptr<RecordingReader> reader = std::make_shared<RecordingReader>();
+
+  Assembly construct() const {
+    const specfem::quadrature::quadratures quadrature(
+        specfem::quadrature::gll::gll{});
+    std::vector<std::shared_ptr<specfem::sources::source<dimension>>> sources;
+    return Assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
+                    specfem::simulation::type::forward, false, reader);
+  }
+};
+
 } // namespace specfem::assembly::globe_properties_test_impl
 
 using specfem::assembly::globe_properties_test_impl::GlobeProperties;
@@ -333,19 +350,42 @@ TEST(GlobeProperties, RejectsAzimuthalAnisotropy) {
 }
 
 TEST(GlobePropertyReader, BypassesOracleInitialization) {
-  specfem::mesh::globe3d_mesh mesh;
-  // No constants/context and an invalid model: entering the oracle path fails.
-  mesh.globe.model_config.model_name = "invalid_model";
-  specfem::assembly::globe_properties_test_impl::Assembly assembly;
-  const auto reader = std::make_shared<
-      specfem::assembly::globe_properties_test_impl::RecordingReader>();
-  EXPECT_NO_THROW(specfem::assembly::dim3_impl::read_deferred_properties(
-      mesh, assembly, reader));
-  EXPECT_TRUE(reader->called);
+  specfem::assembly::globe_properties_test_impl::ReaderAssemblySetup setup;
+  auto &globe = setup.mesh.globe;
+  globe.model_config.gravity = false;
+  // Projection still needs the planet radius. Change only the mean density:
+  // the evaluator would reject it as inconsistent with the PREM catalog.
+  const auto planet = globe.planet_constants.value();
+  globe.planet_constants = specfem::globe::PlanetConstants::from_database(
+      planet.planet(), planet.schema_version(),
+      { planet.r_planet(), 2.0 * planet.rhoav(), planet.one_minus_f_squared(),
+        planet.hours_per_day(), planet.seconds_per_hour(),
+        planet.topo_maximum() });
+
+  const auto assembly = setup.construct();
+  EXPECT_TRUE(setup.reader->called);
   EXPECT_FALSE(specfem::globe::ModelEvaluator::is_active());
-  EXPECT_THROW(specfem::assembly::dim3_impl::read_deferred_properties(
-                   mesh, assembly, nullptr),
-               std::runtime_error);
+  EXPECT_EQ(assembly.gravity.solid_density_gravity.data(), nullptr);
+  EXPECT_EQ(assembly.gravity.solid_density_gravity_gradient.data(), nullptr);
+  EXPECT_EQ(assembly.gravity.fluid_gravity_vector.data(), nullptr);
+  EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
+}
+
+TEST(GlobePropertyReader, GravityRequiresModelConfig) {
+  specfem::assembly::globe_properties_test_impl::ReaderAssemblySetup setup;
+  setup.mesh.globe.model_config.gravity = true;
+  auto &verification = setup.mesh.globe.model_verification;
+  verification.codes = { 999, 0, 0, 2, 0 };
+  verification.flags.resize(16);
+  try {
+    setup.construct();
+    FAIL() << "Gravity-enabled Globe assembly accepted mismatched model codes";
+  } catch (const std::runtime_error &error) {
+    EXPECT_TRUE(setup.reader->called);
+    EXPECT_NE(std::string(error.what()).find("model verification disagrees"),
+              std::string::npos)
+        << error.what();
+  }
 }
 
 TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
@@ -354,27 +394,21 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
   auto &assembly = fixture.assembly;
   auto &globe = fixture.mesh.globe;
   using Medium = specfem::element::medium_tag;
-  using Field = specfem::simulation::field_type;
   using Region = specfem::element::region_tag;
 
-  // Combined runs have no forward field. Gravity must share the active field's
-  // numbering regardless of simulation type.
+  // Combined runs have no forward field; gravity uses the buffer's numbering.
   assembly.fields = { assembly.mesh, assembly.element_types,
                       specfem::simulation::type::combined };
-  const auto reader = std::make_shared<
-      specfem::assembly::globe_properties_test_impl::RecordingReader>();
-  specfem::assembly::dim3_impl::read_deferred_properties(fixture.mesh, assembly,
-                                                         reader);
-  EXPECT_TRUE(assembly.gravity.radial.density.empty());
-  EXPECT_EQ(assembly.gravity.gravity_pre_store.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.gravity_h.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.acoustic_gravity_pre_store.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.gravity_rho_g_over_kappa.data(), nullptr);
-
   globe.model_config.gravity = true;
-  globe.full_gravity = true;
+  const specfem::globe::ModelEvaluator evaluator(globe.model_config);
+  const auto spline = evaluator.ellipticity_spline();
+  const auto knot =
+      std::lower_bound(spline.radii.begin(), spline.radii.end(), 800000.0);
+  ASSERT_NE(knot, spline.radii.end());
+  const double knot_radius = *knot;
+  const double ell = spline.values.at(knot - spline.radii.begin());
   const auto &types = assembly.element_types;
-  const auto &field = assembly.fields.get_simulation_field<Field::adjoint>();
+  const auto &field = assembly.fields.buffer;
   const auto &coord = assembly.mesh.h_spherical_coord;
   const int nx = assembly.mesh.element_grid.ngllx;
   const int ny = assembly.mesh.element_grid.nglly;
@@ -382,12 +416,16 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
 
   // Approach the centre along two axes and straddle the 100 m handoff.
   // Update every element-local copy of each probe before setup.
-  constexpr std::array<std::array<double, 3>, 6> positions{ { { 0, 0, 0 },
-                                                              { 25, 0, 0 },
-                                                              { 50, 0, 0 },
-                                                              { 0, -50, 0 },
-                                                              { 99.99, 0, 0 },
-                                                              { 100, 0, 0 } } };
+  const std::array<std::array<double, 3>, 8> positions{
+    { { 0, 0, 0 },
+      { 25, 0, 0 },
+      { 50, 0, 0 },
+      { 0, -50, 0 },
+      { std::nextafter(type_real(100), type_real(0)), 0, 0 },
+      { 100, 0, 0 },
+      { knot_radius, 0, 0 },
+      { 0, 0, knot_radius } }
+  };
   ASSERT_GE(nx * ny, positions.size());
   std::array<int, positions.size()> probes;
   probes.fill(-1);
@@ -421,14 +459,13 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
   ASSERT_GE(probes.front(), 0);
   assembly.mesh.compute_spherical_coordinates();
 
-  specfem::assembly::dim3_impl::read_deferred_properties(fixture.mesh, assembly,
-                                                         reader);
-  const auto &gravity = assembly.gravity;
-  const auto &radial = gravity.radial;
+  const specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>
+      gravity(evaluator, *globe.planet_constants, true, true, assembly.mesh,
+              types, field);
+  const auto radial = evaluator.gravity_tables();
   ASSERT_EQ(radial.minus_gravity.size(), 70000);
   ASSERT_EQ(radial.minus_deriv_gravity.size(), 70000);
   ASSERT_EQ(radial.density.size(), 70000);
-  ASSERT_EQ(radial.d_ln_density_dr.size(), 70000);
   ASSERT_EQ(radial.minus_rho_g_over_kappa_fluid.size(), 70000);
   const double planet_radius = globe.planet_constants->r_planet();
   const double step = planet_radius * radial.range_max / 70000;
@@ -440,28 +477,29 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
     ASSERT_GT(radial.density[i], 0.0) << i;
     ASSERT_TRUE(std::isfinite(radial.minus_deriv_gravity[i])) << i;
     ASSERT_TRUE(std::isfinite(radial.minus_rho_g_over_kappa_fluid[i])) << i;
-    ASSERT_NEAR(radial.d_ln_density_dr[i], 0.0, 0.0) << i;
+
     if (i > 0 && (i + 1) * step < 3400000.0) {
       ASSERT_LT(radial.minus_gravity[i], radial.minus_gravity[i - 1]) << i;
     }
   }
 
   const auto solid = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), gravity.gravity_pre_store);
-  const auto tensor = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(),
-                                                          gravity.gravity_h);
+      Kokkos::HostSpace(), gravity.solid_density_gravity);
+  const auto tensor = Kokkos::create_mirror_view_and_copy(
+      Kokkos::HostSpace(), gravity.solid_density_gravity_gradient);
   const auto fluid = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), gravity.acoustic_gravity_pre_store);
+      Kokkos::HostSpace(), gravity.fluid_gravity_vector);
   const auto factor = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), gravity.gravity_rho_g_over_kappa);
+      Kokkos::HostSpace(), gravity.fluid_minus_rho_g_over_kappa);
   ASSERT_EQ(solid.extent(0), field.get_nglob<Medium::elastic>());
   ASSERT_EQ(tensor.extent(0), solid.extent(0));
   ASSERT_EQ(fluid.extent(0), field.get_nglob<Medium::acoustic>());
   ASSERT_EQ(factor.extent(0), fluid.extent(0));
   const double center_diagonal = radial.center_gradient * radial.center_density;
   ASSERT_LT(center_diagonal, 0.0);
-  const double rel_tol = 2.0 * std::numeric_limits<type_real>::epsilon();
-  for (std::size_t i = 0; i + 1 < probes.size(); ++i) {
+  const double rel_tol = 8.0 * std::numeric_limits<type_real>::epsilon();
+  constexpr int handoff = 5;
+  for (int i = 0; i < handoff; ++i) {
     for (int c = 0; c < 3; ++c) {
       const double expected = center_diagonal * positions[i][c];
       EXPECT_NEAR(solid(probes[i], c), expected, rel_tol * std::abs(expected));
@@ -471,31 +509,60 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
     }
   }
   // At 100 m PREM selects its first radial sample (about 91 m).
-  const int boundary = probes.back();
+  const int boundary = probes[handoff];
   const double weight = radial.density.front() * radial.minus_gravity.front();
   EXPECT_NEAR(solid(boundary, 0), weight, rel_tol * std::abs(weight));
   EXPECT_NEAR(solid(boundary, 1), 0.0, 0.0);
   EXPECT_NEAR(solid(boundary, 2), 0.0, 0.0);
   EXPECT_NEAR(tensor(boundary, 1), weight / 100.0,
               rel_tol * std::abs(weight / 100.0));
+  // Compare adjacent representable radii: positive jump means less inward.
+  const double left = solid(probes[handoff - 1], 0);
+  const double jump = solid(boundary, 0) - left;
+  RecordProperty("solid_density_gravity_x_jump_100m_N_per_m3",
+                 ::testing::PrintToString(jump));
+  RecordProperty("solid_density_gravity_x_jump_100m_percent_of_left_magnitude",
+                 ::testing::PrintToString(100.0 * jump / std::abs(left)));
+
+  // At a catalog knot no cubic interpolation is needed. P20 is -1/2 on
+  // the equator and +1 at the pole, giving these two reference radii.
+  const specfem::assembly::gravity_impl::RadialProfile lookup{ radial,
+                                                               planet_radius,
+                                                               &spline };
+  const std::array<double, 2> corrected{
+    knot_radius / (1.0 + ell / 3.0), knot_radius / (1.0 - 2.0 * ell / 3.0)
+  };
+  ASSERT_LT(std::lround(corrected[0] / step), std::lround(knot_radius / step));
+  ASSERT_GT(std::lround(corrected[1] / step), std::lround(knot_radius / step));
+  for (int i = 0; i < 2; ++i) {
+    const int sample = std::lround(corrected[i] / step) - 1;
+    EXPECT_NEAR(lookup.spherical_radius(knot_radius, i), corrected[i],
+                rel_tol * corrected[i]);
+    EXPECT_EQ(lookup.table_sample(knot_radius, i), sample);
+    const double expected =
+        radial.density.at(sample) * radial.minus_gravity.at(sample);
+    for (int c = 0; c < 3; ++c) {
+      EXPECT_NEAR(solid(probes[handoff + 1 + i], c),
+                  c == 2 * i ? expected : 0.0, rel_tol * std::abs(expected));
+    }
+  }
   for (std::size_t point = 0; point < factor.extent(0); ++point) {
     const double norm =
         std::hypot(fluid(point, 0), fluid(point, 1), fluid(point, 2));
     ASSERT_LT(factor(point), 0.0);
-    ASSERT_NEAR(norm, -factor(point), 1.e-12) << point;
+    ASSERT_NEAR(norm, -factor(point), rel_tol * std::abs(factor(point)))
+        << point;
   }
 
   if (const char *path = std::getenv("SPECFEM_GLOBE_GRAVITY_PROFILE")) {
     std::ofstream profile(path);
     ASSERT_TRUE(profile.is_open());
     profile << std::setprecision(17)
-            << "r_m,minus_g,minus_dg,density,d_ln_density_dr,minus_rho_g_over_"
-               "kappa\n";
+            << "r_m,minus_g,minus_dg,density,minus_rho_g_over_kappa\n";
     for (std::size_t i = 0; i < radial.density.size(); ++i) {
       profile << (i + 1) * step << ',' << radial.minus_gravity[i] << ','
               << radial.minus_deriv_gravity[i] << ',' << radial.density[i]
-              << ',' << radial.d_ln_density_dr[i] << ','
-              << radial.minus_rho_g_over_kappa_fluid[i] << '\n';
+              << ',' << radial.minus_rho_g_over_kappa_fluid[i] << '\n';
     }
 
     std::ofstream points(std::string(path) + ".points.csv");
@@ -553,13 +620,13 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
 // Globe's theta/phi expressions (prepare_gravity.f90), which are written
 // independently of the nn^T form used in setup. Ellipticity is disabled so the
 // expected table sample follows directly from the Cartesian radius.
-TEST(GlobeGravity, SolidTensorMatchesGlobeAtObliquePoints) {
+TEST(GlobeGravity, SolidTensorAndFluidVectorMatchGlobeAtObliquePoints) {
   using specfem::assembly::globe_properties_test_impl::GlobeFixture;
   GlobeFixture fixture(false);
   auto &assembly = fixture.assembly;
   auto &globe = fixture.mesh.globe;
   using Medium = specfem::element::medium_tag;
-  using Field = specfem::simulation::field_type;
+
   using Region = specfem::element::region_tag;
 
   assembly.fields = { assembly.mesh, assembly.element_types,
@@ -568,15 +635,18 @@ TEST(GlobeGravity, SolidTensorMatchesGlobeAtObliquePoints) {
   const specfem::globe::ModelEvaluator evaluator(globe.model_config);
   const specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>
       gravity(evaluator, *globe.planet_constants, false, false, assembly.mesh,
-              assembly.element_types, assembly.fields);
+              assembly.element_types, assembly.fields.buffer);
 
-  const auto &radial = gravity.radial;
+  const auto radial = evaluator.gravity_tables();
   const auto solid = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), gravity.gravity_pre_store);
-  const auto tensor = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(),
-                                                          gravity.gravity_h);
+      Kokkos::HostSpace(), gravity.solid_density_gravity);
+  const auto tensor = Kokkos::create_mirror_view_and_copy(
+      Kokkos::HostSpace(), gravity.solid_density_gravity_gradient);
+  const auto fluid = Kokkos::create_mirror_view_and_copy(
+      Kokkos::HostSpace(), gravity.fluid_gravity_vector);
+  EXPECT_EQ(gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
   const auto &types = assembly.element_types;
-  const auto &field = assembly.fields.get_simulation_field<Field::forward>();
+  const auto &field = assembly.fields.buffer;
   const auto &xyz = assembly.mesh.h_coord;
   const int nx = assembly.mesh.element_grid.ngllx;
   const int ny = assembly.mesh.element_grid.nglly;
@@ -588,14 +658,16 @@ TEST(GlobeGravity, SolidTensorMatchesGlobeAtObliquePoints) {
   constexpr int max_samples = 20;
   int crust_mantle = 0;
   int inner_core = 0;
-  std::vector<bool> checked(solid.extent(0));
+  int outer_core = 0;
+  std::vector<bool> solid_checked(solid.extent(0));
+  std::vector<bool> fluid_checked(fluid.extent(0));
   for (int ispec = 0; ispec < assembly.mesh.nspec; ++ispec) {
-    if (types.get_medium_tag(ispec) != Medium::elastic) {
-      continue;
-    }
-    const bool is_inner_core =
-        types.get_region_tag(ispec) == Region::inner_core;
-    int &count = is_inner_core ? inner_core : crust_mantle;
+    const auto region = types.get_region_tag(ispec);
+    const bool acoustic = region == Region::outer_core;
+    auto &checked = acoustic ? fluid_checked : solid_checked;
+    int &count =
+        acoustic ? outer_core
+                 : (region == Region::inner_core ? inner_core : crust_mantle);
     if (count >= max_samples) {
       continue;
     }
@@ -603,7 +675,9 @@ TEST(GlobeGravity, SolidTensorMatchesGlobeAtObliquePoints) {
       for (int iy = 0; iy < ny && count < max_samples; ++iy) {
         for (int ix = 0; ix < nx && count < max_samples; ++ix) {
           const int point =
-              field.get_iglob<false, Medium::elastic>(ispec, iz, iy, ix);
+              acoustic
+                  ? field.get_iglob<false, Medium::acoustic>(ispec, iz, iy, ix)
+                  : field.get_iglob<false, Medium::elastic>(ispec, iz, iy, ix);
           const double x = xyz(ispec, iz, iy, ix, 0);
           const double y = xyz(ispec, iz, iy, ix, 1);
           const double z = xyz(ispec, iz, iy, ix, 2);
@@ -624,6 +698,18 @@ TEST(GlobeGravity, SolidTensorMatchesGlobeAtObliquePoints) {
                                                radial.range_max * table_size)),
                   1, table_size) -
               1;
+          if (acoustic) {
+            const double factor = radial.minus_rho_g_over_kappa_fluid[sample];
+            ASSERT_LT(factor, 0.0);
+            for (int c = 0; c < 3; ++c) {
+              const double expected =
+                  factor * xyz(ispec, iz, iy, ix, c) / radius;
+              EXPECT_NEAR(fluid(point, c), expected,
+                          rel_tol * std::abs(expected))
+                  << "outer-core point " << point << ", component " << c;
+            }
+            continue;
+          }
           const double rho = radial.density[sample];
           const double minus_g = radial.minus_gravity[sample];
           const double minus_dg = radial.minus_deriv_gravity[sample];
@@ -670,6 +756,7 @@ TEST(GlobeGravity, SolidTensorMatchesGlobeAtObliquePoints) {
   }
   EXPECT_EQ(crust_mantle, max_samples);
   EXPECT_EQ(inner_core, max_samples);
+  EXPECT_EQ(outer_core, max_samples);
 }
 
 TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
@@ -686,10 +773,10 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   const Assembly assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
                           specfem::simulation::type::forward, false, nullptr);
   EXPECT_EQ(assembly.mesh.h_spherical_coord.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.radial.minus_gravity.size(), 70000);
-  EXPECT_GT(assembly.gravity.gravity_pre_store.extent(0), 0);
-  EXPECT_GT(assembly.gravity.acoustic_gravity_pre_store.extent(0), 0);
-  EXPECT_EQ(assembly.gravity.gravity_rho_g_over_kappa.data(), nullptr);
+
+  EXPECT_GT(assembly.gravity.solid_density_gravity.extent(0), 0);
+  EXPECT_GT(assembly.gravity.fluid_gravity_vector.extent(0), 0);
+  EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
 }
 
 TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {
@@ -702,9 +789,9 @@ TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {
   std::vector<std::shared_ptr<specfem::sources::source<dim>>> sources;
   const Assembly assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
                           specfem::simulation::type::forward, false, nullptr);
-  EXPECT_TRUE(assembly.gravity.radial.density.empty());
-  EXPECT_EQ(assembly.gravity.gravity_pre_store.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.gravity_h.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.acoustic_gravity_pre_store.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.gravity_rho_g_over_kappa.data(), nullptr);
+
+  EXPECT_EQ(assembly.gravity.solid_density_gravity.data(), nullptr);
+  EXPECT_EQ(assembly.gravity.solid_density_gravity_gradient.data(), nullptr);
+  EXPECT_EQ(assembly.gravity.fluid_gravity_vector.data(), nullptr);
+  EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
 }

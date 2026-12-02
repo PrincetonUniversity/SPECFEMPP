@@ -33,6 +33,8 @@ extern "C" {
 #define GLOBE_EVALUATOR_UNSUPPORTED_MODEL 3
 #define GLOBE_EVALUATOR_IMAIN_OPEN_FAILED 4
 #define GLOBE_EVALUATOR_BAD_ARGUMENT 5
+#define GLOBE_EVALUATOR_UNSUPPORTED_PLANET 6
+#define GLOBE_EVALUATOR_FLUID_RANGE_INVALID 7
 
 /*
  * Reports the quadrature sizes the catalog was compiled with. Call this and
@@ -107,7 +109,6 @@ void globe_evaluator_gravity_size(int *size_out);
 int globe_evaluator_gravity_tables(int capacity, double *range_max,
                                     double *minus_gravity,
                                     double *minus_deriv_gravity, double *density,
-                                    double *d_ln_density_dr,
                                     double *minus_rho_g_over_kappa_fluid);
 
 /*

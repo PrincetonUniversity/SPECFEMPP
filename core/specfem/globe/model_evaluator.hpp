@@ -82,7 +82,6 @@ public:
     std::vector<double> minus_gravity;       ///< Inward acceleration, m/s^2.
     std::vector<double> minus_deriv_gravity; ///< Radial derivative, 1/s^2.
     std::vector<double> density;             ///< Material density, kg/m^3.
-    std::vector<double> d_ln_density_dr; ///< 1/m, zero with gravity enabled.
     std::vector<double> minus_rho_g_over_kappa_fluid; ///< Fluid factor, 1/m.
   };
 
@@ -151,14 +150,17 @@ public:
    * @brief Evaluate the pure 1-D reference density used by gravity.
    * @param r_si Radius in metres, in the closed interval [0, planet radius].
    * @return Density in kg/m^3.
-   * @throws std::runtime_error for Sohl B, which has no density profile.
+   * @throws std::runtime_error for models without a density profile
+   * (currently Sohl B).
    */
   [[nodiscard]] double reference_density(double r_si) const;
 
   /**
    * @brief Build the radial tables from the catalog's 1-D gravity spline.
    * @return Gravity samples and central limits in SI units.
-   * @throws std::runtime_error for Sohl B, which has no density profile.
+   * @throws std::runtime_error for models without a density profile
+   * (currently Sohl B), for planets without a reference model, or if the
+   * outer-core sample range is invalid.
    */
   [[nodiscard]] GravityTables gravity_tables() const;
 
@@ -200,6 +202,7 @@ private:
   void release() noexcept;
 
   Scales scales_;
+  std::string model_name_;
   Planet planet_ = Planet::earth;
   bool owns_state_ = false;
 

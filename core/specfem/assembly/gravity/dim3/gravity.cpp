@@ -1,0 +1,134 @@
+#include "specfem/assembly/gravity.hpp"
+#include "specfem/assembly/fields.hpp"
+#include "specfem/assembly/gravity/dim3/radial_profile.hpp"
+#include "specfem/assembly/mesh.hpp"
+#include "specfem/macros/tag_dispatch.hpp"
+#include "specfem/tag_dispatch.hpp"
+#include <stdexcept>
+#include <vector>
+
+namespace specfem::assembly::gravity_impl {
+
+struct Representative {
+  int ispec = -1;
+  int iz = 0;
+  int iy = 0;
+  int ix = 0;
+};
+
+template <specfem::element::medium_tag MediumTag, typename FillPoint>
+void fill_medium(const auto &mesh, const auto &elements, const auto &field,
+                 const FillPoint &fill_point);
+
+} // namespace specfem::assembly::gravity_impl
+
+template <specfem::element::medium_tag MediumTag, typename FillPoint>
+void specfem::assembly::gravity_impl::fill_medium(const auto &mesh,
+                                                  const auto &elements,
+                                                  const auto &field,
+                                                  const FillPoint &fill_point) {
+  const int nglob = field.template get_nglob<MediumTag>();
+  std::vector<Representative> representatives(nglob);
+  // Retain the first occurrence in compute order, even at shared interfaces.
+  for (int i = 0; i < elements.size(); ++i) {
+    const int ispec = elements(i);
+    for (int iz = 0; iz < mesh.element_grid.ngllz; ++iz) {
+      for (int iy = 0; iy < mesh.element_grid.nglly; ++iy) {
+        for (int ix = 0; ix < mesh.element_grid.ngllx; ++ix) {
+          const int point =
+              field.template get_iglob<false, MediumTag>(ispec, iz, iy, ix);
+          if (representatives[point].ispec == -1) {
+            representatives[point] = { ispec, iz, iy, ix };
+          }
+        }
+      }
+    }
+  }
+
+  const auto &coord = mesh.h_coord;
+  using host_policy = Kokkos::RangePolicy<Kokkos::DefaultHostExecutionSpace>;
+  Kokkos::parallel_for(
+      "fill_medium_gravity", host_policy(0, nglob), [&](int point) {
+        const auto [ispec, iz, iy, ix] = representatives[point];
+        if (ispec == -1) {
+          return;
+        }
+        const vector_type position{ coord(ispec, iz, iy, ix, 0),
+                                    coord(ispec, iz, iy, ix, 1),
+                                    coord(ispec, iz, iy, ix, 2) };
+        fill_point(point, position,
+                   std::hypot(position[0], position[1], position[2]));
+      });
+  Kokkos::DefaultHostExecutionSpace().fence();
+}
+
+specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
+    const specfem::globe::ModelEvaluator &evaluator,
+    const specfem::globe::PlanetConstants &planet, const bool ellipticity,
+    const bool full_gravity, const specfem::assembly::mesh<dimension> &mesh,
+    const specfem::assembly::element_types<dimension> &element_types,
+    const simulation_field<dimension, specfem::simulation::field_type::buffer>
+        &field) {
+  using Medium = specfem::element::medium_tag;
+  const auto radial = evaluator.gravity_tables();
+  if (mesh.nspec == 0) {
+    return;
+  }
+  if (mesh.h_coord.data() == nullptr) {
+    throw std::runtime_error(
+        "Gravity setup requires Cartesian GLL coordinates");
+  }
+  if (element_types.get_number_of_elements(Medium::elastic) +
+          element_types.get_number_of_elements(Medium::acoustic) !=
+      mesh.nspec) {
+    throw std::runtime_error("Unsupported Globe medium in gravity setup");
+  }
+
+  const auto spline = ellipticity
+                          ? evaluator.ellipticity_spline()
+                          : specfem::globe::ModelEvaluator::EllipticitySpline{};
+  const gravity_impl::RadialProfile profile{ radial, planet.r_planet(),
+                                             ellipticity ? &spline : nullptr };
+  specfem::tag_dispatch::for_each(
+      DIMENSION_SET(dim3) * MEDIUM_SET(elastic, acoustic),
+      [&]<typename TagsType>() {
+        constexpr auto medium = TagsType::medium_tag;
+        const auto elements = element_types.get_elements_on_host(medium);
+        const int nglob = field.get_nglob<medium>();
+        if constexpr (medium == Medium::elastic) {
+          solid_density_gravity = { "solid_density_gravity", nglob };
+          solid_density_gravity_gradient = { "solid_density_gravity_gradient",
+                                             nglob };
+          const auto vector = Kokkos::create_mirror_view(solid_density_gravity);
+          const auto tensor =
+              Kokkos::create_mirror_view(solid_density_gravity_gradient);
+          gravity_impl::fill_medium<medium>(
+              mesh, elements, field,
+              [&](int point, const auto &position, double radius) {
+                gravity_impl::fill_solid_point(profile, point, position, radius,
+                                               vector, tensor);
+              });
+          Kokkos::deep_copy(solid_density_gravity, vector);
+          Kokkos::deep_copy(solid_density_gravity_gradient, tensor);
+        } else {
+          fluid_gravity_vector = { "fluid_gravity_vector", nglob };
+          if (full_gravity) {
+            fluid_minus_rho_g_over_kappa = { "fluid_minus_rho_g_over_kappa",
+                                             nglob };
+          }
+          const auto vector = Kokkos::create_mirror_view(fluid_gravity_vector);
+          const auto scalar =
+              Kokkos::create_mirror_view(fluid_minus_rho_g_over_kappa);
+          gravity_impl::fill_medium<medium>(
+              mesh, elements, field,
+              [&](int point, const auto &position, double radius) {
+                gravity_impl::fill_fluid_point(profile, point, position, radius,
+                                               vector, scalar);
+              });
+          Kokkos::deep_copy(fluid_gravity_vector, vector);
+          if (full_gravity) {
+            Kokkos::deep_copy(fluid_minus_rho_g_over_kappa, scalar);
+          }
+        }
+      });
+}

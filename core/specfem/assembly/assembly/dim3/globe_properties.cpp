@@ -39,18 +39,31 @@ void specfem::assembly::dim3_impl::reject_azimuthal_anisotropy(
   }
 }
 
+specfem::globe::ModelEvaluator
+specfem::assembly::dim3_impl::make_validated_evaluator(
+    const specfem::mesh::globe_mesh_data &globe) {
+  if (!globe.planet_constants.has_value()) {
+    throw std::runtime_error("Globe mesh carries no planet constants");
+  }
+  specfem::globe::ModelEvaluator evaluator(globe.model_config);
+  evaluator.validate_database_constants(*globe.planet_constants,
+                                        globe.model_verification.codes,
+                                        globe.model_verification.flags);
+  return evaluator;
+}
+
 void specfem::assembly::dim3_impl::read_globe_properties(
+    const specfem::mesh::globe3d_mesh &mesh,
+    specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
+        &assembly) {
+  fill_globe_properties(mesh, assembly, make_validated_evaluator(mesh.globe));
+}
+
+void specfem::assembly::dim3_impl::fill_globe_properties(
     const specfem::mesh::globe3d_mesh &input_mesh,
     specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
         &assembly,
-    const std::shared_ptr<specfem::io::reader> &property_reader) {
-  const auto &globe = input_mesh.globe;
-  if (property_reader != nullptr) {
-    property_reader->read(assembly);
-    if (!globe.model_config.gravity) {
-      return;
-    }
-  }
+    const specfem::globe::ModelEvaluator &evaluator) {
   const auto start = std::chrono::steady_clock::now();
   std::size_t oracle_calls = 0;
 
@@ -59,31 +72,9 @@ void specfem::assembly::dim3_impl::read_globe_properties(
   using Property = specfem::element::property_tag;
 
   const auto &element_types = assembly.element_types;
-  if (property_reader == nullptr && !element_types.has_element_context()) {
+  if (!element_types.has_element_context()) {
     throw std::runtime_error("read_globe_properties: element_types carries no "
                              "globe element context");
-  }
-
-  if (!globe.planet_constants.has_value()) {
-    throw std::runtime_error(
-        "read_globe_properties: mesh carries no planet constants");
-  }
-
-  specfem::globe::ModelEvaluator evaluator(globe.model_config);
-  evaluator.validate_database_constants(*globe.planet_constants,
-                                        globe.model_verification.codes,
-                                        globe.model_verification.flags);
-  if (globe.model_config.gravity) {
-    assembly.gravity = { evaluator,
-                         *globe.planet_constants,
-                         globe.model_config.ellipticity,
-                         globe.full_gravity,
-                         assembly.mesh,
-                         assembly.element_types,
-                         assembly.fields };
-  }
-  if (property_reader != nullptr) {
-    return;
   }
 
   const auto evaluator_dims = evaluator.dimensions();

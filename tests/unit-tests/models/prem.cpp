@@ -630,15 +630,17 @@ TEST(SohlGravityTest, RecoversFromUnsupportedModelBWithModelA) {
       (void)evaluator.reference_density(0.0);
       ADD_FAILURE() << "Sohl B has no reference density";
     } catch (const std::runtime_error &error) {
-      EXPECT_NE(std::string(error.what()).find("unsupported for Sohl B"),
-                std::string::npos);
+      EXPECT_NE(
+          std::string(error.what()).find("unsupported for model '1d_sohl_b'"),
+          std::string::npos);
     }
     try {
       (void)evaluator.gravity_tables();
       ADD_FAILURE() << "Sohl B has no gravity profile";
     } catch (const std::runtime_error &error) {
-      EXPECT_NE(std::string(error.what()).find("unsupported for Sohl B"),
-                std::string::npos);
+      EXPECT_NE(
+          std::string(error.what()).find("unsupported for model '1d_sohl_b'"),
+          std::string::npos);
     }
   }
 

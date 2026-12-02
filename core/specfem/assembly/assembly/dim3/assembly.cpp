@@ -8,27 +8,7 @@
 #include "specfem/mpi.hpp"
 #include "specfem/tag_dispatch/for_each.hpp"
 
-bool specfem::assembly::dim3_impl::has_deferred_properties(
-    const specfem::mesh::cartesian3d_mesh &,
-    const std::shared_ptr<specfem::io::reader> &property_reader) {
-  return property_reader != nullptr;
-}
-
-bool specfem::assembly::dim3_impl::has_deferred_properties(
-    const specfem::mesh::globe3d_mesh &,
-    const std::shared_ptr<specfem::io::reader> &) {
-  return true;
-}
-
-void specfem::assembly::dim3_impl::read_deferred_properties(
-    const specfem::mesh::cartesian3d_mesh &,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
-        &assembly,
-    const std::shared_ptr<specfem::io::reader> &property_reader) {
-  if (property_reader != nullptr) {
-    property_reader->read(assembly);
-  }
-}
+#include <optional>
 
 void specfem::assembly::dim3_impl::apply_material_attenuation(
     const specfem::mesh::cartesian3d_mesh &mesh,
@@ -57,21 +37,6 @@ void specfem::assembly::dim3_impl::apply_material_attenuation(
                         specfem::assembly::impl::AssemblyAttenuationContext{
                             assembly.element_types });
   anisotropic_properties.copy_to_device();
-}
-
-void specfem::assembly::dim3_impl::apply_material_attenuation(
-    const specfem::mesh::globe3d_mesh &,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3> &) {
-  // Globe properties are always deferred to the model oracle or reader.
-}
-
-void specfem::assembly::dim3_impl::read_deferred_properties(
-    const specfem::mesh::globe3d_mesh &mesh,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
-        &assembly,
-    const std::shared_ptr<specfem::io::reader> &property_reader) {
-  specfem::assembly::dim3_impl::read_globe_properties(mesh, assembly,
-                                                      property_reader);
 }
 
 specfem::assembly::element_types<specfem::element::dimension_tag::dim3>
@@ -146,7 +111,8 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
                  specfem::assembly::dim3_impl::reference_anchor_coordinates(
                      mesh) };
 
-  if constexpr (ModelTag == specfem::simulation::model::Globe3D) {
+  constexpr bool is_globe = ModelTag == specfem::simulation::model::Globe3D;
+  if constexpr (is_globe) {
     this->mesh.compute_spherical_coordinates();
   }
 
@@ -214,18 +180,33 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
   this->attenuation = { mesh.attenuation, dt, this->mesh, this->element_types,
                         mesh.materials };
 
-  const bool has_deferred_properties =
-      specfem::assembly::dim3_impl::has_deferred_properties(mesh,
-                                                            property_reader);
   this->properties = { this->element_types, this->mesh, mesh.materials,
-                       has_deferred_properties };
+                       is_globe || property_reader != nullptr };
+  if (property_reader) {
+    property_reader->read(*this);
+  }
 
-  // GLL model: when properties are deferred, read/fill properties (and
-  // recompute attenuation state) before dependent containers are built.
-  if (has_deferred_properties) {
-    specfem::assembly::dim3_impl::read_deferred_properties(mesh, *this,
-                                                           property_reader);
-  } else {
+  if constexpr (is_globe) {
+    const auto &globe = mesh.globe;
+    std::optional<specfem::globe::ModelEvaluator> evaluator;
+    if (!property_reader || globe.model_config.gravity) {
+      evaluator.emplace(
+          specfem::assembly::dim3_impl::make_validated_evaluator(globe));
+    }
+    if (!property_reader) {
+      specfem::assembly::dim3_impl::fill_globe_properties(mesh, *this,
+                                                          *evaluator);
+    }
+    if (globe.model_config.gravity) {
+      this->gravity = { *evaluator,
+                        *globe.planet_constants,
+                        globe.model_config.ellipticity,
+                        globe.full_gravity,
+                        this->mesh,
+                        this->element_types,
+                        this->fields.buffer };
+    }
+  } else if (!property_reader) {
     specfem::assembly::dim3_impl::apply_material_attenuation(mesh, *this);
   }
 

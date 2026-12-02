@@ -1,6 +1,5 @@
 #pragma once
 
-#include "specfem/assembly/assembly/dim3/gravity.hpp"
 #include "specfem/assembly/attenuation.hpp"
 #include "specfem/assembly/boundaries.hpp"
 #include "specfem/assembly/boundary_values.hpp"
@@ -8,6 +7,7 @@
 #include "specfem/assembly/element_intersections.hpp"
 #include "specfem/assembly/field_derivative_storage.hpp"
 #include "specfem/assembly/fields.hpp"
+#include "specfem/assembly/gravity.hpp"
 #include "specfem/assembly/info.hpp"
 #include "specfem/assembly/injection_surface.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"

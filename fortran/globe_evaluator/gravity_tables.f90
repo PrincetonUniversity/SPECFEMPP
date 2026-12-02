@@ -11,19 +11,20 @@ end subroutine globe_evaluator_gravity_size
 
 integer(c_int) function globe_evaluator_gravity_tables( &
     capacity, range_max, minus_gravity, minus_deriv_gravity, density, &
-    d_ln_density_dr, minus_rho_g_over_kappa_fluid) bind(C, name="globe_evaluator_gravity_tables")
+    minus_rho_g_over_kappa_fluid) bind(C, name="globe_evaluator_gravity_tables")
   use iso_c_binding, only: c_int, c_double
   use constants, only: NR_DENSITY, NRAD_GRAVITY, REFERENCE_MODEL_SOHL_B
   use shared_parameters, only: PLANET_TYPE, IPLANET_EARTH, IPLANET_MARS, IPLANET_MOON, &
     REFERENCE_1D_MODEL, R_PLANET, R_PLANET_KM, TOPO_MAXIMUM, RICB, RCMB
   use globe_evaluator_par, only: is_initialized, &
-    GLOBE_EVALUATOR_OK, GLOBE_EVALUATOR_NOT_INITIALIZED, GLOBE_EVALUATOR_BAD_ARGUMENT, GLOBE_EVALUATOR_UNSUPPORTED_MODEL
+    GLOBE_EVALUATOR_OK, GLOBE_EVALUATOR_NOT_INITIALIZED, GLOBE_EVALUATOR_BAD_ARGUMENT, GLOBE_EVALUATOR_UNSUPPORTED_MODEL, &
+    GLOBE_EVALUATOR_UNSUPPORTED_PLANET, GLOBE_EVALUATOR_FLUID_RANGE_INVALID
   implicit none
 
   integer(c_int), value, intent(in) :: capacity
   real(c_double), intent(out) :: range_max
   real(c_double), dimension(NRAD_GRAVITY), intent(out) :: minus_gravity, minus_deriv_gravity, density, &
-    d_ln_density_dr, minus_rho_g_over_kappa_fluid
+    minus_rho_g_over_kappa_fluid
 
   integer :: nspl, i, idummy, lower, upper
   double precision :: radii(NR_DENSITY), gravity(NR_DENSITY), gravity2(NR_DENSITY)
@@ -57,6 +58,7 @@ integer(c_int) function globe_evaluator_gravity_tables( &
     case (IPLANET_MOON)
       call model_vpremoon(radius, rho, drhodr, vp, vs, qkappa, qmu, idummy, .false., .false., idummy)
     case default
+      globe_evaluator_gravity_tables = GLOBE_EVALUATOR_UNSUPPORTED_PLANET
       return
     end select
     minus_gravity(i) = -g
@@ -65,8 +67,6 @@ integer(c_int) function globe_evaluator_gravity_tables( &
     minus_rho_g_over_kappa_fluid(i) = -g / vp**2
   enddo
 
-  ! Globe populates this table only on its gravity-disabled path.
-  d_ln_density_dr(:) = 0.d0
 
   ! Extend fluid values into both solids using samples 3 km inside the
   ! outer core. This also covers points moved by boundary topography.
@@ -74,7 +74,10 @@ integer(c_int) function globe_evaluator_gravity_tables( &
   upper_km = RCMB / 1000.d0 - 3.d0
   lower = nint(lower_km / R_PLANET_KM * NRAD_GRAVITY / range_max)
   upper = nint(upper_km / R_PLANET_KM * NRAD_GRAVITY / range_max)
-  if (lower < 1 .or. upper > NRAD_GRAVITY .or. lower >= upper) return
+  if (lower < 1 .or. upper > NRAD_GRAVITY .or. lower >= upper) then
+    globe_evaluator_gravity_tables = GLOBE_EVALUATOR_FLUID_RANGE_INVALID
+    return
+  endif
 
   do i = 1, NRAD_GRAVITY
     radius_km = dble(i) / dble(NRAD_GRAVITY) * range_max * R_PLANET_KM

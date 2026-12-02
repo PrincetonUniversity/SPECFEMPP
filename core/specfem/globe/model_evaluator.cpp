@@ -21,6 +21,8 @@ constexpr int status_not_initialized = 2;
 constexpr int status_unsupported_model = 3;
 constexpr int status_imain_open_failed = 4;
 constexpr int status_bad_argument = 5;
+constexpr int status_unsupported_planet = 6;
+constexpr int status_fluid_range_invalid = 7;
 constexpr std::size_t model_code_count = 5;
 constexpr std::size_t model_flag_count = 16;
 
@@ -45,6 +47,11 @@ std::string describe_status(const int status) {
     return "could not open the log file for the globe model catalog";
   case status_bad_argument:
     return "the globe model catalog rejected an argument as out of range";
+  case status_unsupported_planet:
+    return "the configured planet has no reference model for this query";
+  case status_fluid_range_invalid:
+    return "the outer-core sample range of the gravity table is empty or "
+           "outside the table";
   default:
     return "unrecognized status code " + std::to_string(status);
   }
@@ -63,7 +70,7 @@ bool is_data_independent_model(const ModelConfig &config) {
                  [](const unsigned char value) {
                    return static_cast<char>(std::tolower(value));
                  });
-  // Bare analytic Sohl models need no DATA/ files for gravity tables.
+  // Bare analytic Sohl models read no DATA/ files.
   if (!config.topography &&
       (model_name == "1d_sohl" || model_name == "1d_sohl_b")) {
     return true;
@@ -167,6 +174,7 @@ specfem::globe::ModelEvaluator::ModelEvaluator(
   config.validate();
   specfem::globe::evaluator_impl::preflight_model_data(config);
   planet_ = specfem::globe::planet_from_type(config.planet_type);
+  model_name_ = config.model_name;
 
 #ifdef SPECFEM_ENABLE_MPI
   const int comm_f =
@@ -242,7 +250,8 @@ void specfem::globe::ModelEvaluator::validate_database_constants(
 specfem::globe::ModelEvaluator::~ModelEvaluator() { release(); }
 
 specfem::globe::ModelEvaluator::ModelEvaluator(ModelEvaluator &&other) noexcept
-    : scales_(other.scales_), planet_(other.planet_),
+    : scales_(other.scales_), model_name_(std::move(other.model_name_)),
+      planet_(other.planet_),
       owns_state_(std::exchange(other.owns_state_, false)) {}
 
 specfem::globe::ModelEvaluator &
@@ -250,6 +259,7 @@ specfem::globe::ModelEvaluator::operator=(ModelEvaluator &&other) noexcept {
   if (this != &other) {
     release();
     scales_ = other.scales_;
+    model_name_ = std::move(other.model_name_);
     planet_ = other.planet_;
     owns_state_ = std::exchange(other.owns_state_, false);
   }
@@ -305,8 +315,9 @@ specfem::globe::ModelEvaluator::reference_density(const double r_si) const {
   const int status = globe_evaluator_reference_density(r, &rho);
   if (status == specfem::globe::evaluator_impl::status_unsupported_model) {
     throw std::runtime_error(
-        "specfem::globe::ModelEvaluator::reference_density: "
-        "reference density is unsupported for Sohl B");
+        "specfem::globe::ModelEvaluator::reference_density: reference density "
+        "is unsupported for model '" +
+        model_name_ + "'");
   }
   specfem::globe::evaluator_impl::require_ok(status, "reference_density");
   return scales_.to_si_density(rho);
@@ -325,16 +336,15 @@ specfem::globe::ModelEvaluator::gravity_tables() const {
   result.minus_gravity.resize(size);
   result.minus_deriv_gravity.resize(size);
   result.density.resize(size);
-  result.d_ln_density_dr.resize(size);
   result.minus_rho_g_over_kappa_fluid.resize(size);
   const int status = globe_evaluator_gravity_tables(
       size, &result.range_max, result.minus_gravity.data(),
       result.minus_deriv_gravity.data(), result.density.data(),
-      result.d_ln_density_dr.data(),
       result.minus_rho_g_over_kappa_fluid.data());
   if (status == specfem::globe::evaluator_impl::status_unsupported_model) {
     throw std::runtime_error("specfem::globe::ModelEvaluator::gravity_tables: "
-                             "gravity tables are unsupported for Sohl B");
+                             "gravity tables are unsupported for model '" +
+                             model_name_ + "'");
   }
   specfem::globe::evaluator_impl::require_ok(status, "gravity_tables");
 
@@ -349,7 +359,7 @@ specfem::globe::ModelEvaluator::gravity_tables() const {
     result.minus_gravity[i] *= acceleration;
     result.minus_deriv_gravity[i] *= inverse_time_squared;
     result.density[i] *= scales_.density;
-    result.d_ln_density_dr[i] /= scales_.length;
+
     result.minus_rho_g_over_kappa_fluid[i] /= scales_.length;
   }
   // Clamp the solid weight to the innermost material sample, not the

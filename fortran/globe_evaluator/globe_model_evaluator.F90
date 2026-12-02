@@ -56,6 +56,8 @@
   integer(c_int), parameter :: GLOBE_EVALUATOR_UNSUPPORTED_MODEL = 3
   integer(c_int), parameter :: GLOBE_EVALUATOR_IMAIN_OPEN_FAILED = 4
   integer(c_int), parameter :: GLOBE_EVALUATOR_BAD_ARGUMENT = 5
+  integer(c_int), parameter :: GLOBE_EVALUATOR_UNSUPPORTED_PLANET = 6
+  integer(c_int), parameter :: GLOBE_EVALUATOR_FLUID_RANGE_INVALID = 7
 
   end module globe_evaluator_par
 
