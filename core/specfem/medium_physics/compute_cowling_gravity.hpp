@@ -14,16 +14,19 @@ namespace specfem::medium_physics {
  *
  * @tparam DisplacementType Point displacement type (3 components).
  * @tparam ValueType Scalar or SIMD value type.
- * @tparam StressType Point stress type exposing @c T(i, j).
+ * @tparam StressType Point stress type with a 3-by-3 tensor @c T.
  * @param displacement Solid displacement \f$ \mathbf{s} \f$.
  * @param density_gravity Density-weighted gravity \f$ \rho \mathbf{g} \f$.
- * @param stress[in,out] Stress to which the gravity term is added.
+ * @param[in,out] stress Stress to which the gravity term is added.
  */
 template <typename DisplacementType, typename ValueType, typename StressType>
 KOKKOS_FORCEINLINE_FUNCTION void
 add_cowling_gravity_stress(const DisplacementType &displacement,
                            const ValueType (&density_gravity)[3],
                            StressType &stress) {
+  static_assert(DisplacementType::components == 3 &&
+                    StressType::components == 3 && StressType::dimension == 3,
+                "Cowling stress requires a 3-vector and a 3-by-3 tensor");
   const auto sx = displacement(0);
   const auto sy = displacement(1);
   const auto sz = displacement(2);
@@ -51,13 +54,16 @@ add_cowling_gravity_stress(const DisplacementType &displacement,
  * @param displacement Solid displacement \f$ \mathbf{s} \f$.
  * @param gradient Density-weighted gravity gradient \f$ H \f$ in
  * xx, yy, zz, xy, xz, yz order.
- * @param acceleration[in,out] Acceleration to which the term is added.
+ * @param[in,out] acceleration Acceleration to which the term is added.
  */
 template <typename FactorType, typename DisplacementType, typename ValueType,
           typename AccelerationType>
 KOKKOS_FORCEINLINE_FUNCTION void add_cowling_gravity_gradient(
     const FactorType &factor, const DisplacementType &displacement,
     const ValueType (&gradient)[6], AccelerationType &acceleration) {
+  static_assert(DisplacementType::components == 3 &&
+                    AccelerationType::components == 3,
+                "Cowling body force requires two 3-component vectors");
   const auto sx = displacement(0);
   const auto sy = displacement(1);
   const auto sz = displacement(2);
@@ -71,8 +77,7 @@ KOKKOS_FORCEINLINE_FUNCTION void add_cowling_gravity_gradient(
  * @brief Cowling outer-core gravity projection
  * \f$ \nabla\chi_G \cdot \mathbf{v} \f$.
  *
- * @tparam GradientType Tensor exposing @c operator()(0, j) for the physical
- * gradient of the scalar potential.
+ * @tparam GradientType 1-by-3 tensor of physical scalar-potential derivatives.
  * @tparam ValueType Scalar or SIMD value type.
  * @param gradient Physical gradient \f$ \nabla\chi_G \f$.
  * @param fluid_gravity Fluid gravity vector
@@ -82,6 +87,8 @@ KOKKOS_FORCEINLINE_FUNCTION void add_cowling_gravity_gradient(
 template <typename GradientType, typename ValueType>
 KOKKOS_FORCEINLINE_FUNCTION ValueType cowling_fluid_gravity(
     const GradientType &gradient, const ValueType (&fluid_gravity)[3]) {
+  static_assert(GradientType::components == 1 && GradientType::dimensions == 3,
+                "Cowling fluid gravity requires a 1-by-3 scalar gradient");
   return gradient(0, 0) * fluid_gravity[0] + gradient(0, 1) * fluid_gravity[1] +
          gradient(0, 2) * fluid_gravity[2];
 }
