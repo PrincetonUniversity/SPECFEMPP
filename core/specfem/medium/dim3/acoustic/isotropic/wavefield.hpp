@@ -9,6 +9,7 @@
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/execution.hpp"
+#include "specfem/medium_physics/compute_cowling_gravity.hpp"
 #include "specfem/point.hpp"
 
 namespace specfem::medium_physics {
@@ -84,8 +85,7 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
                                              Tags::using_simd>::datatype vec[3];
             specfem::assembly::load_fluid_gravity_on_device(index, buffer,
                                                             gravity, vec);
-            const auto grad_dot_vec =
-                du(0, 0) * vec[0] + du(0, 1) * vec[1] + du(0, 2) * vec[2];
+            const auto grad_dot_vec = cowling_fluid_gravity(du, vec);
             wavefield(ielement, index.iz, index.iy, index.ix, 0) =
                 -point_property.rho() *
                     active_field(ielement, index.iz, index.iy, index.ix, 0) +

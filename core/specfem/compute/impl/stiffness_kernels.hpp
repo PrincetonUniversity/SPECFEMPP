@@ -209,21 +209,8 @@ public:
                     typename simd::datatype g[3];
                     specfem::assembly::load_solid_gravity_on_device(
                         index, field, gravity, g);
-                    const auto sx = point_displacement(0);
-                    const auto sy = point_displacement(1);
-                    const auto sz = point_displacement(2);
-                    // Non-symmetric Cowling gravity stress G(s, g) in
-                    // SPECFEM++'s F = T * J convention (T(i, j) = sigma_{j,i}
-                    // in SPECFEM3D_GLOBE notation).
-                    point_stress.T(0, 0) += sy * g[1] + sz * g[2];
-                    point_stress.T(1, 1) += sx * g[0] + sz * g[2];
-                    point_stress.T(2, 2) += sx * g[0] + sy * g[1];
-                    point_stress.T(0, 1) -= sy * g[0];
-                    point_stress.T(1, 0) -= sx * g[1];
-                    point_stress.T(0, 2) -= sz * g[0];
-                    point_stress.T(2, 0) -= sx * g[2];
-                    point_stress.T(1, 2) -= sz * g[1];
-                    point_stress.T(2, 1) -= sy * g[2];
+                    specfem::medium_physics::add_cowling_gravity_stress(
+                        point_displacement, g, point_stress);
                   }
                 }
 
@@ -283,15 +270,8 @@ public:
                     typename simd::datatype H[6];
                     specfem::assembly::load_solid_gravity_gradient_on_device(
                         index, field, gravity, H);
-                    const auto sx = point_displacement(0);
-                    const auto sy = point_displacement(1);
-                    const auto sz = point_displacement(2);
-                    acceleration(0) +=
-                        factor * (sx * H[0] + sy * H[3] + sz * H[4]);
-                    acceleration(1) +=
-                        factor * (sx * H[3] + sy * H[1] + sz * H[5]);
-                    acceleration(2) +=
-                        factor * (sx * H[4] + sy * H[5] + sz * H[2]);
+                    specfem::medium_physics::add_cowling_gravity_gradient(
+                        factor, point_displacement, H, acceleration);
                   }
                 }
 
@@ -308,9 +288,9 @@ public:
                     typename simd::datatype vec[3];
                     specfem::assembly::load_fluid_gravity_on_device(
                         index, field, gravity, vec);
-                    acceleration(0) += factor * (T_recovered.T(0, 0) * vec[0] +
-                                                 T_recovered.T(0, 1) * vec[1] +
-                                                 T_recovered.T(0, 2) * vec[2]);
+                    acceleration(0) +=
+                        factor * specfem::medium_physics::cowling_fluid_gravity(
+                                     T_recovered.T, vec);
                   }
                 }
 
@@ -560,18 +540,8 @@ public:
                     typename simd::datatype g[3];
                     specfem::assembly::load_solid_gravity_on_device(
                         index, field, gravity, g);
-                    const auto sx = point_displacement(0);
-                    const auto sy = point_displacement(1);
-                    const auto sz = point_displacement(2);
-                    point_stress.T(0, 0) += sy * g[1] + sz * g[2];
-                    point_stress.T(1, 1) += sx * g[0] + sz * g[2];
-                    point_stress.T(2, 2) += sx * g[0] + sy * g[1];
-                    point_stress.T(0, 1) -= sy * g[0];
-                    point_stress.T(1, 0) -= sx * g[1];
-                    point_stress.T(0, 2) -= sz * g[0];
-                    point_stress.T(2, 0) -= sx * g[2];
-                    point_stress.T(1, 2) -= sz * g[1];
-                    point_stress.T(2, 1) -= sy * g[2];
+                    specfem::medium_physics::add_cowling_gravity_stress(
+                        point_displacement, g, point_stress);
                   }
                 }
 
@@ -592,9 +562,8 @@ public:
                     const auto factor = point_weights.product() *
                                         point_jacobian_matrix.jacobian();
                     const auto grav =
-                        factor * (field_derivatives.du(0, 0) * vec[0] +
-                                  field_derivatives.du(0, 1) * vec[1] +
-                                  field_derivatives.du(0, 2) * vec[2]);
+                        factor * specfem::medium_physics::cowling_fluid_gravity(
+                                     field_derivatives.du, vec);
                     // scratch_acc is negated in pass 2, so subtract grav here.
                     Kokkos::atomic_add(&scratch_acc(local_index, 0), -grav);
                   }
@@ -668,15 +637,8 @@ public:
                     typename simd::datatype H[6];
                     specfem::assembly::load_solid_gravity_gradient_on_device(
                         index, field, gravity, H);
-                    const auto sx = point_displacement(0);
-                    const auto sy = point_displacement(1);
-                    const auto sz = point_displacement(2);
-                    acceleration(0) +=
-                        factor * (sx * H[0] + sy * H[3] + sz * H[4]);
-                    acceleration(1) +=
-                        factor * (sx * H[3] + sy * H[1] + sz * H[5]);
-                    acceleration(2) +=
-                        factor * (sx * H[4] + sy * H[5] + sz * H[2]);
+                    specfem::medium_physics::add_cowling_gravity_gradient(
+                        factor, point_displacement, H, acceleration);
                   }
                 }
 
