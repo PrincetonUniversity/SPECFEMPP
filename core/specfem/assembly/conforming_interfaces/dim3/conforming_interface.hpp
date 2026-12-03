@@ -3,6 +3,8 @@
 #include "impl/interface_container.hpp"
 #include "specfem/assembly/conforming_interfaces.hpp"
 #include "specfem/assembly/element_intersections.hpp"
+#include "specfem/assembly/element_types.hpp"
+#include "specfem/assembly/gravity/dim3/gravity.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/data_access.hpp"
@@ -109,6 +111,22 @@ public:
       const specfem::assembly::mesh<dimension_tag> &mesh);
 
   conforming_interfaces() = default;
+
+  /**
+   * @brief Configure Cowling boundary density and gravity factors on CMB/ICB
+   * elastic-acoustic faces. Disabling gravity releases these coefficients;
+   * subsequent host and device loads return the neutral density and gravity
+   * factors (1 and 0, respectively).
+   *
+   * @param element_intersections Element intersection lookup.
+   * @param element_types Compute-order region tags.
+   * @param gravity Precomputed 3D Globe gravity data.
+   */
+  void configure_gravity(
+      const specfem::assembly::element_intersections<dimension_tag>
+          &element_intersections,
+      const specfem::assembly::element_types<dimension_tag> &element_types,
+      const specfem::assembly::Gravity<dimension_tag> &gravity);
 
   /**
    * @brief Get interface container for specific coupling and boundary types

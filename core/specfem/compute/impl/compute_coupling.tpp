@@ -57,6 +57,13 @@ void compute_coupling_core_weakly_conforming(
   const auto &field =
       assembly.fields.template get_simulation_field<wavefield>();
   const auto &boundaries = assembly.boundaries;
+  const bool gravity_enabled = [&]() {
+    if constexpr (dimension_tag == specfem::element::dimension_tag::dim3) {
+      return assembly.gravity.is_enabled();
+    } else {
+      return false;
+    }
+  }();
 
   const auto num_points = assembly.mesh.element_grid.ngllx;
 
@@ -79,6 +86,7 @@ void compute_coupling_core_weakly_conforming(
       "specfem::compute::impl::compute_coupling", chunk,
       KOKKOS_LAMBDA(
           const typename decltype(chunk)::base_index_type &iterator_index) {
+        (void)gravity_enabled;
         const auto index = iterator_index.get_index();
 
         specfem::point::conforming_interface<dimension_tag, interface_tag,
@@ -92,8 +100,27 @@ void compute_coupling_core_weakly_conforming(
                                           coupled_field);
         SelfFieldType self_field;
 
-        specfem::medium_physics::compute_coupling(point_interface_data,
-                                                  coupled_field, self_field);
+        if constexpr (dimension_tag == specfem::element::dimension_tag::dim3 &&
+                      interface_tag ==
+                          specfem::element_coupling::interface_tag::
+                              elastic_acoustic) {
+          if (gravity_enabled) {
+            using SelfDisplacementType = specfem::point::displacement<
+                specfem::tags::Tags<dimension_tag, self_medium, false>>;
+            SelfDisplacementType self_displacement;
+            specfem::assembly::load_on_device(index.self_index, field,
+                                              self_displacement);
+            specfem::medium_physics::compute_coupling(
+                point_interface_data, coupled_field, self_displacement,
+                self_field);
+          } else {
+            specfem::medium_physics::compute_coupling(
+                point_interface_data, coupled_field, self_field);
+          }
+        } else {
+          specfem::medium_physics::compute_coupling(point_interface_data,
+                                                    coupled_field, self_field);
+        }
 
         PointBoundaryType point_boundary;
         specfem::assembly::load_on_device(index.self_index, boundaries,

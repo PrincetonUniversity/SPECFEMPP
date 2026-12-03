@@ -71,6 +71,11 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
         &field) {
   using Medium = specfem::element::medium_tag;
   const auto radial = evaluator.gravity_tables();
+  enabled = true;
+  minus_g_cmb = static_cast<type_real>(radial.minus_g_cmb);
+  minus_g_icb = static_cast<type_real>(radial.minus_g_icb);
+  rho_top_oc = static_cast<type_real>(radial.rho_top_oc);
+  rho_bottom_oc = static_cast<type_real>(radial.rho_bottom_oc);
   if (mesh.nspec == 0) {
     return;
   }

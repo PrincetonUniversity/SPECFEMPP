@@ -9,6 +9,7 @@
 #include "specfem/tag_dispatch/for_each.hpp"
 
 #include <optional>
+#include <stdexcept>
 
 void specfem::assembly::dim3_impl::apply_material_attenuation(
     const specfem::mesh::cartesian3d_mesh &mesh,
@@ -91,6 +92,22 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
     const specfem::element_coupling::flux_scheme_configuration
         &flux_scheme_config) {
 
+  constexpr bool is_globe = ModelTag == specfem::simulation::model::Globe3D;
+  if constexpr (is_globe) {
+    if (mesh.globe.full_gravity) {
+      throw std::runtime_error(
+          "Globe databases with FULL_GRAVITY enabled are not supported. "
+          "For forward Cowling simulations, regenerate the database with "
+          "GRAVITY enabled and FULL_GRAVITY disabled.");
+    }
+    if (mesh.globe.model_config.gravity &&
+        simulation != specfem::simulation::type::forward) {
+      throw std::runtime_error(
+          "Globe Cowling gravity is supported only for forward simulations. "
+          "Combined simulations require a database with GRAVITY disabled.");
+    }
+  }
+
   this->t0 = t0;
   this->dt = dt;
   const int nspec = mesh.nspec;
@@ -111,7 +128,6 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
                  specfem::assembly::dim3_impl::reference_anchor_coordinates(
                      mesh) };
 
-  constexpr bool is_globe = ModelTag == specfem::simulation::model::Globe3D;
   if constexpr (is_globe) {
     this->mesh.compute_spherical_coordinates();
   }
@@ -205,6 +221,8 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
                         this->mesh,
                         this->element_types,
                         this->fields.buffer };
+      this->conforming_interfaces.configure_gravity(
+          this->element_intersections, this->element_types, this->gravity);
     }
   } else if (!property_reader) {
     specfem::assembly::dim3_impl::apply_material_attenuation(mesh, *this);

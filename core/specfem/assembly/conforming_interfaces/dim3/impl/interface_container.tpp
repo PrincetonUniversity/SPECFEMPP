@@ -92,3 +92,58 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
   Kokkos::deep_copy(face_factor, h_face_factor);
   Kokkos::deep_copy(face_normal, h_face_normal);
 }
+
+template <specfem::element_coupling::interface_tag InterfaceTag,
+          specfem::element::boundary_tag BoundaryTag>
+void specfem::assembly::conforming_interfaces_impl::interface_container<
+    specfem::element::dimension_tag::dim3, InterfaceTag, BoundaryTag,
+    specfem::element_connections::type::weakly_conforming>::
+    configure_gravity(
+        const specfem::assembly::element_intersections<dimension_tag>
+            &element_intersections,
+        const specfem::assembly::element_types<dimension_tag> &element_types,
+        const specfem::assembly::Gravity<dimension_tag> &gravity) {
+  if constexpr (InterfaceTag ==
+                specfem::element_coupling::interface_tag::elastic_acoustic) {
+    if (!gravity.is_enabled() || face_factor.extent(0) == 0) {
+      coefficients = CoefficientView{};
+      h_coefficients = typename CoefficientView::host_mirror_type{};
+      return;
+    }
+
+    const auto [self_faces, coupled_faces] =
+        element_intersections.get_intersections_on_host(
+            specfem::element_connections::type::weakly_conforming, InterfaceTag,
+            BoundaryTag, specfem::element_coupling::flux_scheme_tag::natural);
+    (void)coupled_faces;
+
+    const int N = self_faces.N;
+    CoefficientView device("conforming_interfaces::cowling_coefficients", N);
+    auto host = Kokkos::create_mirror_view(device);
+    for (int i = 0; i < N; ++i) {
+      const auto face = self_faces(i);
+      const auto region = element_types.get_region_tag(face(0, 0).ispec);
+      if (region == specfem::element::region_tag::crust_mantle) {
+        // CMB: self-outward normal points along -r_hat (opposite n_top_oc).
+        // Two minus signs cancel on (u_s . N_s) * N_s, so the factor is
+        // +rho_top_oc * minus_g_cmb.
+        host(i) = { gravity.rho_top_oc,
+                    gravity.rho_top_oc * gravity.minus_g_cmb };
+      } else if (region == specfem::element::region_tag::inner_core) {
+        // ICB: self-outward normal points along +r_hat (same as n_bottom_oc).
+        // Globe subtracts the ICB pressure traction, so the gravity term gets
+        // -rho_bottom_oc * minus_g_icb.
+        host(i) = { gravity.rho_bottom_oc,
+                    -gravity.rho_bottom_oc * gravity.minus_g_icb };
+      } else {
+        throw std::runtime_error(
+            "conforming_interfaces::configure_gravity: unexpected solid region "
+            "at elastic-acoustic interface.");
+      }
+    }
+
+    Kokkos::deep_copy(device, host);
+    coefficients = device;
+    h_coefficients = host;
+  }
+}

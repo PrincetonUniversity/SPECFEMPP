@@ -33,7 +33,8 @@ public:
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
   constexpr static bool using_simd = false;
 #else
   constexpr static bool using_simd = true;
@@ -113,6 +114,20 @@ public:
     const auto &properties = assembly_.properties;
     const auto &boundaries = assembly_.boundaries;
     const auto &attenuation = assembly_.attenuation;
+    const auto gravity = [&]() {
+      if constexpr (dimension_tag == specfem::element::dimension_tag::dim3) {
+        return assembly_.gravity;
+      } else {
+        return 0;
+      }
+    }();
+    const bool gravity_enabled = [&]() {
+      if constexpr (dimension_tag == specfem::element::dimension_tag::dim3) {
+        return assembly_.gravity.is_enabled();
+      } else {
+        return false;
+      }
+    }();
     const auto &field =
         assembly_.fields.template get_simulation_field<Tags::wavefield_tag>();
     const auto &boundary_values =
@@ -124,6 +139,8 @@ public:
         "specfem::compute::compute_stiffness_interaction::gather", chunk,
         KOKKOS_LAMBDA(
             const typename ChunkType::index_type &chunk_iterator_index) {
+          (void)gravity;
+          (void)gravity_enabled;
           const auto &chunk_index = chunk_iterator_index.get_index();
           const auto team = chunk_index.get_policy_index();
 
@@ -161,15 +178,54 @@ public:
                 specfem::assembly::load_on_device(index, field,
                                                   point_displacement);
 
-                auto point_stress =
-                    specfem::medium_physics::compute_stress<PointTags>(
-                        point_property, field_derivatives);
+                auto point_stress = [&]() {
+                  if constexpr (dimension_tag ==
+                                    specfem::element::dimension_tag::dim3 &&
+                                medium_tag ==
+                                    specfem::element::medium_tag::acoustic) {
+                    if (gravity_enabled) {
+                      // Cowling outer-core potential: u = grad(chi_G), so the
+                      // stiffness integrand uses grad(chi_G) without 1/rho.
+                      return PointStressType(field_derivatives.du);
+                    }
+                  }
+                  return specfem::medium_physics::compute_stress<PointTags>(
+                      point_property, field_derivatives);
+                }();
 
                 specfem::medium_physics::compute_attenuation<PointTags>(
                     index, point_stress, grad_pack, attenuation);
 
                 specfem::medium_physics::compute_cosserat_stress(
                     point_property, point_displacement, point_stress);
+
+                if constexpr (dimension_tag ==
+                                  specfem::element::dimension_tag::dim3 &&
+                              medium_tag ==
+                                  specfem::element::medium_tag::elastic &&
+                              property_tag != specfem::element::property_tag::
+                                                  isotropic_cosserat) {
+                  if (gravity_enabled) {
+                    typename simd::datatype g[3];
+                    specfem::assembly::load_solid_gravity_on_device(
+                        index, field, gravity, g);
+                    const auto sx = point_displacement(0);
+                    const auto sy = point_displacement(1);
+                    const auto sz = point_displacement(2);
+                    // Non-symmetric Cowling gravity stress G(s, g) in
+                    // SPECFEM++'s F = T * J convention (T(i, j) = sigma_{j,i}
+                    // in SPECFEM3D_GLOBE notation).
+                    point_stress.T(0, 0) += sy * g[1] + sz * g[2];
+                    point_stress.T(1, 1) += sx * g[0] + sz * g[2];
+                    point_stress.T(2, 2) += sx * g[0] + sy * g[1];
+                    point_stress.T(0, 1) -= sy * g[0];
+                    point_stress.T(1, 0) -= sx * g[1];
+                    point_stress.T(0, 2) -= sz * g[0];
+                    point_stress.T(2, 0) -= sx * g[2];
+                    point_stress.T(1, 2) -= sz * g[1];
+                    point_stress.T(2, 1) -= sy * g[2];
+                  }
+                }
 
                 stress_integrand.F(local_index) =
                     point_stress * point_jacobian_matrix;
@@ -213,6 +269,50 @@ public:
                 specfem::medium_physics::compute_damping_force<decltype(factor),
                                                                PointTags>(
                     factor, point_property, velocity, acceleration);
+
+                if constexpr (dimension_tag ==
+                                  specfem::element::dimension_tag::dim3 &&
+                              medium_tag ==
+                                  specfem::element::medium_tag::elastic &&
+                              property_tag != specfem::element::property_tag::
+                                                  isotropic_cosserat) {
+                  if (gravity_enabled) {
+                    PointDisplacementType point_displacement;
+                    specfem::assembly::load_on_device(index, field,
+                                                      point_displacement);
+                    typename simd::datatype H[6];
+                    specfem::assembly::load_solid_gravity_gradient_on_device(
+                        index, field, gravity, H);
+                    const auto sx = point_displacement(0);
+                    const auto sy = point_displacement(1);
+                    const auto sz = point_displacement(2);
+                    acceleration(0) +=
+                        factor * (sx * H[0] + sy * H[3] + sz * H[4]);
+                    acceleration(1) +=
+                        factor * (sx * H[3] + sy * H[1] + sz * H[5]);
+                    acceleration(2) +=
+                        factor * (sx * H[4] + sy * H[5] + sz * H[2]);
+                  }
+                }
+
+                if constexpr (dimension_tag ==
+                                  specfem::element::dimension_tag::dim3 &&
+                              medium_tag ==
+                                  specfem::element::medium_tag::acoustic) {
+                  if (gravity_enabled) {
+                    const PointStressType T_recovered(
+                        stress_integrand.F(local_index) *
+                        specfem::algorithms::inverse(
+                            point_jacobian_matrix.tensor()) /
+                        point_jacobian_matrix.jacobian());
+                    typename simd::datatype vec[3];
+                    specfem::assembly::load_fluid_gravity_on_device(
+                        index, field, gravity, vec);
+                    acceleration(0) += factor * (T_recovered.T(0, 0) * vec[0] +
+                                                 T_recovered.T(0, 1) * vec[1] +
+                                                 T_recovered.T(0, 2) * vec[2]);
+                  }
+                }
 
                 // Recover physical stress T from stored stress integrand F.
                 // F[i][k] = J*(T[i][0]*xix + T[i][1]*xiz) for k=0,
@@ -276,7 +376,8 @@ public:
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
   constexpr static bool using_simd = false;
 #else
   constexpr static bool using_simd = true;
@@ -314,6 +415,7 @@ public:
   using PointPropertyType = specfem::point::properties<PointTags>;
   using PointFieldDerivativesType =
       specfem::point::field_derivatives<PointTags>;
+  using PointStressType = specfem::point::stress<PointTags>;
 
   using GradientPackType = specfem::point::stiffness_gradient_pack<
       attenuation_tag, typename PointFieldDerivativesType::value_type>;
@@ -353,6 +455,20 @@ public:
     const auto &properties = assembly_.properties;
     const auto &boundaries = assembly_.boundaries;
     const auto &attenuation = assembly_.attenuation;
+    const auto gravity = [&]() {
+      if constexpr (dimension_tag == specfem::element::dimension_tag::dim3) {
+        return assembly_.gravity;
+      } else {
+        return 0;
+      }
+    }();
+    const bool gravity_enabled = [&]() {
+      if constexpr (dimension_tag == specfem::element::dimension_tag::dim3) {
+        return assembly_.gravity.is_enabled();
+      } else {
+        return false;
+      }
+    }();
     const auto &field =
         assembly_.fields.template get_simulation_field<Tags::wavefield_tag>();
     const auto &boundary_values =
@@ -364,6 +480,8 @@ public:
         "specfem::compute::compute_stiffness_interaction::scatter", chunk,
         KOKKOS_LAMBDA(
             const typename ChunkType::index_type &chunk_iterator_index) {
+          (void)gravity;
+          (void)gravity_enabled;
           const auto &chunk_index = chunk_iterator_index.get_index();
           const auto team = chunk_index.get_policy_index();
 
@@ -413,9 +531,18 @@ public:
                 specfem::assembly::load_on_device(index, field,
                                                   point_displacement);
 
-                auto point_stress =
-                    specfem::medium_physics::compute_stress<PointTags>(
-                        point_property, field_derivatives);
+                auto point_stress = [&]() {
+                  if constexpr (dimension_tag ==
+                                    specfem::element::dimension_tag::dim3 &&
+                                medium_tag ==
+                                    specfem::element::medium_tag::acoustic) {
+                    if (gravity_enabled) {
+                      return PointStressType(field_derivatives.du);
+                    }
+                  }
+                  return specfem::medium_physics::compute_stress<PointTags>(
+                      point_property, field_derivatives);
+                }();
 
                 specfem::medium_physics::compute_attenuation<PointTags>(
                     index, point_stress, grad_pack, attenuation);
@@ -423,11 +550,55 @@ public:
                 specfem::medium_physics::compute_cosserat_stress(
                     point_property, point_displacement, point_stress);
 
+                if constexpr (dimension_tag ==
+                                  specfem::element::dimension_tag::dim3 &&
+                              medium_tag ==
+                                  specfem::element::medium_tag::elastic &&
+                              property_tag != specfem::element::property_tag::
+                                                  isotropic_cosserat) {
+                  if (gravity_enabled) {
+                    typename simd::datatype g[3];
+                    specfem::assembly::load_solid_gravity_on_device(
+                        index, field, gravity, g);
+                    const auto sx = point_displacement(0);
+                    const auto sy = point_displacement(1);
+                    const auto sz = point_displacement(2);
+                    point_stress.T(0, 0) += sy * g[1] + sz * g[2];
+                    point_stress.T(1, 1) += sx * g[0] + sz * g[2];
+                    point_stress.T(2, 2) += sx * g[0] + sy * g[1];
+                    point_stress.T(0, 1) -= sy * g[0];
+                    point_stress.T(1, 0) -= sx * g[1];
+                    point_stress.T(0, 2) -= sz * g[0];
+                    point_stress.T(2, 0) -= sx * g[2];
+                    point_stress.T(1, 2) -= sz * g[1];
+                    point_stress.T(2, 1) -= sy * g[2];
+                  }
+                }
+
                 const auto F = point_stress * point_jacobian_matrix;
 
                 specfem::algorithms::impl::scattered_divergence(
                     F, local_index, point_weights.product(),
                     lagrange_derivative, scratch_acc);
+
+                if constexpr (dimension_tag ==
+                                  specfem::element::dimension_tag::dim3 &&
+                              medium_tag ==
+                                  specfem::element::medium_tag::acoustic) {
+                  if (gravity_enabled) {
+                    typename simd::datatype vec[3];
+                    specfem::assembly::load_fluid_gravity_on_device(
+                        index, field, gravity, vec);
+                    const auto factor = point_weights.product() *
+                                        point_jacobian_matrix.jacobian();
+                    const auto grav =
+                        factor * (field_derivatives.du(0, 0) * vec[0] +
+                                  field_derivatives.du(0, 1) * vec[1] +
+                                  field_derivatives.du(0, 2) * vec[2]);
+                    // scratch_acc is negated in pass 2, so subtract grav here.
+                    Kokkos::atomic_add(&scratch_acc(local_index, 0), -grav);
+                  }
+                }
 
                 if constexpr (has_cosserat_couple_stress) {
                   PointAccelerationType cosserat_delta;
@@ -483,6 +654,31 @@ public:
                 specfem::medium_physics::compute_damping_force<decltype(factor),
                                                                PointTags>(
                     factor, point_property, velocity, acceleration);
+
+                if constexpr (dimension_tag ==
+                                  specfem::element::dimension_tag::dim3 &&
+                              medium_tag ==
+                                  specfem::element::medium_tag::elastic &&
+                              property_tag != specfem::element::property_tag::
+                                                  isotropic_cosserat) {
+                  if (gravity_enabled) {
+                    PointDisplacementType point_displacement;
+                    specfem::assembly::load_on_device(index, field,
+                                                      point_displacement);
+                    typename simd::datatype H[6];
+                    specfem::assembly::load_solid_gravity_gradient_on_device(
+                        index, field, gravity, H);
+                    const auto sx = point_displacement(0);
+                    const auto sy = point_displacement(1);
+                    const auto sz = point_displacement(2);
+                    acceleration(0) +=
+                        factor * (sx * H[0] + sy * H[3] + sz * H[4]);
+                    acceleration(1) +=
+                        factor * (sx * H[3] + sy * H[1] + sz * H[5]);
+                    acceleration(2) +=
+                        factor * (sx * H[4] + sy * H[5] + sz * H[2]);
+                  }
+                }
 
                 specfem::boundary_conditions::apply_boundary_conditions(
                     point_boundary, point_property, velocity, acceleration);

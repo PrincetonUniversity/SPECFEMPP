@@ -98,6 +98,19 @@ public:
   conforming_interface() = default;
 };
 
+/// @brief Only the elastic receiver uses Cowling boundary traction.
+template <specfem::element_coupling::interface_tag InterfaceTag>
+struct CowlingCoefficients {};
+
+template <>
+struct CowlingCoefficients<
+    specfem::element_coupling::interface_tag::elastic_acoustic> {
+  /// @brief Outer-core boundary density converting potential to pressure.
+  type_real pressure_density = 1;
+  /// @brief Signed density times boundary gravity (opposite signs at CMB/ICB).
+  type_real gravity_factor = 0;
+};
+
 /**
  * @brief 3D coupled interface point data structure
  *
@@ -115,7 +128,8 @@ struct conforming_interface<specfem::element::dimension_tag::dim3, InterfaceTag,
     : public specfem::data_access::Accessor<
           specfem::datatype::AccessorType::point,
           specfem::data_access::DataClassType::conforming_interface,
-          specfem::element::dimension_tag::dim3, false> {
+          specfem::element::dimension_tag::dim3, false>,
+      public CowlingCoefficients<InterfaceTag> {
 private:
   /**
    * @brief Base accessor type alias.
@@ -157,16 +171,28 @@ public:
    */
   vector_type<type_real, 3> face_normal;
 
-  /**
-   * @brief Constructs coupled interface point with geometric data.
-   *
-   * @param face_factor_ Scaling factor for the interface face.
-   * @param face_normal_ Normal vector at the interface face.
-   */
+  /// @brief Construct a geometry-only interface point.
   KOKKOS_INLINE_FUNCTION
   conforming_interface(const scalar_type<type_real> &face_factor_,
                        const vector_type<type_real, 3> &face_normal_)
       : face_factor(face_factor_), face_normal(face_normal_) {}
+
+  /**
+   * @brief Construct an elastic-receiver point with Cowling coefficients.
+   *
+   * @param face_factor_ Scaling factor for the interface face.
+   * @param face_normal_ Normal vector at the interface face.
+   * @param pressure_density_ Boundary fluid density multiplier.
+   * @param gravity_factor_ Signed boundary gravity coupling factor.
+   */
+  KOKKOS_INLINE_FUNCTION
+  conforming_interface(const scalar_type<type_real> &face_factor_,
+                       const vector_type<type_real, 3> &face_normal_,
+                       type_real pressure_density_, type_real gravity_factor_)
+    requires(InterfaceTag ==
+             specfem::element_coupling::interface_tag::elastic_acoustic)
+      : CowlingCoefficients<InterfaceTag>{ pressure_density_, gravity_factor_ },
+        face_factor(face_factor_), face_normal(face_normal_) {}
 
   /**
    * @brief Default constructor.

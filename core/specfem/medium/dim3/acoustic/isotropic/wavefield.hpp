@@ -37,6 +37,7 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
   using PointPropertyType = specfem::point::properties<Tags>;
 
   const auto &properties = assembly.properties;
+  const bool gravity_enabled = assembly.gravity.is_enabled();
   const auto &active_field = [&]() {
     if (wavefield_type == specfem::enums::wavefield::displacement) {
       return displacement.get_data();
@@ -53,15 +54,44 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
   }();
 
   if (wavefield_type == specfem::enums::wavefield::pressure) {
-    specfem::execution::for_each_level(
-        chunk_index.get_iterator(),
-        [&](const typename ChunkIndexType::iterator_type::index_type
-                &iterator_index) {
-          const auto index = iterator_index.get_index();
-          const int ielement = iterator_index.get_local_index().ispec;
-          wavefield(ielement, index.iz, index.iy, index.ix, 0) =
-              -1.0 * active_field(ielement, index.iz, index.iy, index.ix, 0);
-        });
+    if (!gravity_enabled) {
+      specfem::execution::for_each_level(
+          chunk_index.get_iterator(),
+          [&](const typename ChunkIndexType::iterator_type::index_type
+                  &iterator_index) {
+            const auto index = iterator_index.get_index();
+            const int ielement = iterator_index.get_local_index().ispec;
+            wavefield(ielement, index.iz, index.iy, index.ix, 0) =
+                -1.0 * active_field(ielement, index.iz, index.iy, index.ix, 0);
+          });
+    } else {
+      // Cowling acoustic pressure: p = -rho * ddot(chi_G) + rho * g . u
+      //   = -rho * ddot(chi_G) + kappa * (fluid_gravity_vector . grad(chi_G))
+      const auto &gravity = assembly.gravity;
+      const auto &buffer = assembly.fields.buffer;
+      specfem::algorithms::gradient(
+          chunk_index, assembly.jacobian_matrix, lagrange_derivative,
+          displacement.get_data(),
+          [&](const typename ChunkIndexType::iterator_type::index_type
+                  &iterator_index,
+              const typename FieldDerivativesType::value_type &du) {
+            const auto index = iterator_index.get_index();
+            const int ielement = iterator_index.get_local_index().ispec;
+            PointPropertyType point_property;
+            specfem::assembly::load_on_device(index, properties,
+                                              point_property);
+            typename specfem::datatype::simd<type_real,
+                                             Tags::using_simd>::datatype vec[3];
+            specfem::assembly::load_fluid_gravity_on_device(index, buffer,
+                                                            gravity, vec);
+            const auto grad_dot_vec =
+                du(0, 0) * vec[0] + du(0, 1) * vec[1] + du(0, 2) * vec[2];
+            wavefield(ielement, index.iz, index.iy, index.ix, 0) =
+                -point_property.rho() *
+                    active_field(ielement, index.iz, index.iy, index.ix, 0) +
+                point_property.kappa() * grad_dot_vec;
+          });
+    }
 
     return;
   }
@@ -73,6 +103,13 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
           const typename FieldDerivativesType::value_type &du) {
         const auto index = iterator_index.get_index();
         const int ielement = iterator_index.get_local_index().ispec;
+        if (gravity_enabled) {
+          // Cowling outer-core potential: u = grad(chi_G).
+          wavefield(ielement, index.iz, index.iy, index.ix, 0) = du(0, 0);
+          wavefield(ielement, index.iz, index.iy, index.ix, 1) = du(0, 1);
+          wavefield(ielement, index.iz, index.iy, index.ix, 2) = du(0, 2);
+          return;
+        }
         PointPropertyType point_property;
 
         specfem::assembly::load_on_device(index, properties, point_property);

@@ -77,6 +77,13 @@ void specfem::compute::impl::compute_mass_matrix(
   const auto &jacobian_matrix = assembly.jacobian_matrix;
   const auto &properties = assembly.properties;
   const auto &boundaries = assembly.boundaries;
+  const bool gravity_enabled = [&]() {
+    if constexpr (dimension_tag == specfem::element::dimension_tag::dim3) {
+      return assembly.gravity.is_enabled();
+    } else {
+      return false;
+    }
+  }();
   const auto field = assembly.fields.template get_simulation_field<wavefield>();
 
   specfem::execution::ChunkedDomainIterator chunk(parallel_config(), elements,
@@ -86,6 +93,7 @@ void specfem::compute::impl::compute_mass_matrix(
       "specfem::compute::compute_mass_matrix", chunk,
       KOKKOS_LAMBDA(
           const typename decltype(chunk)::base_index_type &iterator_index) {
+        (void)gravity_enabled;
         const auto index = iterator_index.get_index();
         PointPropertyType point_property;
         specfem::assembly::load_on_device(index, properties, point_property);
@@ -100,6 +108,14 @@ void specfem::compute::impl::compute_mass_matrix(
         PointMassType mass_matrix =
             specfem::medium_physics::mass_matrix_component<PointTags>(
                 point_property);
+
+        if constexpr (dimension_tag == specfem::element::dimension_tag::dim3 &&
+                      medium_tag == specfem::element::medium_tag::acoustic) {
+          if (gravity_enabled) {
+            // Cowling outer-core potential chi_G has mass integrand rho / kappa.
+            mass_matrix *= point_property.rho();
+          }
+        }
 
         mass_matrix *=
             point_weights.product() * point_jacobian_matrix.jacobian();
