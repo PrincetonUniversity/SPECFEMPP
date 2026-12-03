@@ -11,7 +11,13 @@ if (DEFINED Kokkos_ROOT OR DEFINED ENV{Kokkos_ROOT})
     endif()
     message(STATUS "Using user-defined Kokkos root: ${Kokkos_ROOT}")
     find_package(Kokkos REQUIRED PATHS ${Kokkos_ROOT} NO_DEFAULT_PATH)
+    kokkos_check(DEVICES SERIAL)
     return()
+endif()
+
+set(Kokkos_ENABLE_SERIAL ON CACHE BOOL "Enable the required Kokkos Serial backend")
+if (NOT Kokkos_ENABLE_SERIAL)
+    message(FATAL_ERROR "SPECFEM++ requires Kokkos Serial. Set Kokkos_ENABLE_SERIAL=ON.")
 endif()
 
 message(STATUS "Configuring Kokkos library...")

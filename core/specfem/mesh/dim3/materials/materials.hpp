@@ -1,5 +1,7 @@
 #pragma once
 
+#include "element_material.hpp"
+
 #include "specfem/attenuation/quality_factor_fit.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/macros/tag_dispatch.hpp"
@@ -269,6 +271,34 @@ public:
                                     AttenuationTag>;
     return material_containers.template get<Key>()
         .element_materials[material_specification.index];
+  }
+
+  /**
+   * @brief Read physical properties and Q for a table-backed element.
+   * @tparam MediumTag Medium recorded for the mesh element
+   * @tparam PropertyTag Material symmetry recorded for the mesh element
+   * @tparam AttenuationTag Attenuation recorded for the mesh element
+   * @param request Mesh element index and GLL grid
+   * @return Constant values to use at each point in the element
+   */
+  template <specfem::element::medium_tag MediumTag,
+            specfem::element::property_tag PropertyTag,
+            specfem::element::attenuation_tag AttenuationTag>
+  UniformElementMaterial<MediumTag, PropertyTag, AttenuationTag>
+  prepare_element(const MaterialRequest &request) const noexcept {
+    const auto material = get_material<MediumTag, PropertyTag, AttenuationTag>(
+        request.mesh_ispec);
+    const auto properties = [&] {
+      if constexpr (MediumTag == specfem::element::medium_tag::elastic &&
+                    PropertyTag == specfem::element::property_tag::isotropic)
+        return material.get_physical_properties();
+      else
+        return material.get_properties();
+    }();
+    if constexpr (has_quality_factors_v<MediumTag, PropertyTag, AttenuationTag>)
+      return { properties, QualityFactors{ material.Qkappa, material.Qmu } };
+    else
+      return { properties };
   }
 
   template <specfem::element::medium_tag MediumTag,

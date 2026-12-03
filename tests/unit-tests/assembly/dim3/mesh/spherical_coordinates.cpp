@@ -1,4 +1,5 @@
 #include "../test_fixture.hpp"
+#include "specfem/assembly/assembly/dim3/setup.hpp"
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/coordinate_systems/geocentric_projection.hpp"
 #include <algorithm>
@@ -132,8 +133,9 @@ public:
     if (expect_cache) {
       EXPECT_EQ(cache.use_count(), 1);
     }
-    assembly.properties = { assembly.element_types, assembly.mesh,
-                            raw_mesh.materials, false };
+    std::tie(assembly.properties, std::ignore) =
+        specfem::assembly::dim3_impl::build_material_fields(
+            raw_mesh, 0., assembly.mesh, assembly.element_types);
   }
 };
 

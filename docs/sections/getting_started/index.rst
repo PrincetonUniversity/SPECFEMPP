@@ -160,7 +160,10 @@ Below are the recommended build recipes for different architectures:
 .. code-block:: bash
 
     # cd into SPECFEM root directory
-    cmake -S . -B build -D CMAKE_BUILD_TYPE=Release -D SPECFEM_BUILD_TESTS=ON -D SPECFEM_ENABLE_SIMD=ON -D Kokkos_ENABLE_OPENMP=ON -D Kokkos_ARCH_NATIVE=ON -D Kokkos_ENABLE_AGGRESSIVE_VECTORIZATION=ON
+    cmake -S . -B build -D CMAKE_BUILD_TYPE=Release -D SPECFEM_BUILD_TESTS=ON -D SPECFEM_ENABLE_SIMD=ON -D Kokkos_ENABLE_SERIAL=ON -D Kokkos_ENABLE_OPENMP=ON -D Kokkos_ARCH_NATIVE=ON -D Kokkos_ENABLE_AGGRESSIVE_VECTORIZATION=ON
+
+SPECFEM++ requires Kokkos Serial in every build. OpenMP and device builds can
+include Serial alongside their other execution spaces.
     cmake --build build
 
 * CUDA version (needs cudatoolkit >= 11.7)

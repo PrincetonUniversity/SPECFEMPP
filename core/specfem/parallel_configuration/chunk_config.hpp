@@ -162,17 +162,6 @@ struct default_chunk_config<specfem::element::dimension_tag::dim3, SIMD,
                    impl::openmp_chunk_size, impl::openmp_chunk_size, 1, 1, SIMD,
                    Kokkos::OpenMP> {};
 
-template <typename SIMD>
-struct default_chunk_config<specfem::element::dimension_tag::dim2, SIMD,
-                            Kokkos::HostSpace>
-    : default_chunk_config<specfem::element::dimension_tag::dim2, SIMD,
-                           Kokkos::OpenMP> {};
-
-template <typename SIMD>
-struct default_chunk_config<specfem::element::dimension_tag::dim3, SIMD,
-                            Kokkos::HostSpace>
-    : default_chunk_config<specfem::element::dimension_tag::dim3, SIMD,
-                           Kokkos::OpenMP> {};
 #endif
 
 #if defined(KOKKOS_ENABLE_SERIAL)
@@ -190,17 +179,11 @@ struct default_chunk_config<specfem::element::dimension_tag::dim3, SIMD,
                    impl::serial_chunk_size, impl::serial_chunk_size, 1, 1, SIMD,
                    Kokkos::Serial> {};
 
-template <typename SIMD>
-struct default_chunk_config<specfem::element::dimension_tag::dim2, SIMD,
-                            Kokkos::HostSpace>
-    : default_chunk_config<specfem::element::dimension_tag::dim2, SIMD,
-                           Kokkos::Serial> {};
-
-template <typename SIMD>
-struct default_chunk_config<specfem::element::dimension_tag::dim3, SIMD,
-                            Kokkos::HostSpace>
-    : default_chunk_config<specfem::element::dimension_tag::dim3, SIMD,
-                           Kokkos::Serial> {};
 #endif
+template <specfem::element::dimension_tag DimensionTag, typename SIMD>
+struct default_chunk_config<DimensionTag, SIMD, Kokkos::HostSpace>
+    : default_chunk_config<DimensionTag, SIMD,
+                           Kokkos::DefaultHostExecutionSpace> {};
+
 } // namespace parallel_configuration
 } // namespace specfem

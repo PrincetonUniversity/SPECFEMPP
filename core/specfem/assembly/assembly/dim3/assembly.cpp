@@ -1,5 +1,6 @@
 #include "specfem/assembly/assembly.hpp"
 #include "globe_properties.hpp"
+#include "populate_materials.hpp"
 #include "setup.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/io.hpp"
@@ -30,39 +31,38 @@ void specfem::assembly::dim3_impl::read_deferred_properties(
   }
 }
 
-void specfem::assembly::dim3_impl::apply_material_attenuation(
-    const specfem::mesh::cartesian3d_mesh &mesh,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
-        &assembly) {
-  // Isotropic materials already carry unrelaxed moduli; anisotropic ones are
-  // shifted here, in the Cartesian frame, once the properties are filled.
-  if (!mesh.attenuation.enabled)
-    return;
-  using Medium = specfem::element::medium_tag;
-  using Property = specfem::element::property_tag;
-  const auto &attenuation =
-      assembly.attenuation
-          .get_container<Medium::elastic, Property::anisotropic>();
-  if (attenuation.element_range.size() == 0)
-    return;
-  // Shallow copy: the views alias the assembly's anisotropic container, the
-  // only one recompute() modifies.
-  auto anisotropic_properties =
-      assembly.properties
-          .get_container<Medium::elastic, Property::anisotropic>();
-  attenuation.recompute(anisotropic_properties, assembly.attenuation.fc,
-                        assembly.attenuation.f0, assembly.attenuation.band,
-                        assembly.attenuation.tau_sigma,
-                        assembly.mesh.h_spherical_coord,
-                        specfem::assembly::impl::AssemblyAttenuationContext{
-                            assembly.element_types });
-  anisotropic_properties.copy_to_device();
-}
+namespace specfem::assembly::dim3_material_fields_impl {
 
-void specfem::assembly::dim3_impl::apply_material_attenuation(
-    const specfem::mesh::globe3d_mesh &,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3> &) {
-  // Globe properties are always deferred to the model oracle or reader.
+template <typename Tags> struct TableSource {
+  const specfem::mesh::materials<Tags::dimension_tag> &materials;
+  static constexpr bool concurrent = true;
+
+  auto prepare(const specfem::mesh::MaterialRequest &request) const noexcept {
+    return materials.template prepare_element<
+        Tags::medium_tag, Tags::property_tag, Tags::attenuation_tag>(request);
+  }
+};
+
+} // namespace specfem::assembly::dim3_material_fields_impl
+
+specfem::assembly::dim3_impl::MaterialFields
+specfem::assembly::dim3_impl::build_material_fields(
+    const specfem::mesh::cartesian3d_mesh &mesh, type_real dt,
+    const specfem::assembly::mesh<specfem::element::dimension_tag::dim3>
+        &assembly_mesh,
+    const specfem::assembly::element_types<
+        specfem::element::dimension_tag::dim3> &element_types) {
+  constexpr auto dim = specfem::element::dimension_tag::dim3;
+  MaterialFields fields{ properties<dim>(element_types, assembly_mesh),
+                         Attenuation<dim>(mesh.attenuation, dt, assembly_mesh,
+                                          element_types, mesh.materials) };
+  auto &[properties, attenuation] = fields;
+  fill_material_fields(
+      properties, attenuation, assembly_mesh, element_types,
+      [&]<typename Tags>() {
+        return dim3_material_fields_impl::TableSource<Tags>{ mesh.materials };
+      });
+  return fields;
 }
 
 void specfem::assembly::dim3_impl::read_deferred_properties(
@@ -214,22 +214,17 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
   // Currently done in the mesher!
   this->check_jacobian_matrix();
 
-  this->attenuation = { mesh.attenuation, dt, this->mesh, this->element_types,
-                        mesh.materials };
-
-  const bool has_deferred_properties =
-      specfem::assembly::dim3_impl::has_deferred_properties(mesh,
-                                                            property_reader);
-  this->properties = { this->element_types, this->mesh, mesh.materials,
-                       has_deferred_properties };
-
-  // GLL model: when properties are deferred, read/fill properties (and
-  // recompute attenuation state) before dependent containers are built.
-  if (has_deferred_properties) {
+  if (specfem::assembly::dim3_impl::has_deferred_properties(mesh,
+                                                            property_reader)) {
+    this->attenuation = { mesh.attenuation, dt, this->mesh, this->element_types,
+                          mesh.materials };
+    this->properties = { this->element_types, this->mesh };
     specfem::assembly::dim3_impl::read_deferred_properties(mesh, *this,
                                                            property_reader);
-  } else {
-    specfem::assembly::dim3_impl::apply_material_attenuation(mesh, *this);
+  } else if constexpr (ModelTag == specfem::simulation::model::Cartesian3D) {
+    std::tie(this->properties, this->attenuation) =
+        specfem::assembly::dim3_impl::build_material_fields(
+            mesh, dt, this->mesh, this->element_types);
   }
 
   this->info = { this->mesh, this->properties, this->element_types,

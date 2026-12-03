@@ -2,6 +2,7 @@
 
 #include "SPECFEM_Environment.hpp"
 #include "specfem/assembly/assembly.hpp"
+#include "specfem/assembly/assembly/dim3/setup.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/io.hpp"
 #include "specfem/mesh.hpp"
@@ -40,8 +41,9 @@ struct Assembly3D {
     assembly.element_types = { nspec, assembly.mesh.element_grid, assembly.mesh,
                                mesh.tags };
     assembly.jacobian_matrix = { assembly.mesh };
-    assembly.properties = { assembly.element_types, assembly.mesh,
-                            mesh.materials, false };
+    std::tie(assembly.properties, assembly.attenuation) =
+        specfem::assembly::dim3_impl::build_material_fields(
+            mesh, 0., assembly.mesh, assembly.element_types);
     assembly.boundaries = {
       nspec, 5, 5, 5, mesh, assembly.mesh, assembly.jacobian_matrix
     };
