@@ -70,7 +70,7 @@ set(_layout_diagnostics
     "tuple selector must match"
     "tile selector must be a size"
     "constant coordinate outside logical bounds"
-    "coordinate rank mismatch"
+    "constraints not satisfied|no instance of constructor|no matching"
     "read-only|modifiable lvalue|cannot assign"
     "overflow"
     "static extent mismatch"
@@ -80,7 +80,15 @@ set(_layout_diagnostics
     "constant coordinate outside logical bounds"
     "constant coordinate outside logical bounds"
     "overflow"
-    "overflow")
+    "overflow"
+    "wider than the mapping's leaf type"
+    "logical bound exceeds envelope"
+    "subview index out of range"
+    "range out of order or out of range"
+    "private|inaccessible"
+    "constraints not satisfied|no instance of constructor|no matching"
+    "constraints not satisfied|no instance of constructor|no matching"
+    "constraints not satisfied|no instance of constructor|no matching")
 foreach(_mode IN ITEMS debug release)
   set(_case 0)
   foreach(_diagnostic IN LISTS _layout_diagnostics)

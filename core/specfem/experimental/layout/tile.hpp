@@ -175,6 +175,13 @@ template <typename Selectors> struct TileTransport {
                                              const Descriptor &) const {
     return parent.required_span_size();
   }
+  // Tiling splits leaves in place, so every top-level mode keeps its scalar
+  // linearization and its logical extent.
+  template <std::size_t I, typename Parent, typename Descriptor>
+  KOKKOS_INLINE_FUNCTION constexpr auto extent(const Parent &parent,
+                                               const Descriptor &) const {
+    return mapping_extent<I>(parent);
+  }
   template <typename Shape, typename ParentShape, typename Coordinate>
   KOKKOS_INLINE_FUNCTION constexpr auto
   back(const Shape &shape, const ParentShape &parent, const Coordinate &coord,

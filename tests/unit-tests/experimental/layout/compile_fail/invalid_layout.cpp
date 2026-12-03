@@ -7,9 +7,11 @@
 #define NDEBUG
 #endif
 #endif
+#include "specfem/experimental/layout/domain_layout.hpp"
 #include "specfem/experimental/layout/kokkos.hpp"
 #include "specfem/experimental/layout/tile.hpp"
 #include <limits>
+#include <utility>
 
 namespace hl = specfem::experimental::layout;
 constexpr auto maximum = std::numeric_limits<std::size_t>::max();
@@ -346,7 +348,8 @@ void construct_layout() {
 #elif LAYOUT_COMPILE_CASE == 70
   using Shape = decltype(hl::make_tuple(hl::c<-1>));
   using Strides = decltype(hl::make_tuple(hl::c<1>));
-  [[maybe_unused]] hl::Layout<Shape, Strides> invalid_default;
+  // Only a View reaches the default descriptor; its leaves are still checked.
+  [[maybe_unused]] hl::View<int, hl::Layout<Shape, Strides>> invalid_default;
 #elif LAYOUT_COMPILE_CASE == 71
   const auto mapping = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
   [[maybe_unused]] const auto invalid =
@@ -367,6 +370,36 @@ void construct_layout() {
   [[maybe_unused]] const auto mapping =
       hl::make_layout(hl::make_tuple(hl::c<2>), hl::make_tuple(hl::c<maximum>),
                       hl::make_tuple(0));
+#elif LAYOUT_COMPILE_CASE == 76
+  // An extent argument wider than the mapping's int leaf.
+  using M = decltype(hl::make_domain_layout<1>(hl::make_tuple(7, 2)));
+  hl::ManagedView<int, M> v("narrowing", std::size_t{ 7 }, 2);
+#elif LAYOUT_COMPILE_CASE == 77
+  [[maybe_unused]] const auto mapping =
+      hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<1>),
+                      hl::make_tuple(hl::c<5>));
+#elif LAYOUT_COMPILE_CASE == 78
+  const auto m = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  [[maybe_unused]] const auto s = hl::subview(m, hl::c<9>, hl::all);
+#elif LAYOUT_COMPILE_CASE == 79
+  const auto m = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  [[maybe_unused]] const auto s =
+      hl::subview(m, hl::range(hl::c<0>, hl::c<20>), hl::all);
+#elif LAYOUT_COMPILE_CASE == 80
+  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2)));
+  [[maybe_unused]] M m;
+#elif LAYOUT_COMPILE_CASE == 81
+  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2)));
+  using Root = hl::ManagedView<int, M>;
+  using Slice = decltype(hl::subview(std::declval<Root>(), hl::all, 1));
+  [[maybe_unused]] Slice pending;
+#elif LAYOUT_COMPILE_CASE == 82
+  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2)));
+  using Other = decltype(hl::make_domain_layout<1>(hl::make_tuple(7, 2)));
+  hl::ManagedView<int, M> v("other_mapping", Other(7, 2));
+#elif LAYOUT_COMPILE_CASE == 83
+  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7)));
+  hl::ManagedView<int, M> v("boolean_extent", true);
 #else
   [[maybe_unused]] const auto mapping =
       hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<2>, 3)),

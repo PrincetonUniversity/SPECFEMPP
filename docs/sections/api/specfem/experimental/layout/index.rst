@@ -6,7 +6,9 @@ coordinates to element offsets independently of storage ownership. Include
 ``specfem/experimental/layout/layout.hpp`` for mappings or
 ``specfem/experimental/layout/view.hpp`` for borrowed element access, or
 ``specfem/experimental/layout/kokkos.hpp`` for native adaptation.
-``transform.hpp`` and ``subview.hpp`` add reorganization and selection. Existing
+``transform.hpp`` and ``subview.hpp`` add reorganization and selection.
+``domain_layout.hpp`` provides ``make_domain_layout`` and ``DomainLayout``; the
+other headers do not include it. Existing
 ``DomainView`` types and storage conventions remain unchanged.
 
 Construction and indexing
@@ -52,6 +54,15 @@ standard-library tuple protocol.
 ``rank()`` counts top-level modes. For rectangular layouts, ``extent<I>()``
 multiplies the leaves in that mode. Roots with explicit logical bounds report
 those bounds instead. Static extents retain their integral constant types.
+
+A transformed mapping reports the parent's logical extent for every mode whose
+scalar order the transformation keeps: modes kept whole by ``subview``, tiled
+modes, root permutations, and grouping or ungrouping below a top-level mode. A
+``subview`` range reports its count. A mode whose scalar order changes reports
+its envelope extent: root grouping and ungrouping, a non-identity permutation
+below a top-level mode, and a tuple selector. A loop bounded by ``extent<I>()``
+on a padded parent therefore runs the same number of times as on an unpadded
+one whenever the mode's scalar order is unchanged.
 
 A query is static when everything it depends on is static, as in CuTe.
 For rectangular layouts, ``extent<I>()`` returns
@@ -446,7 +457,9 @@ or ranges on static extents fail compilation in every build mode. Runtime
 checks in builds without ``NDEBUG`` report, in this order, "layout subview
 index out of range", "layout subview range out of order or out of range", and
 "layout subview range start not aligned to nested mode blocks", before any
-division. Displacement arithmetic is checked for overflow. Accessing a coordinate
+division. Top-level indices and ranges are also checked against the parent's
+logical extent, so a padded parent rejects the same selectors as an unpadded
+one. Displacement arithmetic is checked for overflow. Accessing a coordinate
 that ``valid`` rejects reports "layout subview coordinate out of bounds". In
 release builds these checks are absent and invalid requests are undefined
 behavior. Stepped, reversed and broadcast selections are not supported.
@@ -518,13 +531,22 @@ Larger values tile the first axis while keeping element lanes contiguous.
 on CPU, 32 on CUDA, and 64 on HIP. The factory uses the same default tile size;
 explicit ``<1>``, ``<32>`` and ``<64>`` requests override it. Storage tiles do not
 set execution chunk sizes. Bounded layout types require logical bounds when
-constructed from shape/strides. Their rectangular constructor forms are disabled;
-default-empty construction and descriptor copies remain available.
+constructed from shape/strides. Their rectangular constructor forms are disabled.
+``Layout`` has no public default constructor; only a default-constructed
+``View`` holds the disabled default descriptor.
+
+A layout that is exactly what ``make_domain_layout`` returns for its tile size
+and leaf types also constructs itself from logical extents, as
+``Mapping(nelem, nz, nx)``. Any other layout rejects extent arguments. An
+argument whose type is wider than the leaf type it fills does not compile.
 
 ``ManagedView<T, Mapping, MemorySpace>`` aliases the shared ``View`` with managed
-flat Kokkos storage. Construct it with a label and logical extents for canonical
-Left or first-axis tiled Left storage, or pass a label and an existing mapping
-to preserve that exact descriptor. Default construction allocates nothing.
+flat Kokkos storage. Construct it with a label and logical extents, which it
+forwards to the mapping's extents constructor, or pass a label and an existing
+mapping to preserve that exact descriptor. Allocation requests exactly
+``mapping.required_span_size()`` elements. Default construction allocates
+nothing and is available only for views over a root mapping. A transformed view
+is always made from an existing view.
 
 The mapping retains logical bounds separately from its padded shape. A logical
 extent of seven in a storage tile of 32 admits indices zero through six.
@@ -532,10 +554,10 @@ extent of seven in a storage tile of 32 admits indices zero through six.
 before access. Supported free transformations retain all parent restrictions and
 storage ownership, including transformations performed in a device kernel.
 
-``physical_span_size()`` reports the original full physical span, including
-padding. ``storage_span_size()`` reports the declared backing region; borrowed
-storage can have excess capacity. ``required_span_size()`` on a mapping bounds
-its accessible offsets and is not the allocation-size contract.
+``required_span_size()`` on a mapping or a view is the span its offsets can
+reach from the backing pointer. For a padded root it includes the padding.
+``storage_span_size()`` reports the declared backing region: borrowed storage
+can have excess capacity, and a transformed view reports its parent's storage.
 
 ``offset`` returns an offset relative to the original backing pointer. Reuse it
 only with a compatible mapping, element type and coordinate origin. The
@@ -556,7 +578,8 @@ Invalid runtime requests have undefined behavior in release builds.
 
 .. doxygenfunction:: specfem::experimental::layout::make_domain_layout
 
-Views with the same mapping and transformation status convert implicitly when
-the element array pointers and backing handles convert. Converting to const
-retains ownership and initialization state. ``flat_storage()`` preserves element
+Views with the same mapping type convert implicitly when the element array
+pointers and backing handles convert. Converting to const with the same memory
+traits shares ownership. Converting to a handle with the ``Unmanaged`` memory
+trait borrows, as with Kokkos, and the caller keeps an owner alive. ``flat_storage()`` preserves element
 constness, including when the converted view shares a mutable storage handle.
