@@ -264,6 +264,19 @@ specfem_add_script_test(TransformDeviceDebug.InvalidCoordinate
   "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
   120 "layout transformed coordinate out of bounds")
 
+specfem_add_test(hierarchical_layout_derived_mapping_tests
+  SOURCES experimental/layout/derived_mapping_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_derived_mapping_debug_tests
+  SOURCES experimental/layout/derived_mapping_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
 specfem_add_test(hierarchical_layout_subview_tests
   SOURCES experimental/layout/subview_tests.cpp
   LIBRARIES gtest Kokkos::kokkos

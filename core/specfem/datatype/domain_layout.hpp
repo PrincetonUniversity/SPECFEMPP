@@ -225,6 +225,9 @@ class DomainLayout : public impl::domain_base_t<Extents, B> {
   using base_type = impl::domain_base_t<Extents, B>;
 
 public:
+  /// The Layout this mapping describes. DomainLayout adds no state and no
+  /// validity of its own, so derived mappings treat it as that Layout.
+  using layout_type = base_type;
   using extents_type = Extents;
   static constexpr std::size_t tile_size = B;
 
