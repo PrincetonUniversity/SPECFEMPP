@@ -3,8 +3,6 @@
 #include "specfem/program/abort.hpp"
 #include "specfem/quadrature/basis.hpp"
 #include "specfem/setup.hpp"
-#include <exception>
-#include <stdexcept>
 #include <string>
 
 namespace specfem {
@@ -14,10 +12,8 @@ namespace compute_source_array_impl {
 /**
  * @brief Evaluate the basis at a source coordinate, or end the run.
  *
- * Source setup runs on one rank while other ranks may already wait in a
- * collective call. An exception there would leave them waiting, so a rejected
- * input or an unrepresentable result aborts every rank through
- * specfem::program::abort instead.
+ * A rejected input aborts every rank through
+ * specfem::program::abort_on_exception instead of throwing.
  *
  * @tparam NodeView Node view accepted by specfem::quadrature::evaluate_basis
  * @tparam LocalCoordinates Local coordinate type with a `print()` method
@@ -30,12 +26,9 @@ template <typename NodeView, typename LocalCoordinates>
 specfem::quadrature::BasisValues<typename NodeView::non_const_value_type>
 evaluate_source_basis(const NodeView &nodes, const type_real x,
                       const LocalCoordinates &local_coordinates) {
-  try {
-    return specfem::quadrature::evaluate_basis(nodes, x);
-  } catch (const std::exception &e) {
-    specfem_abort("Source (" + local_coordinates.print() + "): " + e.what(),
-                  30);
-  }
+  return specfem::program::abort_on_exception(
+      "Source (" + local_coordinates.print() + ")",
+      [&] { return specfem::quadrature::evaluate_basis(nodes, x); });
 }
 
 } // namespace compute_source_array_impl
