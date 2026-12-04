@@ -92,6 +92,7 @@ add_subdirectory(program)
 add_subdirectory(quadrature)
 add_subdirectory(receivers)
 add_subdirectory(runtime_configuration)
+add_subdirectory(seismogram)
 add_subdirectory(shape_function)
 add_subdirectory(solver)
 add_subdirectory(source)
@@ -136,6 +137,7 @@ target_link_libraries(specfem_core_interface
         specfem::quadrature
         specfem::receivers
         specfem::runtime_configuration
+        specfem::seismogram
         specfem::shape_function
         specfem::solver
         specfem::source

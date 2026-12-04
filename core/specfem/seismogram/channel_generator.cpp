@@ -1,12 +1,14 @@
-#include "specfem/io/seismogram/impl/channel_generator.hpp"
+#include "specfem/seismogram/channel_generator.hpp"
 #include "specfem/enums.hpp"
-#include <iostream>
+#include <cmath>
 #include <span>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 std::string
-specfem::io::impl::ChannelGenerator::compute_band_code(const type_real dt) {
+specfem::seismogram::ChannelGenerator::compute_band_code(const type_real dt) {
 
   // Round to nearest Hz to avoid float boundary issues
   // (e.g. dt=0.1f → 9.9999998 Hz without rounding, which would fall in M).
@@ -29,13 +31,13 @@ specfem::io::impl::ChannelGenerator::compute_band_code(const type_real dt) {
   }
 }
 
-std::string specfem::io::impl::ChannelGenerator::get_channel_code(
+std::string specfem::seismogram::ChannelGenerator::get_channel_code(
     const char component_letter) {
   std::string result = this->band_code + "X" + std::string(1, component_letter);
   return result;
 }
 
-std::string specfem::io::impl::ChannelGenerator::get_file_extension(
+std::string specfem::seismogram::ChannelGenerator::get_file_extension(
     specfem::enums::wavefield seismogram_type) {
   switch (seismogram_type) {
   case specfem::enums::wavefield::displacement:
@@ -58,7 +60,7 @@ std::string specfem::io::impl::ChannelGenerator::get_file_extension(
 }
 
 std::vector<std::string>
-specfem::io::impl::ChannelGenerator::get_station_filenames(
+specfem::seismogram::ChannelGenerator::get_station_filenames(
     const std::string &network_name, const std::string &station_name,
     const std::string &location_code,
     const specfem::enums::wavefield seismogram_type,

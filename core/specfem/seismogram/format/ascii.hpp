@@ -1,10 +1,9 @@
 #pragma once
 
-#include "seismogram_writer.hpp"
-#include "specfem/assembly/receivers/impl/receiver_iterator.hpp"
 #include "specfem/datetime.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/mpi.hpp"
+#include "specfem/seismogram/channel_generator.hpp"
 #include <fstream>
 #include <iomanip>
 #include <limits>
@@ -14,8 +13,11 @@
 #include <vector>
 
 namespace specfem {
-namespace io {
+namespace seismogram {
 namespace impl {
+
+template <specfem::enums::seismogram_format Format>
+struct SeismogramFormatWriter;
 
 /**
  * @brief Write ASCII seismograms with exact `type_real` round-trip precision.
@@ -95,5 +97,5 @@ struct SeismogramFormatWriter<specfem::enums::seismogram_format::ascii> {
 };
 
 } // namespace impl
-} // namespace io
+} // namespace seismogram
 } // namespace specfem
