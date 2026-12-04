@@ -32,6 +32,7 @@ struct properties
       const specfem::assembly::mesh<DimensionTag> &mesh,
       const specfem::mesh::materials<DimensionTag> &materials,
       bool has_gll_model)
+    requires(DimensionTag == specfem::element::dimension_tag::dim2)
       : impl::value_containers<DimensionTag, impl::domain_properties>(
             element_types.nspec, element_types.element_grid,
             [&element_types, &mesh, &materials,
@@ -42,6 +43,20 @@ struct properties
                   element_types.get_elements_on_host(TagsType::medium_tag,
                                                      TagsType::property_tag),
                   mesh, materials, has_gll_model);
+            }) {}
+
+  properties(
+      const specfem::assembly::element_types<DimensionTag> &element_types,
+      const specfem::assembly::mesh<DimensionTag> &mesh)
+    requires(DimensionTag == specfem::element::dimension_tag::dim3)
+      : impl::value_containers<DimensionTag, impl::domain_properties>(
+            element_types.nspec, element_types.element_grid,
+            [&element_types, &mesh]<typename TagsType>() {
+              return specfem::assembly::impl::domain_properties<
+                  DimensionTag, TagsType::medium_tag, TagsType::property_tag>(
+                  element_types.get_elements_on_host(TagsType::medium_tag,
+                                                     TagsType::property_tag),
+                  mesh.element_grid);
             }) {}
 };
 

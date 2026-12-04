@@ -22,6 +22,15 @@ Data Access Functions
 .. doxygengroup:: PropertiesDataAccess
     :content-only:
 
+Cartesian table initialization
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For a 3D Cartesian mesh without a GLL property reader, assembly prepares a
+table material for each element and stores its physical properties and Q at
+the element's GLL points. Assembly then computes attenuation and copies the
+final properties to the device. Constructors for 3D property storage allocate
+the containers before this fill.
+
 Globe model initialization
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 

@@ -79,9 +79,10 @@ struct default_chunk_edge_config<DimensionTag, Kokkos::OpenMP>
 template <specfem::element::dimension_tag DimensionTag>
 struct default_chunk_edge_config<DimensionTag, Kokkos::Serial>
     : edge_chunk_config<DimensionTag, 1, Kokkos::Serial> {};
+#endif
 
 template <specfem::element::dimension_tag DimensionTag>
 struct default_chunk_edge_config<DimensionTag, Kokkos::HostSpace>
-    : default_chunk_edge_config<DimensionTag, Kokkos::Serial> {};
-#endif
+    : default_chunk_edge_config<DimensionTag,
+                                Kokkos::DefaultHostExecutionSpace> {};
 } // namespace specfem::parallel_configuration

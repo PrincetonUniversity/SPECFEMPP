@@ -282,6 +282,16 @@ public:
   }
 
   /**
+   * @brief Get physical moduli and density before attenuation scaling.
+   * @return Bulk modulus, shear modulus, and density
+   */
+  specfem::point::properties<
+      specfem::tags::Tags<dimension_tag, medium_tag, property_tag, false>>
+  get_physical_properties() const noexcept {
+    return { this->kappa, this->mu, this->density };
+  }
+
+  /**
    * @brief Get the material properties
    *
    * @return specfem::point::properties Material properties
@@ -292,7 +302,7 @@ public:
   inline specfem::point::properties<
       specfem::tags::Tags<dimension_tag, medium_tag, property_tag, false>>
   get_properties() const {
-    return { this->kappa, this->mu, this->density };
+    return get_physical_properties();
   }
 
   /**

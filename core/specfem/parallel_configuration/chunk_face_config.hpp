@@ -89,12 +89,11 @@ struct default_chunk_face_config<specfem::element::dimension_tag::dim3,
                                  Kokkos::Serial>
     : face_chunk_config<specfem::element::dimension_tag::dim3, 1,
                         Kokkos::Serial> {};
+#endif
 
 template <>
 struct default_chunk_face_config<specfem::element::dimension_tag::dim3,
                                  Kokkos::HostSpace>
     : default_chunk_face_config<specfem::element::dimension_tag::dim3,
-                                Kokkos::Serial> {};
-
-#endif
+                                Kokkos::DefaultHostExecutionSpace> {};
 } // namespace specfem::parallel_configuration

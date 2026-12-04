@@ -211,8 +211,7 @@ TEST(AnisotropicAttenuation, GlobeGllModelShiftAndPhysicalModelRecovery) {
   assembly.element_types = { input.nspec, assembly.mesh.element_grid,
                              assembly.mesh, input.tags,
                              input.globe.element_context };
-  assembly.properties = { assembly.element_types, assembly.mesh,
-                          input.materials, true };
+  assembly.properties = { assembly.element_types, assembly.mesh };
   assembly.attenuation = { input.attenuation, 0.19, assembly.mesh,
                            assembly.element_types, input.materials };
   specfem::assembly::dim3_impl::read_globe_properties(input, assembly);
