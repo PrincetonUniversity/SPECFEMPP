@@ -631,6 +631,7 @@ specfem_add_test(frechet_derivatives_tests
             medium/frechet_derivatives/dim2/elastic_anisotropic.cpp
             medium/frechet_derivatives/dim3/acoustic.cpp
             medium/frechet_derivatives/dim3/elastic_anisotropic.cpp
+            medium/frechet_derivatives/dim3/elastic_isotropic.cpp
   LIBRARIES point
             gtest_main
 )
