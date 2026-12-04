@@ -1,0 +1,17 @@
+number-of-sources: 1
+sources:
+  - moment-tensor:
+      x : 0.0
+      y : 0.0
+      z : -9000.0
+      source_surf: false
+      Mxx: 1e17
+      Myy: 1e17
+      Mzz: 1e17
+      Mxy: 0.0
+      Mxz: 0.0
+      Myz: 0.0
+      Ricker:
+        factor: 1.0
+        tshift: 0.0
+        f0: 0.6
