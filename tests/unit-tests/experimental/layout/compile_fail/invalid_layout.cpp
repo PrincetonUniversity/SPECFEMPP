@@ -30,6 +30,15 @@ inline auto padded_2d() {
       hl::make_tuple(hl::c<7>, 2));
 }
 
+// Copy assignment keeps self pointing at the object, so it is not trivially
+// copyable.
+struct SelfReference {
+  SelfReference *self = this;
+  SelfReference() = default;
+  SelfReference(const SelfReference &) : self(this) {}
+  SelfReference &operator=(const SelfReference &) { return *this; }
+};
+
 void construct_layout() {
 #if LAYOUT_COMPILE_CASE == 1
   [[maybe_unused]] const auto mapping =
@@ -427,7 +436,7 @@ void construct_layout() {
   const std::size_t tile = 0;
   [[maybe_unused]] const auto invalid =
       mapping.offset(hl::make_tuple(hl::make_tuple(hl::c<7>, tile), 1));
-#elif LAYOUT_COMPILE_CASE >= 84 && LAYOUT_COMPILE_CASE <= 96
+#elif LAYOUT_COMPILE_CASE >= 84 && LAYOUT_COMPILE_CASE <= 103
   const auto mapping = padded_2d();
   using V = hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace>;
   const V root("root", mapping);
@@ -466,11 +475,51 @@ void construct_layout() {
   hl::ManagedView<int, decltype(flat), Kokkos::HostSpace> a("a", flat);
   hl::ManagedView<int, decltype(nested), Kokkos::HostSpace> b("b", nested);
   hl::deep_copy(a, b);
-#else
+#elif LAYOUT_COMPILE_CASE == 96
   const auto transformed_mapping = hl::permute<hl::ModePath<>, 0, 1>(mapping);
   const auto transformed =
-      hl::make_view(root.flat_storage().data(), 64, transformed_mapping);
+      hl::make_view(root.flat_storage().native, transformed_mapping);
   (void)hl::create_mirror_view(transformed);
+#elif LAYOUT_COMPILE_CASE == 101
+  // Byte copies skip copy assignment, so non-trivially copyable elements fail.
+  using N =
+      hl::ManagedView<SelfReference, decltype(mapping), Kokkos::HostSpace>;
+  N source("source", mapping);
+  N destination("destination", mapping);
+  hl::deep_copy(destination, source);
+#elif LAYOUT_COMPILE_CASE == 102
+  // Same padded shape, strides and span; the static logical extents differ.
+  const auto seven = padded();
+  const auto eight =
+      hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<32>, hl::c<1>)),
+                      hl::make_tuple(hl::make_tuple(hl::c<1>, hl::c<32>)),
+                      hl::make_tuple(hl::c<8>));
+  hl::ManagedView<int, decltype(seven), Kokkos::HostSpace> a("seven", seven);
+  hl::ManagedView<int, decltype(eight), Kokkos::HostSpace> b("eight", eight);
+  hl::deep_copy(b, a);
+#elif LAYOUT_COMPILE_CASE == 103
+  // Static strides differ.
+  const auto unit =
+      hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<1>));
+  const auto doubled =
+      hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<2>));
+  hl::ManagedView<int, decltype(unit), Kokkos::HostSpace> a("unit", unit);
+  hl::ManagedView<int, decltype(doubled), Kokkos::HostSpace> b("doubled",
+                                                               doubled);
+  hl::deep_copy(a, b);
+#else
+  // Raw pointers carry no memory space, so physical operations reject them.
+  int *const pointer = root.flat_storage().data();
+  const auto raw = hl::make_view(pointer, 64, mapping);
+#if LAYOUT_COMPILE_CASE == 97
+  (void)hl::create_mirror_view(raw);
+#elif LAYOUT_COMPILE_CASE == 98
+  hl::fill(raw, 1);
+#elif LAYOUT_COMPILE_CASE == 99
+  hl::deep_copy(raw, root);
+#else
+  hl::deep_copy(root, raw);
+#endif
 #endif
 #else
   const auto physical_mapping = padded();

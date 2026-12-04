@@ -181,7 +181,7 @@ offsets must be relative to ``native.data()`` and its required span must fit
 ``native.span()``. This overload does not infer validity restrictions for a flat
 backing allocation. On a strided subview, ``native.span()`` includes parent
 elements outside the subview, so a mapping that fits the span can still reach
-them.
+them through element access. Physical storage operations reject such storage.
 
 Supported native layouts are ``LayoutLeft``, ``LayoutRight`` and ``LayoutStride``
 with ordinary element references. Atomic proxies and custom accessors/layouts
@@ -591,7 +591,7 @@ shares storage when that space matches the source and the elements are
 mutable. Kokkos retains host-accessible spaces such as CUDA UVM. Other sources
 receive a separate managed allocation in their native host-mirror memory space
 without copying source values. This includes const-element host sources.
-``View::host_mirror_type`` names the result type.
+Use ``decltype(create_mirror_view(root))`` to name the result type.
 A const handle to mutable elements remains writable.
 
 ``fill(root, value)`` writes every physical element, including padding and holes.
@@ -600,28 +600,49 @@ have equal logical extents, recursive shape and stride values, and full physical
 spans. Equal static and runtime encodings interoperate. Equivalent offsets with
 different hierarchies are insufficient. Copy requires the same underlying
 element type and mutable destination elements. Const sources are permitted.
+The element type must be trivially copyable. The copy moves raw bytes and never
+calls the element's copy assignment, so a type such as one that owns heap memory
+would end up shared between source and destination. ``fill`` has no such
+restriction because Kokkos assigns each element for non-trivial types.
 
-Every operand must be an untransformed root with ``storage_span_size()`` equal
+Every operand must be backed by a Kokkos view, managed or unmanaged, and be an
+untransformed root with ``storage_span_size()`` equal
 to ``required_span_size()``. Identity permutations and full-range slices also
 lose eligibility. Handle copies retain it. No operation restores eligibility.
 Runtime descriptor and span mismatches abort in debug builds and violate release
 preconditions. Unsupported element types, hierarchies and transformed operands
-fail compilation.
+fail compilation. So does a copy whose operands carry different compile-time
+values in their shape, strides, displacement or logical extents, such as
+logical extents ``c<7>`` and ``c<8>`` over the same padded tile. A pair with a
+runtime value on either side compiles and is checked at runtime in debug builds.
+
+Native storage must also have a contiguous span, so that every element in
+``[data(), data() + span())`` belongs to the native view. Each operation checks
+``native.span_is_contiguous()`` on every native operand, in every build type,
+and throws ``std::runtime_error`` when it is false. This rejects strided and
+sliced Kokkos subviews such as ``Kokkos::subview(parent, 1, Kokkos::ALL)`` on a
+``LayoutLeft`` parent, whose span covers parent elements the subview does not
+select. It also rejects ``AllowPadding`` allocations. Full native allocations
+of any rank and contiguous subviews remain eligible, and empty views pass.
 
 These operations run on the host and use default Kokkos transfer completion
 semantics. They do not manage dependencies between execution streams. Complete
 producer work before transfer and retain borrowed allocations until all related
 asynchronous work completes. A shared mirror of borrowed host storage remains
 borrowed. A larger allocation may supply an exact-span interior region; the
-operations leave storage outside that declared region untouched. A root
-imported with ``make_view(native)`` from a strided native subview declares the
-subview's whole span, so these operations also write the elements it skips.
+operations leave storage outside that declared region untouched.
 
-Raw-pointer ``make_view(pointer, span, mapping)`` results carry no pointer-space
-information. Physical operations require their pointers to designate host
-storage. For device pointers, use the existing ``make_view(native, mapping)``
-overload with an unmanaged Kokkos view tagged with the actual memory space.
-``memory_space`` and ``non_const_value_type`` support generic view consumers.
+Raw-pointer ``make_view(pointer, span, mapping)`` results carry no memory-space
+information, so physical operations reject them at compile time. Wrap the
+pointer in an unmanaged Kokkos view tagged with its actual memory space and use
+``make_view(native, mapping)``:
+
+.. code-block:: cpp
+
+   using Native = Kokkos::View<float *, Kokkos::HostSpace,
+                               Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+   const auto root = hl::make_view(Native(pointer, span), mapping);
+   hl::fill(root, 0.0f);
 
 .. code-block:: cpp
 

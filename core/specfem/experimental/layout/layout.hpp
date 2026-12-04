@@ -131,6 +131,31 @@ template <typename Shape, typename Stride>
   }
 }
 
+// True when two trees provably differ from their types alone: their nesting
+// differs, or a corresponding pair of leaves are both constants with different
+// values. A runtime leaf never decides, so false means "equal, or unknown until
+// runtime". Constants compare by value, so c<7> as int equals a size_t 7.
+template <typename A, typename B>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr bool statically_unequal() {
+  if constexpr (TupleTraits<A>::is_tuple != TupleTraits<B>::is_tuple) {
+    return true;
+  } else if constexpr (TupleTraits<A>::is_tuple) {
+    if constexpr (TupleTraits<A>::rank != TupleTraits<B>::rank) {
+      return true;
+    } else {
+      return []<std::size_t... I>(std::index_sequence<I...>) {
+        return (statically_unequal<tuple_element_t<I, A>,
+                                   tuple_element_t<I, B>>() ||
+                ...);
+      }(tuple_indices<A>);
+    }
+  } else if constexpr (Constant<A> && Constant<B>) {
+    return std::cmp_not_equal(A::value, B::value);
+  } else {
+    return false;
+  }
+}
+
 // Terms are nonnegative, so the running sum overflows exactly when the total
 // does.
 template <typename Shape, typename Stride>
