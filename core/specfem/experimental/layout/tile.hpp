@@ -165,6 +165,42 @@ tile_back(const Shape &shape, const ParentShape &parent,
   }
 }
 
+// Whether splitting the leaves Selector picks under Shape can leave padding
+// before the last scalar of the node. A split pads only past the end of its
+// own leaf, so splitting the slowest leaf, or splitting a static leaf by a
+// static divisor, keeps every scalar index of the node in place.
+template <typename Shape, typename Selector, bool Slowest>
+KOKKOS_INLINE_FUNCTION constexpr bool tile_pads_inside();
+
+template <typename Shape, typename Selector, bool Slowest, std::size_t... I>
+KOKKOS_INLINE_FUNCTION constexpr bool
+tile_children_pad(std::index_sequence<I...>) {
+  constexpr std::size_t last = sizeof...(I) - 1;
+  return (tile_pads_inside<std::remove_cvref_t<tuple_element_t<I, Shape>>,
+                           std::remove_cvref_t<tuple_element_t<I, Selector>>,
+                           Slowest && I == last>() ||
+          ...);
+}
+
+template <typename Shape, typename Selector, bool Slowest>
+KOKKOS_INLINE_FUNCTION constexpr bool tile_pads_inside() {
+  if constexpr (is_all_v<Selector>) {
+    return false;
+  } else if constexpr (TupleTraits<Selector>::is_tuple) {
+    return tile_children_pad<Shape, Selector, Slowest>(
+        std::make_index_sequence<TupleTraits<Selector>::rank>{});
+  } else if constexpr (TupleTraits<Shape>::is_tuple || Slowest) {
+    // A nested node's size divides its fastest leaf, and padding after the
+    // slowest leaf follows every scalar of the node.
+    return false;
+  } else if constexpr (Constant<Shape> && Constant<Selector>) {
+    return integer(Selector{}) == 0 ||
+           integer(Shape{}) % integer(Selector{}) != 0;
+  } else {
+    return true;
+  }
+}
+
 template <typename Selectors> struct TileTransport {
   Selectors selectors;
   KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
@@ -174,6 +210,19 @@ template <typename Selectors> struct TileTransport {
   KOKKOS_INLINE_FUNCTION constexpr auto span(const Parent &parent,
                                              const Descriptor &) const {
     return parent.required_span_size();
+  }
+  // A mode keeps its parent's logical extent unless a split may leave padding
+  // before its last scalar; then it reports its envelope.
+  template <std::size_t I, typename Parent, typename Descriptor>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  extent(const Parent &parent, const Descriptor &descriptor) const {
+    using mode = std::remove_cvref_t<decltype(layout::get<I>(parent.shape()))>;
+    using selector = std::remove_cvref_t<decltype(layout::get<I>(selectors))>;
+    if constexpr (tile_pads_inside<mode, selector, true>()) {
+      return layout_impl::extent(layout::get<I>(descriptor.shape()));
+    } else {
+      return mapping_extent<I>(parent);
+    }
   }
   template <typename Shape, typename ParentShape, typename Coordinate>
   KOKKOS_INLINE_FUNCTION constexpr auto

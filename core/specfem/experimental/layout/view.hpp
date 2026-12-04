@@ -1,6 +1,7 @@
 #pragma once
 
 #include "specfem/experimental/layout/layout.hpp"
+#include <string>
 #include <type_traits>
 
 /** @cond */
@@ -8,6 +9,7 @@ namespace specfem::experimental::layout_impl {
 
 template <typename T> class BorrowedStorage {
 public:
+  using const_type = BorrowedStorage<const std::remove_const_t<T>>;
   KOKKOS_INLINE_FUNCTION constexpr BorrowedStorage() = default;
 
   KOKKOS_INLINE_FUNCTION constexpr BorrowedStorage(T *data, std::size_t size)
@@ -24,13 +26,27 @@ public:
     return capacity_;
   }
   KOKKOS_INLINE_FUNCTION constexpr T &access(std::size_t offset) const {
+    require(offset < capacity_, "layout flat offset out of bounds");
     return pointer_[offset];
+  }
+  KOKKOS_INLINE_FUNCTION constexpr T &operator()(std::size_t offset) const {
+    return access(offset);
   }
 
 private:
   T *pointer_ = nullptr;
   std::size_t capacity_ = 0;
 };
+
+template <typename... Indices>
+inline constexpr bool scalar_coordinates_v =
+    ((!layout::is_tuple_v<Indices>) && ...);
+
+template <typename Storage>
+concept AllocatingStorage =
+    requires(const std::string &label, std::size_t count) {
+      Storage::allocate(label, count);
+    };
 
 struct ViewAccess;
 
@@ -42,8 +58,10 @@ namespace specfem::experimental::layout {
 /**
  * @brief Backing storage interpreted through a standalone layout.
  *
- * The caller retains responsibility for storage lifetime, memory-space access,
- * and completion of asynchronous work. Const element types remain const;
+ * A view holds only its storage handle and its mapping. Every coordinate
+ * query forwards to the mapping. Managed handles retain allocation ownership.
+ * Callers retain responsibility for borrowed storage lifetime, memory-space
+ * access and asynchronous completion. Const element types remain const;
  * constness of the view object alone does not make its elements const.
  * @tparam T Element type, possibly const.
  * @tparam Mapping Layout describing valid coordinates and element offsets.
@@ -53,6 +71,41 @@ template <typename T, typename Mapping,
           typename Storage = layout_impl::BorrowedStorage<T>>
 class View {
 public:
+  using value_type = T;
+  using mapping_type = Mapping;
+  /// Whether this view describes its whole backing region. Any public
+  /// transformation produces a derived mapping, which is not a root.
+  static constexpr bool is_physical_root =
+      !layout_impl::transformed_mapping<std::remove_cv_t<Mapping>>;
+
+  /** @brief Construct an empty handle without allocation.
+   *
+   * Only views over a root mapping have an empty state. A transformed view is
+   * always made from an existing view. */
+  KOKKOS_INLINE_FUNCTION View()
+    requires layout_impl::default_mapping_v<Mapping>
+  = default;
+
+  /** @brief Allocate the span the mapping requires.
+   * @param label Kokkos allocation label. @param mapping Exact descriptor. */
+  View(const std::string &label, const Mapping &mapping)
+    requires layout_impl::AllocatingStorage<Storage>
+      : View(Storage::allocate(label, mapping.required_span_size()), mapping) {}
+
+  /** @brief Allocate storage for a mapping built from logical extents.
+   *
+   * Forwards the extents to the mapping's own extents constructor, so the
+   * constraint is whatever that constructor requires.
+   * @tparam Indices Integer or integral-constant extent types.
+   * @param label Allocation label. @param indices Logical extents. */
+  template <typename... Indices>
+  View(const std::string &label, Indices... indices)
+    requires layout_impl::AllocatingStorage<Storage> &&
+             (sizeof...(Indices) > 0) &&
+             (layout_impl::ExtentLike<Indices> && ...) &&
+             std::is_constructible_v<Mapping, Indices...>
+      : View(label, Mapping(indices...)) {}
+
   /**
    * @brief Associate a borrowed allocation with a mapping.
    * @param data Original backing pointer, null only for an empty mapping.
@@ -94,8 +147,96 @@ public:
    */
   template <typename Coordinate>
   [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr T &
-  operator()(const Coordinate &coordinate) const {
-    return storage_.access(layout_.offset(coordinate));
+  operator()(const Coordinate &coordinate) const
+    requires is_tuple_v<Coordinate>
+  {
+    return storage_.access(offset(coordinate));
+  }
+
+  /** @brief Access a valid scalar-indexed coordinate.
+   * @tparam Indices Scalar coordinate types. @param indices Logical indices.
+   * @return Element reference preserving constness. */
+  template <
+      typename... Indices,
+      std::enable_if_t<layout_impl::scalar_coordinates_v<Indices...>, int> = 0>
+  KOKKOS_INLINE_FUNCTION T &operator()(Indices... indices) const {
+    return (*this)(layout::make_tuple(indices...));
+  }
+
+  /** @brief Coordinate rank. @return Number of top-level modes. */
+  KOKKOS_INLINE_FUNCTION static constexpr std::size_t rank() {
+    return Mapping::rank();
+  }
+
+  /** @brief Inspect a static-axis extent. @tparam I Axis.
+   * @return Logical extent, preserving static metadata. */
+  template <std::size_t I>
+  KOKKOS_INLINE_FUNCTION constexpr auto extent() const {
+    return layout_.template extent<I>();
+  }
+
+  /** @brief Inspect an extent. @param axis Axis. @return Logical extent. */
+  KOKKOS_INLINE_FUNCTION std::size_t extent(std::size_t axis) const {
+    return layout_impl::runtime_extent(layout_, axis);
+  }
+
+  /** @brief Test membership. @tparam Coordinate Tuple type.
+   * @param coordinate Coordinate to test. @return Whether access is valid. */
+  template <typename Coordinate>
+  KOKKOS_INLINE_FUNCTION constexpr bool
+  valid(const Coordinate &coordinate) const
+    requires is_tuple_v<Coordinate>
+  {
+    return layout_.valid(coordinate);
+  }
+  /** @brief Test scalar membership. @tparam Indices Scalar types.
+   * @param indices Logical indices. @return Whether access is valid. */
+  template <
+      typename... Indices,
+      std::enable_if_t<layout_impl::scalar_coordinates_v<Indices...>, int> = 0>
+  KOKKOS_INLINE_FUNCTION constexpr bool valid(Indices... indices) const {
+    return valid(layout::make_tuple(indices...));
+  }
+
+  /** @brief Original-pointer-relative offset. @tparam Coordinate Tuple type.
+   * @param coordinate Valid coordinate.
+   * @return Element offset, as `std::integral_constant<std::size_t, N>` when
+   * the mapping and coordinate are fully static, otherwise `std::size_t`.
+   * Store the result in `std::size_t` to modify it. */
+  template <typename Coordinate>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  offset(const Coordinate &coordinate) const
+    requires is_tuple_v<Coordinate>
+  {
+    return layout_.offset(coordinate);
+  }
+  /** @brief Scalar coordinate offset. @tparam Indices Scalar types.
+   * @param indices Valid logical indices.
+   * @return Element offset, with the same type as the tuple overload. */
+  template <
+      typename... Indices,
+      std::enable_if_t<layout_impl::scalar_coordinates_v<Indices...>, int> = 0>
+  KOKKOS_INLINE_FUNCTION constexpr auto offset(Indices... indices) const {
+    return offset(layout::make_tuple(indices...));
+  }
+
+  /** @brief Retain flat storage access.
+   * @return Backing adapter preserving element constness. */
+  KOKKOS_INLINE_FUNCTION auto flat_storage() const {
+    if constexpr (std::is_const_v<T>) {
+      return typename Storage::const_type(storage_);
+    } else {
+      return storage_;
+    }
+  }
+  /** @brief Declared backing region. @return Number of storage elements. */
+  KOKKOS_INLINE_FUNCTION constexpr std::size_t storage_span_size() const {
+    return storage_.size();
+  }
+  /** @brief Span the mapping requires from the backing pointer.
+   * @return Mapping requirement, zero for an empty view. */
+  KOKKOS_INLINE_FUNCTION constexpr std::size_t required_span_size() const {
+    return layout_.required_span_size();
   }
 
 private:
@@ -118,8 +259,8 @@ private:
     return View<T, NewMapping, Storage>(storage_, mapping);
   }
 
-  Storage storage_;
-  Mapping layout_;
+  Storage storage_{};
+  Mapping layout_{};
 };
 
 /**

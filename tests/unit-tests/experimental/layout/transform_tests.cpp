@@ -314,6 +314,22 @@ TEST(TRANSFORM_SUITE, KernelReorganization) {
   specfem::testing::layout_transform_impl::expect_kernel_reorganization();
 }
 
+TEST(TRANSFORM_SUITE, SingleChildUngroupKeepsLogicalExtent) {
+  // Seven elements padded to one 32-lane tile.
+  const auto m =
+      hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<32>, 1), 2),
+                      hl::make_tuple(hl::make_tuple(hl::c<1>, 64), hl::c<32>),
+                      hl::make_tuple(7, 2));
+  const auto wrapped = hl::group<hl::ModePath<>, 0, 1>(m);
+  EXPECT_EQ(wrapped.extent(0), 7u);
+  const auto restored = hl::ungroup<hl::ModePath<0>>(wrapped);
+  EXPECT_EQ(restored.extent(0), 7u);
+  EXPECT_EQ(restored.extent(1), 2u);
+  // Ungrouping a mode with two children still exposes the envelope.
+  const auto flat = hl::ungroup<hl::ModePath<0>>(m);
+  EXPECT_EQ(flat.extent(0), 32u);
+}
+
 namespace specfem::testing::layout_transform_impl {
 class TransformEnvironment : public ::testing::Environment {
 public:

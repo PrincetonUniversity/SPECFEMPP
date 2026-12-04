@@ -413,21 +413,6 @@ template <typename... Selectors> struct KeptBefore<Tuple<Selectors...>> {
   }
 };
 
-// First-leaf-fastest scalar index of a fully expanded in-bounds coordinate.
-template <typename Shape, typename Coordinate>
-KOKKOS_INLINE_FUNCTION constexpr std::size_t
-linearize(const Shape &shape, const Coordinate &coordinate) {
-  if constexpr (!TupleTraits<Shape>::is_tuple) {
-    return integer(coordinate);
-  } else if constexpr (TupleTraits<Shape>::rank == 0) {
-    return 0;
-  } else {
-    return linearize(tuple_head(shape), tuple_head(coordinate)) +
-           product(tuple_head(shape)) *
-               linearize(tuple_tail(shape), tuple_tail(coordinate));
-  }
-}
-
 template <typename ResultShape, typename Selectors, typename Result,
           std::size_t... J>
 KOKKOS_INLINE_FUNCTION constexpr auto
@@ -498,6 +483,61 @@ ranges_nonempty(const Selector &selector) {
   }
 }
 
+// Parent top-level mode J behind result mode I: the I-th selector that keeps
+// its node.
+template <typename Selectors> struct KeptSource;
+template <typename... Selectors> struct KeptSource<Tuple<Selectors...>> {
+  template <std::size_t I>
+  KOKKOS_INLINE_FUNCTION static constexpr std::size_t value() {
+    constexpr bool kept[] = { !is_index_v<Selectors>..., false };
+    std::size_t seen = 0;
+    for (std::size_t j = 0; j < sizeof...(Selectors); ++j) {
+      if (kept[j]) {
+        if (seen == I) {
+          return j;
+        }
+        ++seen;
+      }
+    }
+    return 0;
+  }
+};
+
+// Check a top-level index or range against the parent's logical extent, so a
+// padded parent rejects the same selectors as an unpadded one.
+template <std::size_t J, typename Parent, typename Selector>
+KOKKOS_INLINE_FUNCTION constexpr void
+check_logical_selector(const Parent &parent, const Selector &selector) {
+  if constexpr (is_index_v<Selector> || is_range_v<Selector>) {
+    const auto bound = mapping_extent<J>(parent);
+    using bound_type = std::remove_cvref_t<decltype(bound)>;
+    if constexpr (is_index_v<Selector>) {
+      if constexpr (Constant<Selector> && Constant<bound_type>) {
+        static_assert(in_bounds(Selector::value, integer(bound_type{})),
+                      "layout subview index out of range");
+      }
+      require(in_bounds(selector, integer(bound)),
+              "layout subview index out of range");
+    } else {
+      using end_type = std::remove_cvref_t<decltype(selector.end)>;
+      if constexpr (Constant<end_type> && Constant<bound_type>) {
+        static_assert(
+            ordered(unsigned_value(end_type{}), integer(bound_type{})),
+            "layout subview range out of order or out of range");
+      }
+      require(range_in_bounds(selector.begin, selector.end, integer(bound)),
+              "layout subview range out of order or out of range");
+    }
+  }
+}
+
+template <typename Parent, typename Selectors, std::size_t... J>
+KOKKOS_INLINE_FUNCTION constexpr void
+check_logical_selectors(const Parent &parent, const Selectors &selectors,
+                        std::index_sequence<J...>) {
+  (check_logical_selector<J>(parent, layout::get<J>(selectors)), ...);
+}
+
 template <typename Selectors> struct SubviewTransport {
   Selectors selectors;
   KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
@@ -508,6 +548,22 @@ template <typename Selectors> struct SubviewTransport {
   span(const Parent &parent, const Descriptor &descriptor) const {
     return Kokkos::min(descriptor.required_span_size(),
                        parent.required_span_size());
+  }
+  // A kept mode reports the parent's logical extent, a range its count, and a
+  // nested tuple selection its envelope.
+  template <std::size_t I, typename Parent, typename Descriptor>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  extent(const Parent &parent, const Descriptor &descriptor) const {
+    constexpr std::size_t j = KeptSource<Selectors>::template value<I>();
+    const auto &selector = layout::get<j>(selectors);
+    using selector_type = std::remove_cvref_t<decltype(selector)>;
+    if constexpr (is_all_v<selector_type>) {
+      return mapping_extent<j>(parent);
+    } else if constexpr (is_range_v<selector_type>) {
+      return range_count(selector);
+    } else {
+      return descriptor.template extent<I>();
+    }
   }
   template <typename Shape, typename ParentShape, typename Coordinate>
   KOKKOS_INLINE_FUNCTION constexpr auto
@@ -529,6 +585,9 @@ template <typename Selectors> struct Subview {
     static_assert(matching,
                   "layout subview needs one selector per top-level mode");
     if constexpr (matching) {
+      check_logical_selectors(
+          parent, selectors,
+          std::make_index_sequence<TupleTraits<Selectors>::rank>{});
       const bool enabled = !parent.empty() && ranges_nonempty(selectors);
       const auto selected =
           select_children(parent.shape(), parent.strides(), selectors, enabled);

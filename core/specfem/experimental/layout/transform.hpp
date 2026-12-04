@@ -228,6 +228,108 @@ struct UngroupOperation<layout::ModePath<I, J, Rest...>>
     : AtPath<layout::ModePath<I>,
              UngroupOperation<layout::ModePath<J, Rest...>>> {};
 
+// Logical extents of derived mappings. Result mode I takes the logical extent
+// of a parent top-level mode when the transformation keeps that mode's scalar
+// linearization; otherwise it reports its envelope extent. no_parent_mode
+// selects the envelope.
+inline constexpr std::size_t no_parent_mode = static_cast<std::size_t>(-1);
+
+template <typename Operation> struct ReordersLeaves {
+  static constexpr bool value = false;
+};
+template <std::size_t... Order> struct ReordersLeaves<Permutation<Order...>> {
+  static constexpr bool value = [] {
+    constexpr std::size_t order[] = { Order..., 0 };
+    for (std::size_t i = 0; i < sizeof...(Order); ++i) {
+      if (order[i] != i) {
+        return true;
+      }
+    }
+    return false;
+  }();
+};
+template <typename Path, typename Operation>
+struct ReordersLeaves<AtPath<Path, Operation>> : ReordersLeaves<Operation> {};
+
+template <typename Operation> struct ModeSource;
+
+template <std::size_t... Order>
+struct ModeSource<AtPath<layout::ModePath<>, Permutation<Order...>>> {
+  template <std::size_t I, typename ParentShape>
+  KOKKOS_INLINE_FUNCTION static constexpr std::size_t value() {
+    constexpr std::size_t order[] = { Order..., 0 };
+    return order[I];
+  }
+};
+
+template <std::size_t First, std::size_t Count>
+struct ModeSource<AtPath<layout::ModePath<>, Grouping<First, Count>>> {
+  template <std::size_t I, typename ParentShape>
+  KOKKOS_INLINE_FUNCTION static constexpr std::size_t value() {
+    if constexpr (I < First) {
+      return I;
+    } else if constexpr (I == First) {
+      // Grouping one mode only adds a level and keeps its scalar order.
+      return Count == 1 ? First : no_parent_mode;
+    } else {
+      return I + Count - 1;
+    }
+  }
+};
+
+template <std::size_t K>
+struct ModeSource<UngroupOperation<layout::ModePath<K>>> {
+  template <std::size_t I, typename ParentShape>
+  KOKKOS_INLINE_FUNCTION static constexpr std::size_t value() {
+    constexpr std::size_t count =
+        TupleTraits<std::remove_cvref_t<decltype(layout::get<K>(
+            std::declval<ParentShape>()))>>::rank;
+    if constexpr (I < K) {
+      return I;
+    } else if constexpr (I < K + count) {
+      // Ungrouping a mode with one child only removes a level and keeps its
+      // scalar order.
+      return count == 1 ? K : no_parent_mode;
+    } else {
+      return I + 1 - count;
+    }
+  }
+};
+
+// Ungrouping below a top-level mode keeps its leaf order.
+template <std::size_t K, std::size_t J, std::size_t... Rest>
+struct ModeSource<UngroupOperation<layout::ModePath<K, J, Rest...>>> {
+  template <std::size_t I, typename ParentShape>
+  KOKKOS_INLINE_FUNCTION static constexpr std::size_t value() {
+    return I;
+  }
+};
+
+// Grouping below a top-level mode keeps its leaf order; a nontrivial
+// permutation there does not.
+template <std::size_t K, std::size_t... Rest, typename Operation>
+struct ModeSource<AtPath<layout::ModePath<K, Rest...>, Operation>> {
+  template <std::size_t I, typename ParentShape>
+  KOKKOS_INLINE_FUNCTION static constexpr std::size_t value() {
+    if constexpr (I == K && ReordersLeaves<Operation>::value) {
+      return no_parent_mode;
+    } else {
+      return I;
+    }
+  }
+};
+
+// Logical extent of a parent mode. Mappings without extent<I>() report their
+// envelope.
+template <std::size_t J, typename Mapping>
+KOKKOS_INLINE_FUNCTION constexpr auto mapping_extent(const Mapping &mapping) {
+  if constexpr (requires { mapping.template extent<J>(); }) {
+    return mapping.template extent<J>();
+  } else {
+    return layout_impl::extent(layout::get<J>(mapping.shape()));
+  }
+}
+
 // Expand scalar subtrees only after their complete envelope bounds pass.
 template <typename Shape, typename Coordinate>
 KOKKOS_INLINE_FUNCTION constexpr auto
@@ -276,6 +378,7 @@ expand_coordinate(const Shape &shape, const Coordinate &coord) {
 template <typename Parent, typename Descriptor, typename Transport>
 class DerivedMapping {
 public:
+  static constexpr bool is_transformed = true;
   KOKKOS_INLINE_FUNCTION constexpr DerivedMapping(Parent parent,
                                                   Descriptor descriptor,
                                                   Transport transport = {})
@@ -292,9 +395,14 @@ public:
   KOKKOS_INLINE_FUNCTION constexpr auto displacement() const {
     return descriptor_.displacement();
   }
+  // Logical extent: the parent's logical extent where the transformation keeps
+  // the mode's scalar linearization, otherwise the envelope extent.
   template <std::size_t I>
   KOKKOS_INLINE_FUNCTION constexpr auto extent() const {
-    return descriptor_.template extent<I>();
+    return transport_.template extent<I>(parent_, descriptor_);
+  }
+  KOKKOS_INLINE_FUNCTION constexpr std::size_t extent(std::size_t axis) const {
+    return runtime_extent(*this, axis);
   }
   KOKKOS_INLINE_FUNCTION constexpr auto envelope_size() const {
     return descriptor_.envelope_size();
@@ -338,6 +446,18 @@ template <typename Operation> struct ReorganizationTransport {
   KOKKOS_INLINE_FUNCTION constexpr auto span(const Parent &parent,
                                              const Descriptor &) const {
     return parent.required_span_size();
+  }
+  template <std::size_t I, typename Parent, typename Descriptor>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  extent(const Parent &parent, const Descriptor &descriptor) const {
+    using parent_shape = std::remove_cvref_t<decltype(parent.shape())>;
+    constexpr std::size_t source =
+        ModeSource<Operation>::template value<I, parent_shape>();
+    if constexpr (source == no_parent_mode) {
+      return descriptor.template extent<I>();
+    } else {
+      return mapping_extent<source>(parent);
+    }
   }
   template <typename Shape, typename ParentShape, typename Coordinate>
   KOKKOS_INLINE_FUNCTION constexpr auto

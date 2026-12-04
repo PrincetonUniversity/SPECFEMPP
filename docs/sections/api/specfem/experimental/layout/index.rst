@@ -6,8 +6,11 @@ coordinates to element offsets independently of storage ownership. Include
 ``specfem/experimental/layout/layout.hpp`` for mappings or
 ``specfem/experimental/layout/view.hpp`` for borrowed element access, or
 ``specfem/experimental/layout/kokkos.hpp`` for native adaptation.
-``transform.hpp`` and ``subview.hpp`` add reorganization and selection. Existing
-``DomainView`` types and storage conventions remain unchanged.
+``transform.hpp`` and ``subview.hpp`` add reorganization and selection. The
+module has no notion of spectral-element domains: the padded domain layout is
+``specfem::datatype::DomainLayout`` (:ref:`specfem_api_datatypes_domain_layout`),
+built on this module's public API. Existing ``DomainView`` types and storage
+conventions remain unchanged.
 
 Construction and indexing
 -------------------------
@@ -49,16 +52,33 @@ integral constants. Together with ``get<I>``, these traits let generic adapters
 walk the hierarchy without naming an implementation type. They do not add a
 standard-library tuple protocol.
 
-``rank()`` counts top-level modes. ``extent<I>()`` multiplies the leaves in that
-mode.
+``rank()`` counts top-level modes. For rectangular layouts, ``extent<I>()``
+multiplies the leaves in that mode. Roots with explicit logical bounds report
+those bounds instead. Static extents retain their integral constant types.
+
+A transformed mapping reports the parent's logical extent for every mode whose
+scalar order the transformation keeps: modes kept whole by ``subview``, root
+permutations, grouping or ungrouping a single mode, grouping or ungrouping below
+a top-level mode, and tiled modes whose splits add no padding before the mode's
+last scalar. A split adds padding only after its own leaf, so splitting the
+slowest leaf of a mode, or splitting a static leaf by a static divisor, keeps the
+extent. A ``subview`` range reports its count. A mode whose scalar order changes
+reports its envelope extent: root grouping and ungrouping of several modes, a
+non-identity permutation below a top-level mode, a tuple selector, and a split
+that may pad inside the mode, such as tiling the first leaf of a mode (3, 2) by
+two. Check ``valid()`` when looping over an envelope extent. A loop bounded by ``extent<I>()``
+on a padded parent therefore runs the same number of times as on an unpadded
+one whenever the mode's scalar order is unchanged.
 
 A query is static when everything it depends on is static, as in CuTe.
-``extent<I>()`` returns ``std::integral_constant<std::size_t, N>`` when the
-entire mode is static, ``envelope_size()`` when the entire shape is static, and
-``offset(coord)`` when the shape, strides, and coordinate are all static.
+For rectangular layouts, ``extent<I>()`` returns
+``std::integral_constant<std::size_t, N>`` when the entire mode is static,
+``envelope_size()`` when the entire shape is static, and ``offset(coord)`` when
+the shape, strides, displacement, and coordinate are all static.
 Otherwise each returns ``std::size_t``. ``required_span_size()`` always returns
 ``std::size_t``, because it depends on the runtime enabled flag. Generic code
 that modifies a result should store it in ``std::size_t``.
+
 ``shape()`` and ``strides()`` retain the complete recursive metadata. A nested
 mode need not have one affine stride.
 
@@ -90,7 +110,8 @@ Transformations preserve the parent's logical restrictions, including for
 coordinates inside the derived rectangular envelope.
 
 Construction diagnoses type-known backing-span errors at compile time, with or
-without an enabled flag. No runtime flag can make such a layout valid. Backing
+without an enabled flag, including roots with explicit logical bounds.
+No runtime flag can make such a layout valid. Backing
 spans that depend on runtime values are validated only when the layout is
 enabled, in debug execution or constant evaluation. A disabled mapping needs no
 backing storage even if its runtime values would require an unrepresentable
@@ -234,8 +255,8 @@ compare each one with the production code that produces it:
   used by the forward displacement buffer, the wavefield helper, element
   intersections, and the chunked domain iterators.
 
-A fully static descriptor that fails certification does not compile, with or
-without an ``enabled`` flag. Constant evaluation of any failing descriptor
+A fully static descriptor that fails certification does not compile, whatever
+its ``enabled`` flag or logical bounds. Constant evaluation of any failing descriptor
 fails compilation. Other descriptors are checked on host and device in builds
 without ``NDEBUG``.
 In release builds no certification code runs, and constructing an uncertified
@@ -442,7 +463,9 @@ or ranges on static extents fail compilation in every build mode. Runtime
 checks in builds without ``NDEBUG`` report, in this order, "layout subview
 index out of range", "layout subview range out of order or out of range", and
 "layout subview range start not aligned to nested mode blocks", before any
-division. Displacement arithmetic is checked for overflow. Accessing a coordinate
+division. Top-level indices and ranges are also checked against the parent's
+logical extent, so a padded parent rejects the same selectors as an unpadded
+one. Displacement arithmetic is checked for overflow. Accessing a coordinate
 that ``valid`` rejects reports "layout subview coordinate out of bounds". In
 release builds these checks are absent and invalid requests are undefined
 behavior. Stepped, reversed and broadcast selections are not supported.
@@ -503,3 +526,57 @@ release builds. Tile counts use checked ceiling division without adding the
 size to the extent.
 
 .. doxygenfunction:: specfem::experimental::layout::tile
+
+Managed storage
+---------------
+
+``Layout`` default construction gives a disabled root mapping, the empty state
+of a view: dynamic leaves are zero and no coordinate is valid. Its type is
+certified like every other root constructor, so a static overlapping or
+broadcast descriptor does not compile. Bounded layout types require logical
+bounds when constructed from shape/strides, and their rectangular constructor
+forms are disabled.
+
+``ManagedView<T, Mapping, MemorySpace>`` aliases the shared ``View`` with managed
+flat Kokkos storage. Construct it with a label and an existing mapping to
+preserve that exact descriptor. A label and logical extents also work when
+``Mapping`` itself is constructible from those extents, as
+``specfem::datatype::DomainLayout`` is; ``View`` adds no rule of its own, and a
+plain ``Layout`` has no extents constructor. Allocation requests exactly
+``mapping.required_span_size()`` elements. Default construction allocates
+nothing and is available only for views over a root mapping. A transformed view
+is always made from an existing view.
+
+The mapping retains logical bounds separately from its padded shape. A logical
+extent of seven in a storage tile of 32 admits indices zero through six.
+``valid`` accepts tuple coordinates or scalar variadic indices. Check validity
+before access. Supported free transformations retain all parent restrictions and
+storage ownership, including transformations performed in a device kernel.
+
+``required_span_size()`` on a mapping or a view is the span its offsets can
+reach from the backing pointer. For a padded root it includes the padding.
+``storage_span_size()`` reports the declared backing region: borrowed storage
+can have excess capacity, and a transformed view reports its parent's storage.
+
+``offset`` returns an offset relative to the original backing pointer. Reuse it
+only with a compatible mapping, element type and coordinate origin. The
+``flat_storage()`` handle retains managed storage and offers ``data()``,
+``size()`` and flat element access. Raw-pointer and unmanaged handles remain
+borrowed, including their flat handles. Callers retain external storage until
+all asynchronous work completes. Const elements remain const; a const handle
+alone does not make mutable elements const.
+
+Every public transformation removes physical-operation root eligibility, even
+an identity permutation or a full-range slice. Ordinary handle copies retain
+it. Physical mirror/copy/fill operations require a root describing its exact
+physical region and belong to the subsequent physical-storage-operations work.
+
+Statically invalid requests fail compilation. Debug builds diagnose runtime
+bounds, arithmetic, backing-capacity and memory-accessibility violations.
+Invalid runtime requests have undefined behavior in release builds.
+
+Views with the same mapping type convert implicitly when the element array
+pointers and backing handles convert. Converting to const with the same memory
+traits shares ownership. Converting to a handle with the ``Unmanaged`` memory
+trait borrows, as with Kokkos, and the caller keeps an owner alive. ``flat_storage()`` preserves element
+constness, including when the converted view shares a mutable storage handle.

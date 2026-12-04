@@ -405,7 +405,145 @@ inline constexpr bool
 // Selects the layout constructor that skips uniqueness certification.
 struct DeriveTag {};
 
+// First-leaf-fastest scalar index of an in-bounds coordinate.
+template <typename Shape, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr std::size_t
+linearize(const Shape &shape, const Coordinate &coordinate) {
+  if constexpr (!TupleTraits<Coordinate>::is_tuple) {
+    return integer(coordinate);
+  } else if constexpr (TupleTraits<Shape>::rank == 0) {
+    return 0;
+  } else {
+    return linearize(tuple_head(shape), tuple_head(coordinate)) +
+           product(tuple_head(shape)) *
+               linearize(tuple_tail(shape), tuple_tail(coordinate));
+  }
+}
+
+template <typename Shape, typename Bounds, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr bool
+logical_contains(const Shape &shape, const Bounds &bounds,
+                 const Coordinate &coord) {
+  if constexpr (TupleTraits<Bounds>::rank == 0) {
+    return true;
+  } else {
+    return linearize(tuple_head(shape), tuple_head(coord)) <
+               integer(tuple_head(bounds)) &&
+           logical_contains(tuple_tail(shape), tuple_tail(bounds),
+                            tuple_tail(coord));
+  }
+}
+
+// Product of the static leaves of a shape. Runtime leaves count as one, which
+// is a lower bound for any nonempty layout.
+template <typename Shape>
+KOKKOS_INLINE_FUNCTION constexpr std::size_t static_extent_floor() {
+  if constexpr (!TupleTraits<Shape>::is_tuple) {
+    if constexpr (Constant<Shape>) {
+      return integer(Shape{});
+    } else {
+      return 1;
+    }
+  } else {
+    return []<std::size_t... I>(std::index_sequence<I...>) {
+      return (std::size_t{ 1 } * ... *
+              static_extent_floor<tuple_element_t<I, Shape>>());
+    }(tuple_indices<Shape>);
+  }
+}
+
+// Smallest scalar index of any valid coordinate that has the constant leaves
+// of Coordinate. Runtime leaves contribute zero. Negative constants contribute
+// zero here; constant_bounds rejects them.
+template <typename Shape, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr std::size_t linear_floor() {
+  if constexpr (!TupleTraits<Coordinate>::is_tuple) {
+    if constexpr (Constant<Coordinate>) {
+      if constexpr (Coordinate::value < 0) {
+        return 0;
+      } else {
+        return static_cast<std::size_t>(Coordinate::value);
+      }
+    } else {
+      return 0;
+    }
+  } else if constexpr (TupleTraits<Coordinate>::rank == 0) {
+    return 0;
+  } else {
+    using head_shape = tuple_element_t<0, Shape>;
+    return linear_floor<head_shape, tuple_element_t<0, Coordinate>>() +
+           static_extent_floor<head_shape>() *
+               linear_floor<decltype(tuple_tail(Shape{})),
+                            decltype(tuple_tail(Coordinate{}))>();
+  }
+}
+
+// A constant scalar bound can reject one mode independently of other modes,
+// once the constant leaves of the coordinate alone reach the bound.
+template <typename Shape, typename Bound, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr bool constant_logical_mode() {
+  if constexpr (Constant<Bound>) {
+    if constexpr (Constant<Coordinate>) {
+      return in_bounds(Coordinate{}, integer(Bound{}));
+    } else {
+      return linear_floor<Shape, Coordinate>() < integer(Bound{});
+    }
+  }
+  return true;
+}
+
+template <typename Shape, typename Bounds, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr bool constant_logical_bounds() {
+  if constexpr (TupleTraits<Bounds>::rank != 0 &&
+                TupleTraits<Coordinate>::is_tuple) {
+    if constexpr (TupleTraits<Bounds>::rank == TupleTraits<Coordinate>::rank) {
+      return constant_logical_mode<tuple_element_t<0, Shape>,
+                                   tuple_element_t<0, Bounds>,
+                                   tuple_element_t<0, Coordinate>>() &&
+             constant_logical_bounds<decltype(tuple_tail(Shape{})),
+                                     decltype(tuple_tail(Bounds{})),
+                                     decltype(tuple_tail(Coordinate{}))>();
+    }
+  }
+  return true;
+}
+
+template <typename Shape, typename Bounds>
+KOKKOS_INLINE_FUNCTION constexpr void
+check_logical_bounds(const Shape &shape, const Bounds &bounds) {
+  if constexpr (TupleTraits<Bounds>::rank != 0) {
+    using bound_type = std::remove_cvref_t<decltype(tuple_head(bounds))>;
+    using envelope_type = std::remove_cvref_t<decltype(tuple_head(shape))>;
+    if constexpr (Constant<bound_type> && StaticTree<envelope_type>::value) {
+      static_assert(integer(bound_type{}) <= product(envelope_type{}),
+                    "layout logical bound exceeds envelope");
+    }
+    require(integer(tuple_head(bounds)) <= product(tuple_head(shape)),
+            "layout logical bound exceeds envelope");
+    check_logical_bounds(tuple_tail(shape), tuple_tail(bounds));
+  }
+}
+
+template <std::size_t I = 0, typename M>
+KOKKOS_INLINE_FUNCTION constexpr std::size_t runtime_extent(const M &mapping,
+                                                            std::size_t axis) {
+  if constexpr (I == M::rank()) {
+    require(false, "layout extent axis out of bounds");
+    return 0;
+  } else {
+    return axis == I ? integer(mapping.template extent<I>())
+                     : runtime_extent<I + 1>(mapping, axis);
+  }
+}
+
 struct LayoutAccess;
+
+/** @brief Non-boolean integer or integral-constant argument naming one
+ * logical extent. */
+template <typename T>
+concept ExtentLike =
+    !std::is_same_v<std::remove_cvref_t<T>, bool> &&
+    (Constant<std::remove_cvref_t<T>> || std::integral<std::remove_cvref_t<T>>);
 
 } // namespace specfem::experimental::layout_impl
 /** @endcond */
@@ -436,9 +574,11 @@ namespace specfem::experimental::layout {
  * @tparam Strides Matching recursive tuple of nonnegative element strides.
  * @tparam Displacement Offset of coordinate zero, either a std::size_t or a
  * std::size_t integral constant.
+ * @tparam LogicalBounds Optional tuple of top-level logical scalar bounds.
  */
 template <typename Shape, typename Strides,
-          typename Displacement = layout_impl::static_zero>
+          typename Displacement = layout_impl::static_zero,
+          typename LogicalBounds = void>
 class Layout {
   static_assert(layout_impl::TupleTraits<Shape>::is_tuple &&
                     layout_impl::TupleTraits<Strides>::is_tuple,
@@ -447,6 +587,35 @@ class Layout {
                 "layout shape and stride topology must match");
 
 public:
+  using shape_type = Shape;
+  using strides_type = Strides;
+  using logical_bounds_type = LogicalBounds;
+  static constexpr bool is_transformed = false;
+
+  /**
+   * @brief Restrict a root envelope by top-level logical scalar bounds.
+   * Type-known span overflow and uniqueness failures do not compile, including
+   * with empty logical bounds.
+   * @tparam Bounds Tuple matching the logical bound metadata type.
+   * @param shape Rectangular coordinate envelope.
+   * @param strides Corresponding element strides.
+   * @param logical Logical extents excluding padding.
+   */
+  template <typename Bounds>
+  KOKKOS_INLINE_FUNCTION constexpr Layout(Shape shape, Strides strides,
+                                          Bounds logical)
+    requires(std::is_same_v<Bounds, LogicalBounds> &&
+             std::is_same_v<Displacement, layout_impl::static_zero>)
+      : Layout(layout_impl::DeriveTag{}, shape, strides,
+               !layout_impl::has_zero(logical)) {
+    static_assert(layout_impl::TupleTraits<Bounds>::rank == rank(),
+                  "layout logical bound rank must match shape");
+    logical_ = logical;
+    layout_impl::validate_leaves(logical_);
+    layout_impl::check_logical_bounds(shape_, logical_);
+    check_root_descriptor();
+  }
+
   /**
    * @brief Construct an enabled root mapping with static diagnostics.
    *
@@ -456,7 +625,8 @@ public:
    * @param strides Corresponding element strides.
    */
   KOKKOS_INLINE_FUNCTION constexpr Layout(Shape shape, Strides strides)
-    requires std::is_same_v<Displacement, layout_impl::static_zero>
+    requires(std::is_void_v<LogicalBounds> &&
+             std::is_same_v<Displacement, layout_impl::static_zero>)
       : Layout(layout_impl::DeriveTag{}, shape, strides, true) {
     check_root_descriptor();
   }
@@ -474,8 +644,26 @@ public:
    */
   KOKKOS_INLINE_FUNCTION constexpr Layout(Shape shape, Strides strides,
                                           bool enabled)
-    requires std::is_same_v<Displacement, layout_impl::static_zero>
+    requires(std::is_void_v<LogicalBounds> &&
+             std::is_same_v<Displacement, layout_impl::static_zero>)
       : Layout(layout_impl::DeriveTag{}, shape, strides, enabled) {
+    check_root_descriptor();
+  }
+
+  /**
+   * @brief Construct a disabled root mapping, the empty state of a view.
+   *
+   * Dynamic leaves are zero and the logical domain is empty. A descriptor
+   * whose type alone fails certification does not compile, as with every other
+   * root constructor.
+   */
+  KOKKOS_INLINE_FUNCTION constexpr Layout()
+    requires std::is_same_v<Displacement, layout_impl::static_zero>
+      : Layout(layout_impl::DeriveTag{}, Shape{}, Strides{}, false) {
+    if constexpr (!std::is_void_v<LogicalBounds>) {
+      layout_impl::validate_leaves(logical_);
+      layout_impl::check_logical_bounds(shape_, logical_);
+    }
     check_root_descriptor();
   }
 
@@ -517,7 +705,17 @@ public:
    */
   template <std::size_t I>
   [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto extent() const {
-    return layout_impl::extent(get<I>(shape_));
+    if constexpr (std::is_void_v<LogicalBounds>) {
+      return layout_impl::extent(get<I>(shape_));
+    } else {
+      return layout_impl::extent(get<I>(logical_));
+    }
+  }
+
+  /** @brief Inspect a logical extent by axis. @param axis Top-level axis.
+   * @return Logical scalar extent. */
+  KOKKOS_INLINE_FUNCTION constexpr std::size_t extent(std::size_t axis) const {
+    return layout_impl::runtime_extent(*this, axis);
   }
 
   /**
@@ -538,7 +736,7 @@ public:
 
   /**
    * @brief Required capacity measured from the original backing pointer.
-   * @return Zero for empty domains, otherwise maximum element offset plus one.
+   * @return Zero for empty domains, otherwise a safe upper backing bound.
    * Always `std::size_t`, because it depends on the runtime enabled flag.
    */
   [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr std::size_t
@@ -559,7 +757,20 @@ public:
   valid(const Coordinate &coordinate) const {
     static_assert(layout_impl::TupleTraits<Coordinate>::is_tuple,
                   "layout coordinates must be tuples at the top level");
-    return !empty() && layout_impl::bounds(shape_, coordinate);
+    if constexpr (!layout_impl::constant_bounds<Shape, Coordinate>()) {
+      // A constant leaf outside the envelope decides the query. Returning
+      // here keeps logical_contains from converting a negative constant.
+      return false;
+    } else {
+      if (empty() || !layout_impl::bounds(shape_, coordinate)) {
+        return false;
+      }
+      if constexpr (std::is_void_v<LogicalBounds>) {
+        return true;
+      } else {
+        return layout_impl::logical_contains(shape_, logical_, coordinate);
+      }
+    }
   }
 
   /**
@@ -575,6 +786,11 @@ public:
   offset(const Coordinate &coordinate) const {
     static_assert(layout_impl::constant_bounds<Shape, Coordinate>(),
                   "layout constant coordinate out of bounds");
+    if constexpr (!std::is_void_v<LogicalBounds>) {
+      static_assert(layout_impl::constant_logical_bounds<Shape, LogicalBounds,
+                                                         Coordinate>(),
+                    "layout constant coordinate outside logical bounds");
+    }
     layout_impl::require(valid(coordinate), "layout coordinate out of bounds");
     if constexpr (layout_impl::StaticTree<Shape>::value &&
                   layout_impl::StaticTree<Strides>::value &&
@@ -646,6 +862,9 @@ private:
     }
   }
 
+  [[no_unique_address]] std::conditional_t<std::is_void_v<LogicalBounds>,
+                                           layout_impl::Tuple<>, LogicalBounds>
+      logical_{};
   Shape shape_{};
   Strides strides_{};
   [[no_unique_address]] Displacement displacement_{};
@@ -683,6 +902,25 @@ make_layout(Shape shape, Strides strides, bool enabled) {
   return Layout<Shape, Strides>(shape, strides, enabled);
 }
 
+/**
+ * @brief Construct a padded root with explicit logical scalar bounds.
+ * @tparam Shape Envelope shape type.
+ * @tparam Strides Element stride type.
+ * @tparam Bounds Logical scalar extent tuple type.
+ * @param shape Rectangular envelope.
+ * @param strides Corresponding strides.
+ * @param logical Logical extents, excluding padding.
+ * @return Shared layout retaining logical bounds and physical metadata.
+ */
+template <typename Shape, typename Strides, typename Bounds>
+KOKKOS_INLINE_FUNCTION constexpr auto make_layout(Shape shape, Strides strides,
+                                                  Bounds logical)
+  requires is_tuple_v<Bounds>
+{
+  return Layout<Shape, Strides, layout_impl::static_zero, Bounds>(
+      shape, strides, logical);
+}
+
 } // namespace specfem::experimental::layout
 
 /** @cond */
@@ -702,6 +940,20 @@ struct LayoutAccess {
         DeriveTag{}, shape, strides, enabled, displacement);
   }
 };
+
+/** @brief Whether a View over M may be default constructed. */
+template <typename M>
+inline constexpr bool default_mapping_v =
+    std::is_default_constructible_v<std::remove_cv_t<M>>;
+
+template <typename M>
+inline constexpr bool transformed_mapping = [] {
+  if constexpr (requires { M::is_transformed; }) {
+    return M::is_transformed;
+  } else {
+    return false;
+  }
+}();
 
 // The protocol every mapping provides to transformations and views. Coordinate
 // queries (valid and offset) are templates and are not listed here.
