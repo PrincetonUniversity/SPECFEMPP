@@ -46,7 +46,8 @@ void specfem::compute::impl::compute_mass_matrix(
         "the template parameter NGLL.");
   }
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
   constexpr bool using_simd = false;
 #else
   constexpr bool using_simd = true;
@@ -77,55 +78,51 @@ void specfem::compute::impl::compute_mass_matrix(
   const auto &jacobian_matrix = assembly.jacobian_matrix;
   const auto &properties = assembly.properties;
   const auto &boundaries = assembly.boundaries;
-  const bool gravity_enabled = [&]() {
-    if constexpr (dimension_tag == specfem::element::dimension_tag::dim3) {
-      return assembly.gravity.is_enabled();
-    } else {
-      return false;
-    }
-  }();
   const auto field = assembly.fields.template get_simulation_field<wavefield>();
 
   specfem::execution::ChunkedDomainIterator chunk(parallel_config(), elements,
                                                   element_grid);
 
-  specfem::execution::for_all(
-      "specfem::compute::compute_mass_matrix", chunk,
-      KOKKOS_LAMBDA(
-          const typename decltype(chunk)::base_index_type &iterator_index) {
-        (void)gravity_enabled;
-        const auto index = iterator_index.get_index();
-        PointPropertyType point_property;
-        specfem::assembly::load_on_device(index, properties, point_property);
+  auto launch = [&]<specfem::element::gravity_tag GravityTag>() {
+    specfem::execution::for_all(
+        "specfem::compute::compute_mass_matrix", chunk,
+        KOKKOS_LAMBDA(
+            const typename decltype(chunk)::base_index_type &iterator_index) {
+          const auto index = iterator_index.get_index();
+          PointPropertyType point_property;
+          specfem::assembly::load_on_device(index, properties, point_property);
 
-        PointJacobianMatrixType point_jacobian_matrix;
-        specfem::assembly::load_on_device(index, jacobian_matrix,
-                                          point_jacobian_matrix);
+          PointJacobianMatrixType point_jacobian_matrix;
+          specfem::assembly::load_on_device(index, jacobian_matrix,
+                                            point_jacobian_matrix);
 
-        PointWeightsType point_weights;
-        specfem::assembly::load_on_device(index, mesh.weights, point_weights);
+          PointWeightsType point_weights;
+          specfem::assembly::load_on_device(index, mesh.weights, point_weights);
 
-        PointMassType mass_matrix =
-            specfem::medium_physics::mass_matrix_component<PointTags>(
-                point_property);
+          PointMassType mass_matrix =
+              specfem::medium_physics::mass_matrix_component<GravityTag,
+                                                             PointTags>(
+                  point_property);
 
-        if constexpr (dimension_tag == specfem::element::dimension_tag::dim3 &&
-                      medium_tag == specfem::element::medium_tag::acoustic) {
-          if (gravity_enabled) {
-            // Cowling outer-core potential chi_G has mass integrand rho / kappa.
-            mass_matrix *= point_property.rho();
-          }
-        }
+          mass_matrix *=
+              point_weights.product() * point_jacobian_matrix.jacobian();
 
-        mass_matrix *=
-            point_weights.product() * point_jacobian_matrix.jacobian();
+          PointBoundaryType point_boundary;
+          specfem::assembly::load_on_device(index, boundaries, point_boundary);
 
-        PointBoundaryType point_boundary;
-        specfem::assembly::load_on_device(index, boundaries, point_boundary);
+          specfem::boundary_conditions::compute_mass_matrix_terms(
+              dt, point_boundary, point_property, mass_matrix);
 
-        specfem::boundary_conditions::compute_mass_matrix_terms(
-            dt, point_boundary, point_property, mass_matrix);
+          specfem::assembly::atomic_add_on_device(index, field, mass_matrix);
+        });
+  };
 
-        specfem::assembly::atomic_add_on_device(index, field, mass_matrix);
-      });
+  if constexpr (specfem::element::attributes<
+                    dimension_tag, medium_tag>::has_cowling_fluid_gravity) {
+    if (assembly.gravity.is_enabled()) {
+      launch.template operator()<specfem::element::gravity_tag::cowling>();
+      return;
+    }
+  }
+  launch.template operator()<specfem::element::gravity_tag::none>();
 }

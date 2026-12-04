@@ -124,9 +124,9 @@ HostField copy_acceleration(const AssemblyType &assembly) {
   return host;
 }
 
-template <template <int, typename> class Kernel, typename Tags>
+template <template <int, typename, specfem::element::gravity_tag> class Kernel,
+          typename Tags>
 int run_stiffness_kernel(const AssemblyType &assembly) {
-  using KernelType = Kernel<NGLL, Tags>;
   const auto elements = assembly.element_types.get_elements_on_device(
       Tags::medium_tag, Tags::property_tag, Tags::attenuation_tag,
       Tags::boundary_tag, Tags::mpi_tag);
@@ -135,14 +135,24 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
     return 0;
   }
 
-  specfem::mesh_entity::element_grid<dim3_tag, specfem::mesh_entity::Grid<NGLL>>
-      element_grid{};
-  specfem::execution::ChunkedDomainIterator chunk(
-      typename KernelType::ParallelConfig(), elements, element_grid);
-  const int scratch_level =
-      KernelType::shmem_size() <= chunk.scratch_size_max(0) ? 0 : 1;
-  KernelType{ assembly, 0, scratch_level }(chunk.set_scratch_size(
-      scratch_level, Kokkos::PerTeam(KernelType::shmem_size())));
+  auto launch = [&]<specfem::element::gravity_tag GravityTag>() {
+    using KernelType = Kernel<NGLL, Tags, GravityTag>;
+    specfem::mesh_entity::element_grid<dim3_tag,
+                                       specfem::mesh_entity::Grid<NGLL>>
+        element_grid{};
+    specfem::execution::ChunkedDomainIterator chunk(
+        typename KernelType::ParallelConfig(), elements, element_grid);
+    const int scratch_level =
+        KernelType::shmem_size() <= chunk.scratch_size_max(0) ? 0 : 1;
+    KernelType{ assembly, 0, scratch_level }(chunk.set_scratch_size(
+        scratch_level, Kokkos::PerTeam(KernelType::shmem_size())));
+  };
+
+  if (assembly.gravity.is_enabled()) {
+    launch.template operator()<specfem::element::gravity_tag::cowling>();
+  } else {
+    launch.template operator()<specfem::element::gravity_tag::none>();
+  }
   Kokkos::fence();
   return nelements;
 }

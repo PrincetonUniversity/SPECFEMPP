@@ -81,11 +81,8 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
             PointPropertyType point_property;
             specfem::assembly::load_on_device(index, properties,
                                               point_property);
-            typename specfem::datatype::simd<type_real,
-                                             Tags::using_simd>::datatype vec[3];
-            specfem::assembly::load_fluid_gravity_on_device(index, buffer,
-                                                            gravity, vec);
-            const auto grad_dot_vec = cowling_fluid_gravity(du, vec);
+            const auto grad_dot_vec =
+                compute_fluid_gravity_term<Tags>(index, buffer, gravity, du);
             wavefield(ielement, index.iz, index.iy, index.ix, 0) =
                 -point_property.rho() *
                     active_field(ielement, index.iz, index.iy, index.ix, 0) +

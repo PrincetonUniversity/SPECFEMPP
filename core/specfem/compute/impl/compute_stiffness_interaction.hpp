@@ -101,30 +101,47 @@ int compute_stiffness_interaction_core(
     // (global-memory scratch) when neither kernel fits in level 0. The same
     // level is passed to the policy and to the kernel so that every scratch
     // view is built on the level that was actually reserved.
-    using Gather = gather_kernel<NGLL, Tags>;
-    using Scatter = scatter_kernel<NGLL, Tags>;
+    auto launch_with_gravity = [&]<specfem::element::gravity_tag GravityTag>() {
+      using Gather = gather_kernel<NGLL, Tags, GravityTag>;
+      using Scatter = scatter_kernel<NGLL, Tags, GravityTag>;
 
-    auto launch = [&]<typename Kernel>(const int level) {
-      Kernel{ assembly, istep, level }(
-          chunk.set_scratch_size(level, Kokkos::PerTeam(Kernel::shmem_size())));
+      auto launch = [&]<typename Kernel>(const int level) {
+        Kernel{ assembly, istep, level }(chunk.set_scratch_size(
+            level, Kokkos::PerTeam(Kernel::shmem_size())));
+      };
+
+      if (Gather::shmem_size() <= chunk.scratch_size_max(0)) {
+        launch.template operator()<Gather>(0);
+      } else if (Scatter::shmem_size() <= chunk.scratch_size_max(0)) {
+        launch.template operator()<Scatter>(0);
+      } else if (Gather::shmem_size() <= chunk.scratch_size_max(1)) {
+        launch.template operator()<Gather>(1);
+      } else if (Scatter::shmem_size() <= chunk.scratch_size_max(1)) {
+        launch.template operator()<Scatter>(1);
+      } else {
+        throw std::runtime_error(
+            "Not enough scratch memory for stiffness interaction kernels "
+            "(gather needs " +
+            std::to_string(Gather::shmem_size()) + " B, scatter needs " +
+            std::to_string(Scatter::shmem_size()) + " B; level-0 max " +
+            std::to_string(chunk.scratch_size_max(0)) + " B, level-1 max " +
+            std::to_string(chunk.scratch_size_max(1)) + " B).");
+      }
     };
 
-    if (Gather::shmem_size() <= chunk.scratch_size_max(0)) {
-      launch.template operator()<Gather>(0);
-    } else if (Scatter::shmem_size() <= chunk.scratch_size_max(0)) {
-      launch.template operator()<Scatter>(0);
-    } else if (Gather::shmem_size() <= chunk.scratch_size_max(1)) {
-      launch.template operator()<Gather>(1);
-    } else if (Scatter::shmem_size() <= chunk.scratch_size_max(1)) {
-      launch.template operator()<Scatter>(1);
+    using attrs = specfem::element::attributes<dimension_tag, medium_tag>;
+    if constexpr (attrs::has_cowling_solid_gravity ||
+                  attrs::has_cowling_fluid_gravity) {
+      if (assembly.gravity.is_enabled()) {
+        launch_with_gravity
+            .template operator()<specfem::element::gravity_tag::cowling>();
+      } else {
+        launch_with_gravity
+            .template operator()<specfem::element::gravity_tag::none>();
+      }
     } else {
-      throw std::runtime_error(
-          "Not enough scratch memory for stiffness interaction kernels "
-          "(gather needs " +
-          std::to_string(Gather::shmem_size()) + " B, scatter needs " +
-          std::to_string(Scatter::shmem_size()) + " B; level-0 max " +
-          std::to_string(chunk.scratch_size_max(0)) + " B, level-1 max " +
-          std::to_string(chunk.scratch_size_max(1)) + " B).");
+      launch_with_gravity
+          .template operator()<specfem::element::gravity_tag::none>();
     }
   }
 

@@ -67,6 +67,18 @@ enum class attenuation_tag {
 };
 
 /**
+ * @brief Gravity approximation mode for 3D Globe element kernels.
+ *
+ * Dispatched at the host kernel-launch boundary rather than as a global
+ * element tag-dispatch dimension so gravity variants are only instantiated
+ * for media that carry Cowling terms.
+ */
+enum class gravity_tag {
+  none,   ///< Gravity disabled
+  cowling ///< Cowling approximation (fixed background gravitational potential)
+};
+
+/**
  * @brief MPI partition classification for communication-computation overlap.
  *
  * Classifies elements by their proximity to MPI partition boundaries,
