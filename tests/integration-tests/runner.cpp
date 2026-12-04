@@ -7,8 +7,10 @@
 // of this executable.
 //
 // A case whose config.yaml has an `injection` entry also runs with the
-// plane-wave plugin SPECFEM_INJECTION_TEST_PLUGIN; the comparison is named by
-// its `compare` entry.
+// section's injection plugin SPECFEM_INJECTION_TEST_PLUGIN (the plane-wave
+// example for `injection`, the in-tree FK plugin for `explicit_solver`), and is
+// skipped when no plugin was built. The comparison is named by its `compare`
+// entry.
 
 #include "SPECFEM_Environment.hpp"
 #include "common.hpp"
@@ -46,6 +48,12 @@ TEST_P(Runner, Run) {
   EXPECT_EQ(config.nproc, test_case.nproc)
       << test_case.name << " is listed in tests.yaml with " << test_case.nproc
       << " processes but its config.yaml declares " << config.nproc;
+
+#ifndef SPECFEM_INJECTION_TEST_PLUGIN
+  if (!config.plugin_config.empty())
+    GTEST_SKIP() << test_case.name
+                 << " needs an injection plugin, which was not built";
+#endif
 
   const specfem::integration_tests::RunDirectory directory(test_case.name);
 
