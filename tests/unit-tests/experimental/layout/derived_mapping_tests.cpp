@@ -5,13 +5,14 @@
 #define DERIVED_SUITE DerivedMapping
 #endif
 #include "restricted_mapping.hpp"
-#include "specfem/experimental/layout/domain_layout.hpp"
+#include "specfem/datatype/domain_layout.hpp"
 #include "specfem/experimental/layout/kokkos.hpp"
 #include "specfem/experimental/layout/tile.hpp"
 #include <gtest/gtest.h>
 #include <type_traits>
 
 namespace hl = specfem::experimental::layout;
+namespace sd = specfem::datatype;
 
 namespace specfem::testing::derived_mapping_impl {
 
@@ -127,8 +128,7 @@ TEST(DERIVED_SUITE, ReorganizationOfDerivedMappingAddsNoState) {
       hl::subview(nested, hl::range(index{ 0 }, index{ 13 }), hl::all);
   const auto tiled_subview =
       hl::subview(tiled, hl::all, hl::range(index{ 1 }, index{ 3 }));
-  const auto domain =
-      hl::make_domain_layout<32>(hl::make_tuple(index{ 40 }, index{ 2 }));
+  const auto domain = sd::make_domain_layout<32>(index{ 40 }, index{ 2 });
   const auto domain_once = hl::permute<hl::ModePath<>, 1, 0>(domain);
   const specfem::testing::layout_transform_impl::RestrictedMapping restricted;
   const auto restricted_once = hl::permute<hl::ModePath<>, 1, 0>(restricted);
@@ -147,9 +147,14 @@ TEST(DERIVED_SUITE, ReorganizationOfDerivedMappingAddsNoState) {
   expect_free(domain_once);
   expect_free(restricted_once);
 
-  // A domain root adds only its logical bounds. A user mapping root adds a
-  // copy of itself and its required span.
+  // A domain root adds only its logical bounds, exactly as the Layout it
+  // describes does. A user mapping root adds a copy of itself and its
+  // required span.
   EXPECT_LE(sizeof(domain_once), sizeof(domain) + 2 * dm::word);
+  using DomainBase = typename std::remove_cv_t<decltype(domain)>::layout_type;
+  const DomainBase &base = domain;
+  EXPECT_EQ(sizeof(domain_once),
+            sizeof(hl::permute<hl::ModePath<>, 1, 0>(base)));
   EXPECT_LE(sizeof(restricted_once),
             sizeof(restricted) + sizeof(restricted) + dm::word);
 }
@@ -223,7 +228,7 @@ TEST(DERIVED_SUITE, ThreeCycleComposition) {
 // A subview that fixes a reorganized nested mode turns it into a scalar. Lower
 // levels must expand that scalar with their own shape before inverting.
 TEST(DERIVED_SUITE, ScalarizedCoordinateBelowSubview) {
-  const auto domain = hl::make_domain_layout<32>(hl::make_tuple(40, 2));
+  const auto domain = sd::make_domain_layout<32>(40, 2);
   const auto lanes_slow = hl::permute<hl::ModePath<0>, 1, 0>(domain);
   for (int k = 0; k < 64; ++k) {
     // Shape (tiles, lanes) = (2, 32): k is tile k % 2, lane k / 2.
@@ -276,7 +281,7 @@ TEST(DERIVED_SUITE, HolesSurviveReorganizationChains) {
       hl::make_layout(hl::make_tuple(7, 3), hl::make_tuple(1, 7));
   const auto tiled = chain(hl::tile(plain, 4, hl::all)); // (j, (t, k))
   // Domain bounds: element < 40.
-  const auto domain = chain(hl::make_domain_layout<32>(hl::make_tuple(40, 2)));
+  const auto domain = chain(sd::make_domain_layout<32>(40, 2));
   // Subview of a tile: tile rows 1 and 2 only.
   const auto sub_tile =
       chain(hl::subview(hl::tile(plain, 4, hl::all), hl::all, hl::range(1, 3)));

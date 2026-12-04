@@ -541,8 +541,10 @@ to reject its holes:
   selector values.
 * The first transformation of a root layout with logical bounds, such as a
   domain layout, stores the bounds. A root layout without bounds adds nothing.
-  Any other root mapping, including a type derived from ``Layout``, is stored
-  whole, because it can define its own ``valid``.
+  A named mapping that derives from a ``Layout`` and declares it as
+  ``layout_type``, such as ``specfem::datatype::DomainLayout``, counts as that
+  ``Layout``. Any other root mapping, including another type derived from
+  ``Layout``, is stored whole, because it can define its own ``valid``.
 
 The first tile or subview, or the first transformation of a root mapping that
 is not a ``Layout``, stores the required span. Later levels update it. Static

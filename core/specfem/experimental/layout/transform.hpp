@@ -600,13 +600,31 @@ struct DerivedTraits<DerivedMapping<Descriptor, Steps, State, Kind>> {
 template <typename T>
 inline constexpr bool is_derived_v = DerivedTraits<T>::is_derived;
 
-// Only an exact Layout specialization counts as a layout root. A type derived
-// from Layout may override valid(), so it is kept whole.
-template <typename T> inline constexpr bool is_layout_v = false;
+template <typename T> inline constexpr bool is_exact_layout_v = false;
 template <typename Shape, typename Strides, typename Displacement,
           typename Bounds>
 inline constexpr bool
-    is_layout_v<layout::Layout<Shape, Strides, Displacement, Bounds>> = true;
+    is_exact_layout_v<layout::Layout<Shape, Strides, Displacement, Bounds>> =
+        true;
+
+// A layout root is an exact Layout specialization, or a named mapping that
+// derives from one and declares it as layout_type, promising that it adds no
+// state and no validity of its own. Any other type derived from Layout may
+// override valid(), so it is kept whole.
+template <typename T> KOKKOS_INLINE_FUNCTION constexpr bool layout_root() {
+  if constexpr (is_exact_layout_v<T>) {
+    return true;
+  } else if constexpr (requires { typename T::layout_type; }) {
+    return is_exact_layout_v<typename T::layout_type> &&
+           std::is_base_of_v<typename T::layout_type, T> &&
+           sizeof(T) == sizeof(typename T::layout_type);
+  } else {
+    return false;
+  }
+}
+
+template <typename T>
+inline constexpr bool is_layout_v = layout_root<std::remove_cv_t<T>>();
 
 struct DerivedAccess {
   template <typename Descriptor, typename Steps, SpanState State, typename Kind>
