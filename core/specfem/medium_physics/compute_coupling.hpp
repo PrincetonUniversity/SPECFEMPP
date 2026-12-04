@@ -10,6 +10,7 @@
 #include "specfem/medium/dim2/coupling_terms/elastic_acoustic.hpp"
 #include "specfem/medium/dim3/coupling_terms/acoustic_elastic.hpp"
 #include "specfem/medium/dim3/coupling_terms/elastic_acoustic.hpp"
+#include "specfem/point/conforming_interface.hpp"
 #include <Kokkos_Core.hpp>
 #include <type_traits>
 
@@ -87,6 +88,71 @@ compute_coupling(const CoupledInterfaceType &interface_data,
   impl::compute_coupling(dimension_dispatch(), connection_dispatch(),
                          interface_dispatch(), interface_data, coupled_field,
                          self_field);
+}
+
+namespace impl {
+template <typename Field, specfem::element::medium_tag Medium,
+          specfem::data_access::DataClassType Kind>
+concept CowlingPointField =
+    specfem::data_access::is_point<Field>::value &&
+    Field::dimension_tag == specfem::element::dimension_tag::dim3 &&
+    Field::medium_tag == Medium && Field::data_class == Kind &&
+    !Field::using_simd;
+} // namespace impl
+
+/**
+ * @brief Computes weakly conforming elastic-acoustic coupling with Cowling
+ * boundary gravity.
+ *
+ * @tparam CoupledInterfaceType Conforming interface point type
+ * @tparam CoupledFieldType Fluid acceleration point type
+ * @tparam SelfDisplacementType Solid displacement point type
+ * @tparam SelfFieldType Solid acceleration point type (output)
+ */
+template <
+    typename CoupledInterfaceType,
+    impl::CowlingPointField<specfem::element::medium_tag::acoustic,
+                            specfem::data_access::DataClassType::acceleration>
+        CoupledFieldType,
+    impl::CowlingPointField<specfem::element::medium_tag::elastic,
+                            specfem::data_access::DataClassType::displacement>
+        SelfDisplacementType,
+    impl::CowlingPointField<specfem::element::medium_tag::elastic,
+                            specfem::data_access::DataClassType::acceleration>
+        SelfFieldType>
+  requires(CoupledInterfaceType::connection_tag ==
+               specfem::element_connections::type::weakly_conforming &&
+           CoupledInterfaceType::dimension_tag ==
+               specfem::element::dimension_tag::dim3 &&
+           CoupledInterfaceType::interface_tag ==
+               specfem::element_coupling::interface_tag::elastic_acoustic &&
+           specfem::data_access::is_point<CoupledInterfaceType>::value &&
+           specfem::data_access::is_conforming_interface<
+               CoupledInterfaceType>::value &&
+           CoupledInterfaceType::gravity ==
+               specfem::point::ConformingGravity::cowling &&
+           !std::is_const_v<SelfFieldType>)
+KOKKOS_INLINE_FUNCTION void
+compute_coupling(const CoupledInterfaceType &interface_data,
+                 const CoupledFieldType &coupled_field,
+                 const SelfDisplacementType &self_displacement,
+                 SelfFieldType &self_field) {
+  constexpr auto dimension_tag = CoupledInterfaceType::dimension_tag;
+  constexpr auto interface_tag = CoupledInterfaceType::interface_tag;
+  constexpr auto connection_tag = CoupledInterfaceType::connection_tag;
+
+  using dimension_dispatch =
+      std::integral_constant<specfem::element::dimension_tag, dimension_tag>;
+  using connection_dispatch =
+      std::integral_constant<specfem::element_connections::type,
+                             connection_tag>;
+  using interface_dispatch =
+      std::integral_constant<specfem::element_coupling::interface_tag,
+                             interface_tag>;
+
+  impl::compute_coupling(dimension_dispatch(), connection_dispatch(),
+                         interface_dispatch(), interface_data, coupled_field,
+                         self_displacement, self_field);
 }
 
 namespace impl {

@@ -466,6 +466,17 @@ TEST_F(StiffnessKernel3D, WritesEveryEntry) {
   EXPECT_EQ(nans, 0);
 }
 
+TEST(StiffnessKernel3DGravity, RejectsGravityAtConstruction) {
+  const auto assembly =
+      build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource");
+  assembly->gravity.enabled = true;
+
+  EXPECT_THROW(
+      specfem::linear_system::make_element_stiffness_kernel<StiffnessTags>(
+          *assembly),
+      std::runtime_error);
+}
+
 #else // !SPECFEM_ENABLE_TENSOROPS
 
 // Without TensorOperations the kernel is a stub: the code base compiles, and

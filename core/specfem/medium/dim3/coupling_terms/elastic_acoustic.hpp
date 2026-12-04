@@ -39,6 +39,50 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
                   coupled_field(0);
 }
 
+template <typename CoupledInterfaceType, typename CoupledFieldType,
+          typename SelfDisplacementType, typename SelfFieldType>
+KOKKOS_INLINE_FUNCTION void compute_coupling(
+    const std::integral_constant<
+        specfem::element::dimension_tag,
+        specfem::element::dimension_tag::dim3> /*dimension_dispatch*/,
+    const std::integral_constant<specfem::element_connections::type,
+                                 specfem::element_connections::type::
+                                     weakly_conforming> /*connection_dispatch*/,
+    const std::integral_constant<specfem::element_coupling::interface_tag,
+                                 specfem::element_coupling::interface_tag::
+                                     elastic_acoustic> /*interface_dispatch*/,
+    const CoupledInterfaceType &interface_data,
+    const CoupledFieldType &coupled_field,
+    const SelfDisplacementType &self_displacement, SelfFieldType &self_field) {
+
+  static_assert(specfem::data_access::is_acceleration<SelfFieldType>::value,
+                "SelfFieldType must be an acceleration type");
+  static_assert(specfem::data_access::is_acceleration<CoupledFieldType>::value,
+                "CoupledFieldType must be an acceleration type");
+  static_assert(
+      specfem::data_access::is_displacement<SelfDisplacementType>::value,
+      "SelfDisplacementType must be a displacement type");
+
+  const auto nx = interface_data.face_normal(0);
+  const auto ny = interface_data.face_normal(1);
+  const auto nz = interface_data.face_normal(2);
+  const auto normal_norm = Kokkos::sqrt(nx * nx + ny * ny + nz * nz);
+  const auto u_dot_unit_n =
+      normal_norm > static_cast<type_real>(0.0)
+          ? (self_displacement(0) * nx + self_displacement(1) * ny +
+             self_displacement(2) * nz) /
+                normal_norm
+          : static_cast<type_real>(0.0);
+
+  const auto scalar = interface_data.face_factor *
+                      (interface_data.pressure_density * coupled_field(0) +
+                       interface_data.gravity_factor * u_dot_unit_n);
+
+  self_field(0) = scalar * nx;
+  self_field(1) = scalar * ny;
+  self_field(2) = scalar * nz;
+}
+
 template <typename IndexType, typename CoupledInterfaceType,
           typename CoupledFieldType, typename IntersectionFieldViewType>
 KOKKOS_INLINE_FUNCTION void compute_coupling(

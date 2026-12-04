@@ -337,8 +337,9 @@ specfem::globe::ModelEvaluator::gravity_tables() const {
   result.minus_deriv_gravity.resize(size);
   result.density.resize(size);
   result.minus_rho_g_over_kappa_fluid.resize(size);
-  const int status = globe_evaluator_gravity_tables(
-      size, &result.range_max, result.minus_gravity.data(),
+  const int status = globe_evaluator_gravity_tables_extended(
+      size, &result.range_max, &result.minus_g_cmb, &result.minus_g_icb,
+      &result.rho_top_oc, &result.rho_bottom_oc, result.minus_gravity.data(),
       result.minus_deriv_gravity.data(), result.density.data(),
       result.minus_rho_g_over_kappa_fluid.data());
   if (status == specfem::globe::evaluator_impl::status_unsupported_model) {
@@ -355,6 +356,10 @@ specfem::globe::ModelEvaluator::gravity_tables() const {
   result.center_gradient = -(4.0 / 3.0) *
                            (gravity_source_density / scales_.density) *
                            inverse_time_squared;
+  result.minus_g_cmb *= acceleration;
+  result.minus_g_icb *= acceleration;
+  result.rho_top_oc *= scales_.density;
+  result.rho_bottom_oc *= scales_.density;
   for (int i = 0; i < size; ++i) {
     result.minus_gravity[i] *= acceleration;
     result.minus_deriv_gravity[i] *= inverse_time_squared;

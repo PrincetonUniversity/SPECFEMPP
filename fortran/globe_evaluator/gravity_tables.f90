@@ -9,36 +9,62 @@ subroutine globe_evaluator_gravity_size(size_out) bind(C, name="globe_evaluator_
   size_out = NRAD_GRAVITY
 end subroutine globe_evaluator_gravity_size
 
+module globe_evaluator_gravity_impl
+  implicit none
+contains
+
 integer(c_int) function globe_evaluator_gravity_tables( &
     capacity, range_max, minus_gravity, minus_deriv_gravity, density, &
-    minus_rho_g_over_kappa_fluid) bind(C, name="globe_evaluator_gravity_tables")
+    minus_rho_g_over_kappa_fluid) result(status) bind(C, name="globe_evaluator_gravity_tables")
+  use iso_c_binding, only: c_int, c_double
+  use constants, only: NRAD_GRAVITY
+  implicit none
+  integer(c_int), value, intent(in) :: capacity
+  real(c_double), intent(out) :: range_max
+  real(c_double), dimension(NRAD_GRAVITY), intent(out) :: minus_gravity, minus_deriv_gravity, density, &
+    minus_rho_g_over_kappa_fluid
+  real(c_double) :: minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc
+
+  status = globe_evaluator_gravity_tables_extended(capacity, range_max, minus_g_cmb, minus_g_icb, &
+      rho_top_oc, rho_bottom_oc, minus_gravity, minus_deriv_gravity, density, minus_rho_g_over_kappa_fluid)
+end function globe_evaluator_gravity_tables
+
+integer(c_int) function globe_evaluator_gravity_tables_extended( &
+    capacity, range_max, minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc, &
+    minus_gravity, minus_deriv_gravity, density, &
+    minus_rho_g_over_kappa_fluid) result(status) bind(C, name="globe_evaluator_gravity_tables_extended")
   use iso_c_binding, only: c_int, c_double
   use constants, only: NR_DENSITY, NRAD_GRAVITY, REFERENCE_MODEL_SOHL_B
   use shared_parameters, only: PLANET_TYPE, IPLANET_EARTH, IPLANET_MARS, IPLANET_MOON, &
-    REFERENCE_1D_MODEL, R_PLANET, R_PLANET_KM, TOPO_MAXIMUM, RICB, RCMB
+    REFERENCE_1D_MODEL, R_PLANET, R_PLANET_KM, TOPO_MAXIMUM, RICB, RCMB, &
+    RHO_TOP_OC_PARAM => RHO_TOP_OC, RHO_BOTTOM_OC_PARAM => RHO_BOTTOM_OC
   use globe_evaluator_par, only: is_initialized, &
     GLOBE_EVALUATOR_OK, GLOBE_EVALUATOR_NOT_INITIALIZED, GLOBE_EVALUATOR_BAD_ARGUMENT, GLOBE_EVALUATOR_UNSUPPORTED_MODEL, &
     GLOBE_EVALUATOR_UNSUPPORTED_PLANET, GLOBE_EVALUATOR_FLUID_RANGE_INVALID
   implicit none
 
   integer(c_int), value, intent(in) :: capacity
-  real(c_double), intent(out) :: range_max
+  real(c_double), intent(out) :: range_max, minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc
   real(c_double), dimension(NRAD_GRAVITY), intent(out) :: minus_gravity, minus_deriv_gravity, density, &
     minus_rho_g_over_kappa_fluid
 
   integer :: nspl, i, idummy, lower, upper
   double precision :: radii(NR_DENSITY), gravity(NR_DENSITY), gravity2(NR_DENSITY)
-  double precision :: radius, g, rho, drhodr, vp, vs, qkappa, qmu, lower_km, upper_km, radius_km
+  double precision :: radius, g, g_cmb, g_icb, rho, drhodr, vp, vs, qkappa, qmu, lower_km, upper_km, radius_km
 
   range_max = 0.d0
-  globe_evaluator_gravity_tables = GLOBE_EVALUATOR_NOT_INITIALIZED
+  minus_g_cmb = 0.d0
+  minus_g_icb = 0.d0
+  rho_top_oc = 0.d0
+  rho_bottom_oc = 0.d0
+  status = GLOBE_EVALUATOR_NOT_INITIALIZED
   if (.not. is_initialized) return
-  globe_evaluator_gravity_tables = GLOBE_EVALUATOR_BAD_ARGUMENT
+  status = GLOBE_EVALUATOR_BAD_ARGUMENT
   if (capacity < NRAD_GRAVITY) return
 
   ! make_gravity calls Sohl_density, which executes STOP for model B.
   if (REFERENCE_1D_MODEL == REFERENCE_MODEL_SOHL_B) then
-    globe_evaluator_gravity_tables = GLOBE_EVALUATOR_UNSUPPORTED_MODEL
+    status = GLOBE_EVALUATOR_UNSUPPORTED_MODEL
     return
   endif
 
@@ -58,7 +84,7 @@ integer(c_int) function globe_evaluator_gravity_tables( &
     case (IPLANET_MOON)
       call model_vpremoon(radius, rho, drhodr, vp, vs, qkappa, qmu, idummy, .false., .false., idummy)
     case default
-      globe_evaluator_gravity_tables = GLOBE_EVALUATOR_UNSUPPORTED_PLANET
+      status = GLOBE_EVALUATOR_UNSUPPORTED_PLANET
       return
     end select
     minus_gravity(i) = -g
@@ -75,7 +101,7 @@ integer(c_int) function globe_evaluator_gravity_tables( &
   lower = nint(lower_km / R_PLANET_KM * NRAD_GRAVITY / range_max)
   upper = nint(upper_km / R_PLANET_KM * NRAD_GRAVITY / range_max)
   if (lower < 1 .or. upper > NRAD_GRAVITY .or. lower >= upper) then
-    globe_evaluator_gravity_tables = GLOBE_EVALUATOR_FLUID_RANGE_INVALID
+    status = GLOBE_EVALUATOR_FLUID_RANGE_INVALID
     return
   endif
 
@@ -84,5 +110,15 @@ integer(c_int) function globe_evaluator_gravity_tables( &
     if (radius_km > upper_km) minus_rho_g_over_kappa_fluid(i) = minus_rho_g_over_kappa_fluid(upper)
     if (radius_km < lower_km) minus_rho_g_over_kappa_fluid(i) = minus_rho_g_over_kappa_fluid(lower)
   enddo
-  globe_evaluator_gravity_tables = GLOBE_EVALUATOR_OK
-end function globe_evaluator_gravity_tables
+
+  call spline_evaluation(radii, gravity, gravity2, nspl, RCMB / R_PLANET, g_cmb)
+  call spline_evaluation(radii, gravity, gravity2, nspl, RICB / R_PLANET, g_icb)
+  minus_g_cmb = -g_cmb
+  minus_g_icb = -g_icb
+  rho_top_oc = RHO_TOP_OC_PARAM
+  rho_bottom_oc = RHO_BOTTOM_OC_PARAM
+
+  status = GLOBE_EVALUATOR_OK
+end function globe_evaluator_gravity_tables_extended
+
+end module globe_evaluator_gravity_impl

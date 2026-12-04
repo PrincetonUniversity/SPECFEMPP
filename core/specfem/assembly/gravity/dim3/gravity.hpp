@@ -43,6 +43,18 @@ template <> struct Gravity<specfem::element::dimension_tag::dim3> {
       const simulation_field<dimension, specfem::simulation::field_type::buffer>
           &field);
 
+  /// @brief Whether Globe gravity is enabled for this assembly.
+  KOKKOS_INLINE_FUNCTION bool is_enabled() const { return enabled; }
+
+  bool enabled = false;
+  /// @brief Signed inward gravity at the CMB, m/s^2 (negative).
+  type_real minus_g_cmb = 0;
+  /// @brief Signed inward gravity at the ICB, m/s^2 (negative).
+  type_real minus_g_icb = 0;
+  /// @brief Reference outer-core density at the CMB, kg/m^3.
+  type_real rho_top_oc = 0;
+  /// @brief Reference outer-core density at the ICB, kg/m^3.
+  type_real rho_bottom_oc = 0;
   /// @brief Solid gravity vector times reference density, kg/(m^2 s^2).
   Kokkos::View<type_real *[3], Kokkos::LayoutRight> solid_density_gravity;
   /// @brief Solid gravity gradient times density, kg/(m^3 s^2), in

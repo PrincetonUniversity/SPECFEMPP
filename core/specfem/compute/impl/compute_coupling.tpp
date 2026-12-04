@@ -21,7 +21,7 @@
 
 namespace specfem::compute::impl {
 
-template <int NGLL, int NQuad_intersection, typename Tags>
+template <specfem::point::ConformingGravity Gravity, typename Tags>
 void compute_coupling_core_weakly_conforming(
     const specfem::assembly::assembly<Tags::dimension_tag> &assembly) {
 
@@ -58,8 +58,6 @@ void compute_coupling_core_weakly_conforming(
       assembly.fields.template get_simulation_field<wavefield>();
   const auto &boundaries = assembly.boundaries;
 
-  const auto num_points = assembly.mesh.element_grid.ngllx;
-
   using parallel_config =
       specfem::parallel_configuration::default_chunk_edge_config<
           dimension_tag, Kokkos::DefaultExecutionSpace>;
@@ -82,7 +80,7 @@ void compute_coupling_core_weakly_conforming(
         const auto index = iterator_index.get_index();
 
         specfem::point::conforming_interface<dimension_tag, interface_tag,
-                                             boundary_tag>
+                                             boundary_tag, Gravity>
             point_interface_data;
         specfem::assembly::load_on_device(
             index.self_index, conforming_interfaces, point_interface_data);
@@ -92,8 +90,19 @@ void compute_coupling_core_weakly_conforming(
                                           coupled_field);
         SelfFieldType self_field;
 
-        specfem::medium_physics::compute_coupling(point_interface_data,
-                                                  coupled_field, self_field);
+        if constexpr (Gravity == specfem::point::ConformingGravity::cowling) {
+          using SelfDisplacementType = specfem::point::displacement<
+              specfem::tags::Tags<dimension_tag, self_medium, false>>;
+          SelfDisplacementType self_displacement;
+          specfem::assembly::load_on_device(index.self_index, field,
+                                            self_displacement);
+          specfem::medium_physics::compute_coupling(
+              point_interface_data, coupled_field, self_displacement,
+              self_field);
+        } else {
+          specfem::medium_physics::compute_coupling(point_interface_data,
+                                                    coupled_field, self_field);
+        }
 
         PointBoundaryType point_boundary;
         specfem::assembly::load_on_device(index.self_index, boundaries,
@@ -251,8 +260,21 @@ void compute_coupling_core(
     compute_coupling_core_nonconforming<NGLL, NQuad_intersection, Tags>(
         assembly);
   } else {
-    compute_coupling_core_weakly_conforming<NGLL, NQuad_intersection, Tags>(
-        assembly);
+    using gravity = specfem::point::ConformingGravity;
+    if constexpr (Tags::dimension_tag ==
+                      specfem::element::dimension_tag::dim3 &&
+                  Tags::interface_tag == specfem::element_coupling::
+                                             interface_tag::elastic_acoustic) {
+      const auto &container =
+          assembly.conforming_interfaces.template get_interface_container<
+              Tags::interface_tag, Tags::boundary_tag, connection_tag>();
+      if (container.gravity_mode() == gravity::cowling) {
+        compute_coupling_core_weakly_conforming<gravity::cowling, Tags>(
+            assembly);
+        return;
+      }
+    }
+    compute_coupling_core_weakly_conforming<gravity::none, Tags>(assembly);
   }
 }
 

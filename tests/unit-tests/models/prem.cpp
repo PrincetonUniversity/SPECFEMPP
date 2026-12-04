@@ -1,3 +1,4 @@
+#include "globe_model_evaluator.h"
 #include "specfem/globe/model_evaluator.hpp"
 
 #include <gtest/gtest.h>
@@ -657,6 +658,75 @@ TEST(SohlGravityTest, RecoversFromUnsupportedModelBWithModelA) {
   EXPECT_NEAR(evaluator.reference_density(0.0), source_density, 1.0e-8);
   EXPECT_NEAR(tables.center_density, solid_density, 1.0e-8);
   EXPECT_NEAR(tables.center_gradient, slope, 1.0e-16);
+  EXPECT_LT(tables.minus_g_cmb, 0.0);
+  EXPECT_LT(tables.minus_g_icb, 0.0);
+  EXPECT_GT(tables.rho_top_oc, 0.0);
+  EXPECT_GT(tables.rho_bottom_oc, 0.0);
+}
+
+TEST_F(PremEvaluatorTest, PreservesLegacyGravityTablesAbi) {
+  configure("1d_isotropic_prem");
+  int size = 0;
+  globe_evaluator_gravity_size(&size);
+  ASSERT_GT(size, 0);
+  std::vector<double> gravity(size), derivative(size);
+  std::vector<double> density(size), fluid(size);
+  double range_max = 0.0;
+  ASSERT_EQ(globe_evaluator_gravity_tables(size, &range_max, gravity.data(),
+                                           derivative.data(), density.data(),
+                                           fluid.data()),
+            GLOBE_EVALUATOR_OK);
+
+  const auto tables = evaluator_->gravity_tables();
+  EXPECT_DOUBLE_EQ(range_max, tables.range_max);
+  double length_scale, density_scale, velocity_scale;
+  ASSERT_EQ(
+      globe_evaluator_scales(&length_scale, &density_scale, &velocity_scale),
+      GLOBE_EVALUATOR_OK);
+  const double acceleration = velocity_scale * velocity_scale / length_scale;
+  for (const int i : { 0, size / 2, size - 1 }) {
+    EXPECT_DOUBLE_EQ(gravity[i] * acceleration, tables.minus_gravity[i]);
+    EXPECT_DOUBLE_EQ(derivative[i] * (acceleration / length_scale),
+                     tables.minus_deriv_gravity[i]);
+    EXPECT_DOUBLE_EQ(density[i] * density_scale, tables.density[i]);
+    EXPECT_DOUBLE_EQ(fluid[i] / length_scale,
+                     tables.minus_rho_g_over_kappa_fluid[i]);
+  }
+}
+
+TEST_F(PremEvaluatorTest, ExposesGravityBoundaryScalars) {
+  configure("1d_isotropic_prem");
+  const auto tables = evaluator_->gravity_tables();
+
+  // PREM boundary densities (kg/m^3) and downward gravity accelerations
+  // (m/s^2) at CMB (r = 3480 km) and ICB (r = 1221.5 km).
+  EXPECT_NEAR(tables.rho_top_oc, 9903.49, 1.0);
+  EXPECT_NEAR(tables.rho_bottom_oc, 12166.34, 1.0);
+  EXPECT_NEAR(tables.minus_g_cmb, -10.682, 0.02);
+  EXPECT_NEAR(tables.minus_g_icb, -4.400, 0.02);
+
+  // Boundary accelerations must agree with the radial table near CMB and ICB.
+  const double step = planet_constants_.r_planet() * tables.range_max /
+                      static_cast<double>(tables.minus_gravity.size());
+  const auto sample_at = [&](const double r) -> std::size_t {
+    return static_cast<std::size_t>(std::lround(r / step) - 1);
+  };
+  EXPECT_NEAR(tables.minus_g_cmb, tables.minus_gravity[sample_at(prem_rcmb)],
+              1.0e-2);
+  EXPECT_NEAR(tables.minus_g_icb, tables.minus_gravity[sample_at(prem_ricb)],
+              1.0e-2);
+
+  // Outer-core boundary densities must match evaluate_element just inside OC.
+  const std::size_t npoints =
+      specfem::globe::ModelEvaluator::dimensions().points_per_element();
+  const auto oc_top = evaluator_->evaluate_element(
+      iregion_outer_core, iflag_outer_core_normal, prem_ricb, prem_rcmb, false,
+      false, radial_column(std::vector<double>(npoints, prem_rcmb - 1.0)));
+  const auto oc_bottom = evaluator_->evaluate_element(
+      iregion_outer_core, iflag_outer_core_normal, prem_ricb, prem_rcmb, false,
+      false, radial_column(std::vector<double>(npoints, prem_ricb + 1.0)));
+  EXPECT_NEAR(tables.rho_top_oc, oc_top.rho[0], 0.5);
+  EXPECT_NEAR(tables.rho_bottom_oc, oc_bottom.rho[0], 0.5);
 }
 
 TEST_F(PremEvaluatorTest, ExposesMesherEllipticitySpline) {

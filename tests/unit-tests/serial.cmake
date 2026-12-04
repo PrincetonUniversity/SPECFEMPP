@@ -1040,6 +1040,14 @@ specfem_add_test(globe_properties_tests
             globe_evaluator::test_reference gtest_main
 )
 
+specfem_add_test(dim3_cowling_gravity_tests
+  LABELS unit compute globe
+  SOURCES compute/dim3_cowling_gravity.cpp
+          assembly/element_types/runner.cpp
+  LIBRARIES specfem::assembly specfem::compute specfem::globe specfem::io
+            specfem::mesh specfem::quadrature specfem_environment gtest_main
+)
+
 specfem_add_test(tag_dispatch_tests
   SOURCES tag_dispatch/is_valid_tests.cpp
   LIBRARIES specfem::element gtest_main

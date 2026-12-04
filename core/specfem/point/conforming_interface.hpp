@@ -8,6 +8,9 @@
 
 namespace specfem::point {
 
+/// @brief Gravity contribution to weakly conforming interface traction.
+enum class ConformingGravity { none, cowling };
+
 /**
  * @struct conforming_interface
  * @brief Primary template for coupled interface points
@@ -15,10 +18,12 @@ namespace specfem::point {
  * @tparam DimensionTag Spatial dimension
  * @tparam InterfaceTag Interface type (elastic-acoustic, acoustic-elastic)
  * @tparam BoundaryTag Boundary condition type
+ * @tparam Gravity Cowling is supported only for 3D elastic receivers.
  */
 template <specfem::element::dimension_tag DimensionTag,
           specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          ConformingGravity Gravity = ConformingGravity::none>
 struct conforming_interface;
 
 /**
@@ -98,6 +103,16 @@ public:
   conforming_interface() = default;
 };
 
+/// @brief Only the elastic receiver uses Cowling boundary traction.
+template <ConformingGravity Gravity> struct CowlingCoefficients {};
+
+template <> struct CowlingCoefficients<ConformingGravity::cowling> {
+  /// @brief Outer-core boundary density converting potential to pressure.
+  type_real pressure_density = 1;
+  /// @brief Signed density times boundary gravity (opposite signs at CMB/ICB).
+  type_real gravity_factor = 0;
+};
+
 /**
  * @brief 3D coupled interface point data structure
  *
@@ -109,13 +124,17 @@ public:
  * @tparam BoundaryTag Boundary condition applied to the interface
  */
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag, ConformingGravity Gravity>
+  requires(Gravity == ConformingGravity::none ||
+           InterfaceTag ==
+               specfem::element_coupling::interface_tag::elastic_acoustic)
 struct conforming_interface<specfem::element::dimension_tag::dim3, InterfaceTag,
-                            BoundaryTag>
+                            BoundaryTag, Gravity>
     : public specfem::data_access::Accessor<
           specfem::datatype::AccessorType::point,
           specfem::data_access::DataClassType::conforming_interface,
-          specfem::element::dimension_tag::dim3, false> {
+          specfem::element::dimension_tag::dim3, false>,
+      public CowlingCoefficients<Gravity> {
 private:
   /**
    * @brief Base accessor type alias.
@@ -126,6 +145,9 @@ private:
       specfem::element::dimension_tag::dim3, false>;
 
 public:
+  /// @brief Selects geometry-only or Cowling coefficient loads.
+  static constexpr auto gravity = Gravity;
+
   /**
    * @brief Dimension tag for 3D specialization.
    */
@@ -157,16 +179,27 @@ public:
    */
   vector_type<type_real, 3> face_normal;
 
-  /**
-   * @brief Constructs coupled interface point with geometric data.
-   *
-   * @param face_factor_ Scaling factor for the interface face.
-   * @param face_normal_ Normal vector at the interface face.
-   */
+  /// @brief Construct a geometry-only interface point.
   KOKKOS_INLINE_FUNCTION
   conforming_interface(const scalar_type<type_real> &face_factor_,
                        const vector_type<type_real, 3> &face_normal_)
       : face_factor(face_factor_), face_normal(face_normal_) {}
+
+  /**
+   * @brief Construct an elastic-receiver point with Cowling coefficients.
+   *
+   * @param face_factor_ Scaling factor for the interface face.
+   * @param face_normal_ Normal vector at the interface face.
+   * @param pressure_density_ Boundary fluid density multiplier.
+   * @param gravity_factor_ Signed boundary gravity coupling factor.
+   */
+  KOKKOS_INLINE_FUNCTION
+  conforming_interface(const scalar_type<type_real> &face_factor_,
+                       const vector_type<type_real, 3> &face_normal_,
+                       type_real pressure_density_, type_real gravity_factor_)
+    requires(Gravity == ConformingGravity::cowling)
+      : CowlingCoefficients<Gravity>{ pressure_density_, gravity_factor_ },
+        face_factor(face_factor_), face_normal(face_normal_) {}
 
   /**
    * @brief Default constructor.

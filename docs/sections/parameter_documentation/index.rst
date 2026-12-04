@@ -914,6 +914,16 @@ Parameter definitions
 
             A SPECFEM3D_GLOBE thin database (written by ``xmeshfem3D_globe``
             with ``SPECFEMPP_DATABASE = .true.``) is run with ``specfem globe``.
+            The mesher's ``Par_file`` determines the gravity mode:
+
+            * For a forward run with Cowling gravity (fixed background gravity),
+              set ``GRAVITY = .true.`` and ``FULL_GRAVITY = .false.``.
+            * For combined runs, including those with attenuation undo, both
+              flags must be ``.false.``. This also runs forward simulations
+              without gravity.
+            * Databases with ``FULL_GRAVITY = .true.`` are rejected before time
+              stepping. The solver does not compute perturbations to the
+              gravitational potential.
 
             :default value: None
 
