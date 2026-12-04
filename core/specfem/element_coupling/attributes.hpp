@@ -15,19 +15,10 @@ namespace specfem::element_coupling {
  * @tparam DimensionTag Spatial dimension (2D or 3D)
  * @tparam InterfaceTag Interface coupling type
  *
- * The coupled field depends on the wavefield. The adjoint field of a kernel
- * run follows Luo, Tromp, Denel and Calandra (2013), Geophysics 78(4),
- * Appendix A. Its adjoint interface conditions (eqs. A-22, A-23) take the
- * place of the forward definitions \f$ \mathbf{s} = \frac{1}{\rho} \nabla
- * \chi \f$ and \f$ p = -\partial_t^2 \chi \f$ (eqs. A-4, A-5) in the
- * coupling: the adjoint pressure is the adjoint potential
- * \f$ \chi^\dagger \f$ (\f$ \phi^\dagger \f$ in the paper), and
- * \f$ \partial_t^2 \mathbf{s}^\dagger \cdot \hat{n} = -\frac{1}{\rho}
- * \nabla \chi^\dagger \cdot \hat{n} \f$. Its coupling terms therefore read
- * the acoustic potential instead of its second derivative, and the elastic
- * acceleration instead of the displacement. The equations are documented with
- * the coupling terms in `specfem/medium/dim2/coupling_terms/` and
- * `specfem/medium/dim3/coupling_terms/`.
+ * The coupled field depends on the wavefield: the adjoint field reads the
+ * acoustic potential and the elastic acceleration instead of the forward
+ * fields (see `specfem/medium/dim2/coupling_terms/` and
+ * `specfem/medium/dim3/coupling_terms/`).
  *
  * @code
  * using attrs = attributes<dim2, interface_tag::elastic_acoustic>;

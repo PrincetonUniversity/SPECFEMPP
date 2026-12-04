@@ -71,7 +71,6 @@ void compute_coupling_core_weakly_conforming(
   using SelfFieldType =
       typename InterfaceAttributes::template self_field_t<connection_tag>;
 
-  // The coupling formula is selected by the coupled field's kind.
   static_assert(CoupledFieldType::data_class ==
                     InterfaceAttributes::coupled_data_class(wavefield),
                 "Coupled field kind does not match the wavefield");
@@ -171,7 +170,6 @@ void compute_coupling_core_nonconforming(
                                         dimension_tag, coupled_medium,
                                         using_simd>>;
 
-  // The coupling formula is selected by the coupled field's kind.
   static_assert(CoupledFieldType::data_class == coupled_data_class,
                 "Coupled field kind does not match the wavefield");
 
