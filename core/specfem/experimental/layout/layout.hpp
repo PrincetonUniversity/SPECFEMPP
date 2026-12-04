@@ -434,15 +434,59 @@ logical_contains(const Shape &shape, const Bounds &bounds,
   }
 }
 
-// A constant scalar bound can reject one mode independently of other modes.
+// Product of the static leaves of a shape. Runtime leaves count as one, which
+// is a lower bound for any nonempty layout.
+template <typename Shape>
+KOKKOS_INLINE_FUNCTION constexpr std::size_t static_extent_floor() {
+  if constexpr (!TupleTraits<Shape>::is_tuple) {
+    if constexpr (Constant<Shape>) {
+      return integer(Shape{});
+    } else {
+      return 1;
+    }
+  } else {
+    return []<std::size_t... I>(std::index_sequence<I...>) {
+      return (std::size_t{ 1 } * ... *
+              static_extent_floor<tuple_element_t<I, Shape>>());
+    }(tuple_indices<Shape>);
+  }
+}
+
+// Smallest scalar index of any valid coordinate that has the constant leaves
+// of Coordinate. Runtime leaves contribute zero. Negative constants contribute
+// zero here; constant_bounds rejects them.
+template <typename Shape, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr std::size_t linear_floor() {
+  if constexpr (!TupleTraits<Coordinate>::is_tuple) {
+    if constexpr (Constant<Coordinate>) {
+      if constexpr (Coordinate::value < 0) {
+        return 0;
+      } else {
+        return static_cast<std::size_t>(Coordinate::value);
+      }
+    } else {
+      return 0;
+    }
+  } else if constexpr (TupleTraits<Coordinate>::rank == 0) {
+    return 0;
+  } else {
+    using head_shape = tuple_element_t<0, Shape>;
+    return linear_floor<head_shape, tuple_element_t<0, Coordinate>>() +
+           static_extent_floor<head_shape>() *
+               linear_floor<decltype(tuple_tail(Shape{})),
+                            decltype(tuple_tail(Coordinate{}))>();
+  }
+}
+
+// A constant scalar bound can reject one mode independently of other modes,
+// once the constant leaves of the coordinate alone reach the bound.
 template <typename Shape, typename Bound, typename Coordinate>
 KOKKOS_INLINE_FUNCTION constexpr bool constant_logical_mode() {
   if constexpr (Constant<Bound>) {
     if constexpr (Constant<Coordinate>) {
       return in_bounds(Coordinate{}, integer(Bound{}));
-    } else if constexpr (StaticTree<Shape>::value &&
-                         StaticTree<Coordinate>::value) {
-      return linearize(Shape{}, Coordinate{}) < integer(Bound{});
+    } else {
+      return linear_floor<Shape, Coordinate>() < integer(Bound{});
     }
   }
   return true;
@@ -500,166 +544,6 @@ template <typename T>
 concept ExtentLike =
     !std::is_same_v<std::remove_cvref_t<T>, bool> &&
     (Constant<std::remove_cvref_t<T>> || std::integral<std::remove_cvref_t<T>>);
-
-template <typename A, typename B>
-KOKKOS_INLINE_FUNCTION constexpr auto domain_product(A a, B b, bool empty) {
-  if constexpr (StaticTree<A>::value && StaticTree<B>::value) {
-    return layout::c<multiply(product(A{}), product(B{}))>;
-  } else {
-    return empty ? std::size_t{ 0 } : multiply(product(a), product(b));
-  }
-}
-
-template <typename Tuple, typename Stride>
-KOKKOS_INLINE_FUNCTION constexpr auto
-domain_strides(const Tuple &extents, Stride stride, bool empty) {
-  if constexpr (TupleTraits<Tuple>::rank == 0) {
-    return layout::make_tuple();
-  } else {
-    return tuple_prepend(
-        stride, domain_strides(
-                    tuple_tail(extents),
-                    domain_product(stride, tuple_head(extents), empty), empty));
-  }
-}
-
-template <std::size_t B, typename N>
-KOKKOS_INLINE_FUNCTION constexpr auto domain_tiles(N n) {
-  if constexpr (Constant<N>) {
-    return layout::c<integer(N{}) / B + (integer(N{}) % B != 0)>;
-  } else {
-    const auto count = integer(n);
-    return count / B + (count % B != 0);
-  }
-}
-
-/** @brief Shape of Left storage whose first axis is tiled by B. */
-template <std::size_t B, typename Extents>
-KOKKOS_INLINE_FUNCTION constexpr auto domain_shape(const Extents &extents) {
-  if constexpr (B == 1) {
-    return extents;
-  } else {
-    return tuple_prepend(
-        layout::make_tuple(layout::c<B>, domain_tiles<B>(tuple_head(extents))),
-        tuple_tail(extents));
-  }
-}
-
-/** @brief Strides matching domain_shape. */
-template <std::size_t B, typename Extents>
-KOKKOS_INLINE_FUNCTION constexpr auto domain_strides_of(const Extents &extents,
-                                                        bool empty) {
-  if constexpr (B == 1) {
-    return domain_strides(extents, layout::c<std::size_t{ 1 }>, empty);
-  } else {
-    const auto tail_strides =
-        domain_strides(tuple_tail(extents), layout::c<B>, empty);
-    const auto tile_stride =
-        domain_product(layout::c<B>, tuple_tail(extents), empty);
-    return tuple_prepend(
-        layout::make_tuple(layout::c<std::size_t{ 1 }>, tile_stride),
-        tail_strides);
-  }
-}
-
-/** @brief Convert one extent argument to the leaf type of its axis. */
-template <typename Target, typename Value>
-KOKKOS_INLINE_FUNCTION constexpr auto domain_value(Value value) {
-  if constexpr (Constant<Target>) {
-    if constexpr (Constant<Value>) {
-      static_assert(integer(Target{}) == integer(Value{}),
-                    "layout static extent mismatch");
-    }
-    require(integer(value) == integer(Target{}),
-            "layout static extent mismatch");
-    return Target{};
-  } else {
-    if constexpr (Constant<Value>) {
-      static_assert(integer(Value{}) <= std::numeric_limits<Target>::max(),
-                    "layout logical extent exceeds leaf range");
-    } else {
-      static_assert(
-          static_cast<std::uintmax_t>(std::numeric_limits<Value>::max()) <=
-              static_cast<std::uintmax_t>(std::numeric_limits<Target>::max()),
-          "layout extent argument type is wider than the mapping's leaf type");
-    }
-    require(integer(value) <= std::numeric_limits<Target>::max(),
-            "layout logical extent exceeds leaf range");
-    return static_cast<Target>(integer(value));
-  }
-}
-
-template <typename T, std::size_t... I>
-KOKKOS_INLINE_FUNCTION constexpr bool scalar_leaves(std::index_sequence<I...>) {
-  return (!TupleTraits<
-              std::remove_cvref_t<decltype(layout::get<I>(T{}))>>::is_tuple &&
-          ...);
-}
-
-/** @brief Whether Mapping has the structure make_domain_layout produces. */
-template <typename Mapping>
-KOKKOS_INLINE_FUNCTION constexpr bool domain_candidate() {
-  using shape = typename Mapping::shape_type;
-  using bounds = typename Mapping::logical_bounds_type;
-  constexpr std::size_t rank = TupleTraits<shape>::rank;
-  if constexpr (rank == 0) {
-    return false;
-  } else if constexpr (std::is_void_v<bounds>) {
-    return scalar_leaves<shape>(std::make_index_sequence<rank>{});
-  } else {
-    using first = std::remove_cvref_t<decltype(layout::get<0>(shape{}))>;
-    if constexpr (!TupleTraits<first>::is_tuple ||
-                  TupleTraits<first>::rank != 2) {
-      return false;
-    } else {
-      return Constant<std::remove_cvref_t<decltype(layout::get<0>(first{}))>> &&
-             TupleTraits<bounds>::rank == rank &&
-             scalar_leaves<bounds>(std::make_index_sequence<rank>{});
-    }
-  }
-}
-
-/** @brief Storage tile size encoded in the first shape leaf. */
-template <typename Mapping>
-KOKKOS_INLINE_FUNCTION constexpr std::size_t domain_tile_of() {
-  using shape = typename Mapping::shape_type;
-  using first = std::remove_cvref_t<decltype(layout::get<0>(shape{}))>;
-  if constexpr (TupleTraits<first>::is_tuple) {
-    return integer(std::remove_cvref_t<decltype(layout::get<0>(first{}))>{});
-  } else {
-    return std::size_t{ 1 };
-  }
-}
-
-/** @brief Whether Mapping(extents...) rebuilds exactly this canonical layout.
- */
-template <typename Mapping, typename... Extents>
-KOKKOS_INLINE_FUNCTION constexpr bool domain_extents_match() {
-  using M = std::remove_cv_t<Mapping>;
-  if constexpr (sizeof...(Extents) == 0 || sizeof...(Extents) != M::rank()) {
-    return false;
-  } else if constexpr (!domain_candidate<M>()) {
-    return false;
-  } else {
-    constexpr std::size_t B = domain_tile_of<M>();
-    using bounds =
-        std::conditional_t<std::is_void_v<typename M::logical_bounds_type>,
-                           typename M::shape_type,
-                           typename M::logical_bounds_type>;
-    return std::is_same_v<decltype(domain_shape<B>(bounds{})),
-                          typename M::shape_type> &&
-           std::is_same_v<decltype(domain_strides_of<B>(bounds{}, false)),
-                          typename M::strides_type>;
-  }
-}
-
-template <typename Mapping, typename... Extents>
-concept DomainExtents =
-    (ExtentLike<Extents> && ...) && domain_extents_match<Mapping, Extents...>();
-
-template <typename Mapping, typename... Indices>
-KOKKOS_INLINE_FUNCTION constexpr std::remove_cv_t<Mapping>
-make_domain_layout_like(Indices... indices);
 
 } // namespace specfem::experimental::layout_impl
 /** @endcond */
@@ -767,20 +651,21 @@ public:
   }
 
   /**
-   * @brief Construct the canonical domain layout from its logical extents.
+   * @brief Construct a disabled root mapping, the empty state of a view.
    *
-   * Exists only when this type is exactly what make_domain_layout returns for
-   * its tile size and leaf types. A mapping of any other form rejects extent
-   * arguments. Static extents keep their types, and an argument type wider than
-   * the leaf type it must fit in does not compile.
-   * @tparam Extents Integer or integral-constant extent types, one per axis.
-   * @param extents Logical extents excluding padding.
+   * Dynamic leaves are zero and the logical domain is empty. A descriptor
+   * whose type alone fails certification does not compile, as with every other
+   * root constructor.
    */
-  template <typename... Extents>
-  KOKKOS_INLINE_FUNCTION constexpr explicit Layout(Extents... extents)
-    requires(std::is_same_v<Displacement, layout_impl::static_zero> &&
-             layout_impl::DomainExtents<Layout, Extents...>)
-      : Layout(layout_impl::make_domain_layout_like<Layout>(extents...)) {}
+  KOKKOS_INLINE_FUNCTION constexpr Layout()
+    requires std::is_same_v<Displacement, layout_impl::static_zero>
+      : Layout(layout_impl::DeriveTag{}, Shape{}, Strides{}, false) {
+    if constexpr (!std::is_void_v<LogicalBounds>) {
+      layout_impl::validate_leaves(logical_);
+      layout_impl::check_logical_bounds(shape_, logical_);
+    }
+    check_root_descriptor();
+  }
 
   /** @brief Number of top-level modes. @return Coordinate rank. */
   [[nodiscard]] KOKKOS_INLINE_FUNCTION static constexpr std::size_t rank() {
@@ -823,7 +708,7 @@ public:
     if constexpr (std::is_void_v<LogicalBounds>) {
       return layout_impl::extent(get<I>(shape_));
     } else {
-      return get<I>(logical_);
+      return layout_impl::extent(get<I>(logical_));
     }
   }
 
@@ -872,13 +757,19 @@ public:
   valid(const Coordinate &coordinate) const {
     static_assert(layout_impl::TupleTraits<Coordinate>::is_tuple,
                   "layout coordinates must be tuples at the top level");
-    if (empty() || !layout_impl::bounds(shape_, coordinate)) {
+    if constexpr (!layout_impl::constant_bounds<Shape, Coordinate>()) {
+      // A constant leaf outside the envelope decides the query. Returning
+      // here keeps logical_contains from converting a negative constant.
       return false;
-    }
-    if constexpr (std::is_void_v<LogicalBounds>) {
-      return true;
     } else {
-      return layout_impl::logical_contains(shape_, logical_, coordinate);
+      if (empty() || !layout_impl::bounds(shape_, coordinate)) {
+        return false;
+      }
+      if constexpr (std::is_void_v<LogicalBounds>) {
+        return true;
+      } else {
+        return layout_impl::logical_contains(shape_, logical_, coordinate);
+      }
     }
   }
 
@@ -919,17 +810,6 @@ public:
 
 private:
   friend struct layout_impl::LayoutAccess;
-  template <typename, typename, typename> friend class View;
-
-  // Disabled descriptor for a default-constructed View. It skips the root
-  // checks, so only View and LayoutAccess reach it.
-  KOKKOS_INLINE_FUNCTION constexpr Layout()
-    requires std::is_same_v<Displacement, layout_impl::static_zero>
-      : Layout(layout_impl::DeriveTag{}, Shape{}, Strides{}, false) {
-    if constexpr (!std::is_void_v<LogicalBounds>) {
-      layout_impl::validate_leaves(logical_);
-    }
-  }
 
   // Transformations construct derived layouts here. Leaf, envelope, and span
   // checks still run, but uniqueness is inherited from the parent instead of
@@ -1059,19 +939,12 @@ struct LayoutAccess {
     return specfem::experimental::layout::Layout<Shape, Strides, Displacement>(
         DeriveTag{}, shape, strides, enabled, displacement);
   }
-
-  // Evaluated with friend access, so a root Layout's private default
-  // constructor counts.
-  template <typename M>
-  KOKKOS_INLINE_FUNCTION static constexpr bool default_constructible() {
-    return requires { M{}; };
-  }
 };
 
 /** @brief Whether a View over M may be default constructed. */
 template <typename M>
 inline constexpr bool default_mapping_v =
-    LayoutAccess::default_constructible<std::remove_cv_t<M>>();
+    std::is_default_constructible_v<std::remove_cv_t<M>>;
 
 template <typename M>
 inline constexpr bool transformed_mapping = [] {
@@ -1098,40 +971,5 @@ concept Mapping = requires(const M &mapping) {
   { mapping.required_span_size() } -> std::convertible_to<std::size_t>;
 };
 
-} // namespace specfem::experimental::layout_impl
-/** @endcond */
-
-/** @cond */
-namespace specfem::experimental::layout_impl {
-template <typename Mapping, typename Indices, std::size_t... I>
-KOKKOS_INLINE_FUNCTION constexpr std::remove_cv_t<Mapping>
-make_domain_layout_like_impl(const Indices &indices,
-                             std::index_sequence<I...>) {
-  using M = std::remove_cv_t<Mapping>;
-  using bounds =
-      std::conditional_t<std::is_void_v<typename M::logical_bounds_type>,
-                         typename M::shape_type,
-                         typename M::logical_bounds_type>;
-  const auto logical = layout::make_tuple(
-      domain_value<std::remove_cvref_t<decltype(layout::get<I>(bounds{}))>>(
-          layout::get<I>(indices))...);
-  constexpr std::size_t B = domain_tile_of<M>();
-  validate_leaves(logical);
-  const auto shape = domain_shape<B>(logical);
-  const auto strides = domain_strides_of<B>(logical, has_zero(logical));
-  if constexpr (B == 1) {
-    return M(shape, strides);
-  } else {
-    return M(shape, strides, logical);
-  }
-}
-
-template <typename Mapping, typename... Indices>
-KOKKOS_INLINE_FUNCTION constexpr std::remove_cv_t<Mapping>
-make_domain_layout_like(Indices... indices) {
-  return make_domain_layout_like_impl<Mapping>(
-      layout::make_tuple(indices...),
-      std::make_index_sequence<sizeof...(Indices)>{});
-}
 } // namespace specfem::experimental::layout_impl
 /** @endcond */

@@ -1,10 +1,10 @@
 #ifdef SPECFEM_LAYOUT_FORCE_DEBUG
 #undef NDEBUG
-#define MANAGED_SUITE ManagedDebug
+#define MANAGED_SUITE DomainLayoutDebug
 #else
-#define MANAGED_SUITE Managed
+#define MANAGED_SUITE DomainLayout
 #endif
-#include "specfem/experimental/layout/domain_layout.hpp"
+#include "specfem/datatype/domain_layout.hpp"
 #include "specfem/experimental/layout/kokkos.hpp"
 #include "specfem/experimental/layout/tile.hpp"
 #include <array>
@@ -13,9 +13,10 @@
 #include <mdspan/mdspan.hpp>
 
 namespace hl = specfem::experimental::layout;
+namespace sd = specfem::datatype;
 
 TEST(MANAGED_SUITE, DomainPaddingAndTiling) {
-  const auto mapping = hl::make_domain_layout<32>(hl::make_tuple(7, 2, 3));
+  const auto mapping = sd::make_domain_layout<32>(7, 2, 3);
   EXPECT_EQ(mapping.template extent<0>(), 7u);
   EXPECT_EQ(mapping.required_span_size(), 192u);
   EXPECT_TRUE(mapping.valid(hl::make_tuple(6, 1, 2)));
@@ -28,7 +29,7 @@ TEST(MANAGED_SUITE, DomainPaddingAndTiling) {
 }
 
 TEST(MANAGED_SUITE, ManagedConstructionAndLifetime) {
-  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2, 3)));
+  using M = decltype(sd::make_domain_layout<32>(7, 2, 3));
   using V = hl::ManagedView<int, M, Kokkos::HostSpace>;
   V field("field", 7, 2, 3);
   EXPECT_EQ(field.rank(), 3u);
@@ -58,7 +59,7 @@ TEST(MANAGED_SUITE, ManagedConstructionAndLifetime) {
 }
 
 TEST(MANAGED_SUITE, MutableViewsConvertToReadOnlyViews) {
-  using Mapping = decltype(hl::make_domain_layout<32>(hl::make_tuple(7)));
+  using Mapping = decltype(sd::make_domain_layout<32>(7));
   using Mutable = hl::ManagedView<int, Mapping, Kokkos::HostSpace>;
   using Readonly = hl::ManagedView<const int, Mapping, Kokkos::HostSpace>;
   static_assert(std::is_convertible_v<Mutable, Readonly>);
@@ -85,7 +86,7 @@ TEST(MANAGED_SUITE, MutableViewsConvertToReadOnlyViews) {
   EXPECT_EQ(const_empty.required_span_size(), 0u);
   int data[7]{};
   const auto borrowed =
-      hl::make_view(data, 7, hl::make_domain_layout<1>(hl::make_tuple(7)));
+      hl::make_view(data, 7, sd::make_domain_layout<1>(7));
   using BorrowedMapping = typename decltype(borrowed)::mapping_type;
   const hl::View<const int, BorrowedMapping> const_borrowed = borrowed;
   static_assert(
@@ -102,7 +103,7 @@ template <std::size_t B>
 void specfem::testing::managed_impl::check_domain_family() {
   for (const std::size_t n :
        { std::size_t{ 0 }, std::size_t{ 1 }, B - 1, B, B + 1 }) {
-    const auto m = hl::make_domain_layout<B>(hl::make_tuple(n, 2, 3));
+    const auto m = sd::make_domain_layout<B>(n, 2, 3);
     std::size_t expected = 0;
     if constexpr (B == 1) {
       for (int ix = 0; ix < 3; ++ix) {
@@ -138,23 +139,28 @@ TEST(MANAGED_SUITE, DomainOffsetsAndBoundarySpans) {
   specfem::testing::managed_impl::check_domain_family<32>();
   specfem::testing::managed_impl::check_domain_family<64>();
   const auto maximum = std::numeric_limits<std::size_t>::max();
-  EXPECT_EQ(hl::make_domain_layout<32>(hl::make_tuple(maximum - 31))
+  EXPECT_EQ(sd::make_domain_layout<32>(maximum - 31)
                 .required_span_size(),
             maximum - 31);
-  EXPECT_EQ(hl::make_domain_layout<64>(hl::make_tuple(maximum - 63))
+  EXPECT_EQ(sd::make_domain_layout<64>(maximum - 63)
                 .required_span_size(),
             maximum - 63);
 }
 
 TEST(MANAGED_SUITE, BoundedConstructionRequiresLogicalBounds) {
-  const auto original = hl::make_domain_layout<32>(hl::make_tuple(7));
+  const auto domain = sd::make_domain_layout<32>(7);
+  // The base Layout of a padded domain layout carries logical bounds.
+  const auto original =
+      hl::make_layout(domain.shape(), domain.strides(), hl::make_tuple(std::size_t{ 7 }));
   using M = std::remove_cv_t<decltype(original)>;
+  static_assert(std::is_base_of_v<M, std::remove_cv_t<decltype(domain)>>);
   using Shape = typename M::shape_type;
   using Strides = typename M::strides_type;
   static_assert(!std::is_constructible_v<M, Shape, Strides>);
   static_assert(!std::is_constructible_v<M, Shape, Strides, bool>);
-  // Only a View may hold a default (disabled) root mapping.
-  static_assert(!std::is_default_constructible_v<M>);
+  // A default root mapping is disabled: the empty state of a view.
+  static_assert(std::is_default_constructible_v<M>);
+  EXPECT_TRUE(M{}.empty());
   static_assert(std::is_default_constructible_v<
                 hl::ManagedView<int, M, Kokkos::HostSpace>>);
   using Bounds = typename M::logical_bounds_type;
@@ -162,12 +168,12 @@ TEST(MANAGED_SUITE, BoundedConstructionRequiresLogicalBounds) {
                                std::integral_constant<std::size_t, 5>, Bounds>;
   static_assert(!std::is_constructible_v<Displaced, Shape, Strides, Bounds>);
   static_assert(!std::is_default_constructible_v<Displaced>);
-  const M bounded(original.shape(), original.strides(), hl::make_tuple(7));
+  const M bounded(original.shape(), original.strides(), hl::make_tuple(std::size_t{ 7 }));
   EXPECT_FALSE(bounded.empty());
   EXPECT_EQ(bounded.extent(0), 7u);
   EXPECT_TRUE(bounded.valid(hl::make_tuple(6)));
   EXPECT_FALSE(bounded.valid(hl::make_tuple(7)));
-  const M empty(original.shape(), original.strides(), hl::make_tuple(0));
+  const M empty(original.shape(), original.strides(), hl::make_tuple(std::size_t{ 0 }));
   EXPECT_TRUE(empty.empty());
   EXPECT_EQ(empty.required_span_size(), 0u);
   const hl::ManagedView<int, M, Kokkos::HostSpace> default_view;
@@ -181,9 +187,9 @@ TEST(MANAGED_SUITE, BoundedConstructionRequiresLogicalBounds) {
 
 TEST(MANAGED_SUITE, FactoryAndAliasShareBackendDefault) {
   using E = Kokkos::dextents<std::size_t, 3>;
-  const auto mapping = hl::make_domain_layout(E{ 7, 2, 3 });
+  const auto mapping = sd::make_domain_layout(E{ 7, 2, 3 });
   static_assert(
-      std::is_same_v<std::remove_cv_t<decltype(mapping)>, hl::DomainLayout<E>>);
+      std::is_same_v<std::remove_cv_t<decltype(mapping)>, sd::DomainLayout<E>>);
 #if defined(KOKKOS_ENABLE_CUDA)
   constexpr std::size_t expected_span = 192;
 #elif defined(KOKKOS_ENABLE_HIP)
@@ -192,14 +198,14 @@ TEST(MANAGED_SUITE, FactoryAndAliasShareBackendDefault) {
   constexpr std::size_t expected_span = 42;
 #endif
   EXPECT_EQ(mapping.required_span_size(), expected_span);
-  hl::ManagedView<int, hl::DomainLayout<E>, Kokkos::HostSpace> field("default",
+  hl::ManagedView<int, sd::DomainLayout<E>, Kokkos::HostSpace> field("default",
                                                                      mapping);
   EXPECT_EQ(field.storage_span_size(), expected_span);
   EXPECT_EQ(field.extent(0), 7u);
 }
 
 TEST(MANAGED_SUITE, CpuLabelledConstruction) {
-  using M = decltype(hl::make_domain_layout<1>(hl::make_tuple(7, 2, 3)));
+  using M = decltype(sd::make_domain_layout<1>(7, 2, 3));
   hl::ManagedView<int, M, Kokkos::HostSpace> field("cpu", 7, 2, 3);
   field(6, 1, 2) = 19;
   EXPECT_EQ(field.offset(6, 1, 2), 41u);
@@ -209,7 +215,7 @@ TEST(MANAGED_SUITE, CpuLabelledConstruction) {
 
 TEST(MANAGED_SUITE, StaticMetadataAndNativeExtents) {
   using E = Kokkos::extents<std::size_t, Kokkos::dynamic_extent, 2, 3>;
-  using M = hl::DomainLayout<E, 64>;
+  using M = sd::DomainLayout<E, 64>;
   using V = hl::ManagedView<int, M, Kokkos::HostSpace>;
   V field("static", 7, 2, 3);
   static_assert(decltype(field.template extent<1>())::value == 2);
@@ -218,10 +224,10 @@ TEST(MANAGED_SUITE, StaticMetadataAndNativeExtents) {
   V clone("clone", field.layout());
   EXPECT_EQ(clone.extent(0), 7u);
   const auto m =
-      hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, hl::c<2>, hl::c<3>));
+      sd::make_domain_layout<32>(hl::c<7>, hl::c<2>, hl::c<3>);
   static_assert(decltype(m.template extent<0>())::value == 7);
   EXPECT_FALSE(m.valid(hl::make_tuple(hl::make_tuple(7, 0), 0, 0)));
-  const auto mixed = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  const auto mixed = sd::make_domain_layout<32>(hl::c<7>, 2);
   EXPECT_EQ(mixed.offset(hl::make_tuple(hl::c<6>, hl::c<1>)), 38u);
   EXPECT_EQ(mixed.offset(
                 hl::make_tuple(hl::make_tuple(hl::c<6>, hl::c<0>), hl::c<1>)),
@@ -229,7 +235,7 @@ TEST(MANAGED_SUITE, StaticMetadataAndNativeExtents) {
 }
 
 TEST(MANAGED_SUITE, BorrowedSpansAndEscapedStorage) {
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7));
+  const auto m = sd::make_domain_layout<32>(7);
   int buffer[64]{};
   const auto borrowed = hl::make_view(buffer, 64, m);
   EXPECT_EQ(borrowed.storage_span_size(), 64u);
@@ -263,7 +269,7 @@ TEST(MANAGED_SUITE, NativeFlatLifetimeAndTensorAxes) {
   }();
   EXPECT_EQ(flat(23), 53);
   const auto mapping =
-      hl::make_domain_layout<64>(hl::make_tuple(7, 2, 3, 2, 2, 2));
+      sd::make_domain_layout<64>(7, 2, 3, 2, 2, 2);
   using V = hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace>;
   V tensor("tensor", mapping);
   tensor(6, 1, 2, 1, 1, 1) = 61;
@@ -272,7 +278,7 @@ TEST(MANAGED_SUITE, NativeFlatLifetimeAndTensorAxes) {
 }
 
 void specfem::testing::managed_impl::check_device_capture() {
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7, 2, 3));
+  const auto m = sd::make_domain_layout<32>(7, 2, 3);
   hl::ManagedView<int, decltype(m)> view("device", m);
   using Readonly = hl::ManagedView<const int, decltype(m)>;
   Kokkos::View<int *> output("result", 1);
@@ -298,7 +304,7 @@ TEST(MANAGED_SUITE, DeviceCaptureAndInheritedValidity) {
 }
 
 TEST(MANAGED_SUITE, DefaultEmptyAndRankZero) {
-  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7)));
+  using M = decltype(sd::make_domain_layout<32>(7));
   hl::ManagedView<int, M, Kokkos::HostSpace> empty;
   EXPECT_FALSE(empty.valid(0));
   EXPECT_EQ(empty.storage_span_size(), 0u);
@@ -306,13 +312,12 @@ TEST(MANAGED_SUITE, DefaultEmptyAndRankZero) {
        { std::array<int, 3>{ 0, 2, 3 }, std::array<int, 3>{ 7, 0, 3 },
          std::array<int, 3>{ 7, 2, 0 } }) {
     const auto m =
-        hl::make_domain_layout<64>(hl::make_tuple(axes[0], axes[1], axes[2]));
+        sd::make_domain_layout<64>(axes[0], axes[1], axes[2]);
     EXPECT_TRUE(m.empty());
     EXPECT_EQ(m.required_span_size(), 0u);
   }
-  const auto huge_empty = hl::make_domain_layout<64>(
-      hl::make_tuple(std::size_t{ 0 }, std::numeric_limits<std::size_t>::max(),
-                     std::size_t{ 2 }));
+  const auto huge_empty = sd::make_domain_layout<64>(std::size_t{ 0 }, std::numeric_limits<std::size_t>::max(),
+                     std::size_t{ 2 });
   EXPECT_EQ(huge_empty.required_span_size(), 0u);
   const auto scalar = hl::make_layout(hl::make_tuple(), hl::make_tuple());
   hl::ManagedView<int, decltype(scalar), Kokkos::HostSpace> v("scalar", scalar);
@@ -321,7 +326,7 @@ TEST(MANAGED_SUITE, DefaultEmptyAndRankZero) {
 }
 
 TEST(MANAGED_SUITE, ExtentsForwardToTheMappingConstructor) {
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7));
+  const auto m = sd::make_domain_layout<32>(7);
   using ConstMapping = decltype(m);
   using Mapping = std::remove_cv_t<ConstMapping>;
   // The mapping builds itself from extents, const-qualified or not.
@@ -332,7 +337,7 @@ TEST(MANAGED_SUITE, ExtentsForwardToTheMappingConstructor) {
   EXPECT_EQ(view.storage_span_size(), 32u);
 
   // View forwards to that constructor and adds no constraint of its own.
-  using Other = decltype(hl::make_domain_layout<1>(hl::make_tuple(7, 2)));
+  using Other = decltype(sd::make_domain_layout<1>(7, 2));
   using V = hl::ManagedView<int, Mapping, Kokkos::HostSpace>;
   static_assert(std::is_constructible_v<V, std::string, int>);
   static_assert(!std::is_constructible_v<V, std::string, int, int>);
@@ -341,7 +346,7 @@ TEST(MANAGED_SUITE, ExtentsForwardToTheMappingConstructor) {
   static_assert(!std::is_constructible_v<V, std::string>);
   static_assert(!std::is_constructible_v<Mapping, Other>);
 
-  // A mapping that make_domain_layout would not produce takes no extents.
+  // A plain Layout has no extents constructor, so View rejects extents.
   using Padded =
       decltype(hl::make_layout(hl::make_tuple(7, 2), hl::make_tuple(1, 8)));
   static_assert(!std::is_constructible_v<Padded, int, int>);
@@ -354,7 +359,7 @@ namespace specfem::testing::managed_impl {
 // The same 7 x 2 x 3 field on every backend tile size. Derived views must
 // report logical extents, so loops bounded by extent() agree across backends.
 template <std::size_t B> void check_derived_logical_extents() {
-  using M = decltype(hl::make_domain_layout<B>(hl::make_tuple(7, 2, 3)));
+  using M = decltype(sd::make_domain_layout<B>(7, 2, 3));
   hl::ManagedView<int, M, Kokkos::HostSpace> field("derived_extents", 7, 2, 3);
   EXPECT_EQ(field.extent(0), 7u);
 
@@ -385,6 +390,12 @@ template <std::size_t B> void check_derived_logical_extents() {
   EXPECT_EQ(grouped.extent(0), 7u);
   EXPECT_EQ(grouped.extent(1), 6u);
 
+  // Wrapping mode 0 in one level and removing it again restores the field,
+  // including its logical extent.
+  const auto restored = hl::ungroup<hl::ModePath<0>>(
+      hl::group<hl::ModePath<>, 0, 1>(field));
+  EXPECT_EQ(restored.extent(0), 7u);
+
   std::size_t trips = 0;
   for (std::size_t e = 0; e < plane.extent(0); ++e) {
     trips += plane.valid(e, 0) ? 1 : 0;
@@ -399,7 +410,7 @@ TEST(MANAGED_SUITE, DerivedViewsReportLogicalExtents) {
   specfem::testing::managed_impl::check_derived_logical_extents<64>();
 
   // Below the padded mode the envelope is backend-specific and reported as is.
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7, 2));
+  const auto m = sd::make_domain_layout<32>(7, 2);
   const auto reordered = hl::permute<hl::ModePath<0>, 1, 0>(m);
   EXPECT_EQ(reordered.extent(0), 32u);
   const auto regrouped = hl::group<hl::ModePath<0>, 0, 2>(m);
@@ -412,7 +423,7 @@ TEST(MANAGED_SUITE, DerivedViewsReportLogicalExtents) {
 
   // Ungrouping a padded root mode exposes its envelope leaves; the modes
   // after it keep their logical extents.
-  const auto field = hl::make_domain_layout<32>(hl::make_tuple(7, 2, 3));
+  const auto field = sd::make_domain_layout<32>(7, 2, 3);
   const auto flat = hl::ungroup<hl::ModePath<0>>(field);
   static_assert(decltype(flat)::rank() == 4);
   EXPECT_EQ(flat.extent(0), 32u);
@@ -426,8 +437,100 @@ TEST(MANAGED_SUITE, DerivedViewsReportLogicalExtents) {
   EXPECT_EQ(restored.extent(0), 7u);
 }
 
+TEST(MANAGED_SUITE, DomainLayoutIsANamedMapping) {
+  using E = Kokkos::dextents<std::size_t, 3>;
+  using M = sd::DomainLayout<E, 32>;
+  // The factory, the alias and the view factory all name the same type.
+  static_assert(
+      std::is_same_v<std::remove_cv_t<decltype(sd::make_domain_layout<32>(
+                         7, 2, 3))>,
+                     M>);
+  const auto made = sd::make_domain_view<double, 32, Kokkos::HostSpace>(
+      "made", 7, 2, 3);
+  using V = hl::ManagedView<double, M, Kokkos::HostSpace>;
+  static_assert(std::is_same_v<std::remove_cv_t<decltype(made)>, V>);
+  // M adds only constructors to the Layout it derives from.
+  using Base = hl::Layout<typename M::shape_type, typename M::strides_type,
+                          std::integral_constant<std::size_t, 0>,
+                          typename M::logical_bounds_type>;
+  static_assert(std::is_base_of_v<Base, M>);
+  static_assert(sizeof(M) == sizeof(Base));
+  EXPECT_EQ(made.extent(0), 7u);
+  EXPECT_EQ(made.storage_span_size(), 192u);
+
+  // The construction forms production code uses: label and extents, label
+  // and an existing layout, and default construction then assignment.
+  V field("field", 7, 2, 3);
+  V clone("clone", field.layout());
+  V pending;
+  EXPECT_FALSE(pending.valid(0, 0, 0));
+  pending = field;
+  // A scalar element index addresses the tiled element mode.
+  field(6, 1, 2) = 3.5;
+  EXPECT_EQ(pending(6, 1, 2), 3.5);
+  EXPECT_EQ(field(hl::make_tuple(hl::make_tuple(6, 0), 1, 2)), 3.5);
+  EXPECT_EQ(clone.extent(0), 7u);
+  // A view type over another memory space builds from extents too.
+  using Mirror = hl::ManagedView<double, M, Kokkos::HostSpace>;
+  static_assert(std::is_constructible_v<Mirror, std::string, int, int, int>);
+  // Int arguments convert to the size_t index type, as with Kokkos::View.
+  static_assert(std::is_constructible_v<M, int, int, int>);
+  static_assert(!std::is_constructible_v<M, int, int>);
+  static_assert(!std::is_constructible_v<M, bool, int, int>);
+}
+
+TEST(MANAGED_SUITE, DomainTileSizeFollowsTheBackend) {
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP)
+  static_assert(sd::domain_tile_size ==
+                static_cast<std::size_t>(
+                    specfem::parallel_configuration::storage_chunk_size));
+#else
+  static_assert(sd::domain_tile_size == 1);
+#endif
+  static_assert(sd::DomainLayout<Kokkos::dextents<std::size_t, 2>>::tile_size ==
+                sd::domain_tile_size);
+}
+
+namespace specfem::testing::managed_impl {
+// Logical extents report std::size_t or a std::size_t constant, whatever the
+// leaf type of the extents.
+template <std::size_t B> void check_extent_types() {
+  constexpr auto dynamic =
+      sd::make_domain_layout<B>(Kokkos::dextents<int, 2>(7, 2));
+  constexpr auto fixed =
+      sd::make_domain_layout<B>(Kokkos::extents<int, 7, 2>());
+  static_assert(
+      std::is_same_v<decltype(dynamic.template extent<0>()), std::size_t>);
+  static_assert(std::is_same_v<decltype(fixed.template extent<0>()),
+                               std::integral_constant<std::size_t, 7>>);
+  static_assert(std::is_same_v<decltype(hl::subview(dynamic, hl::all, 1)
+                                            .template extent<0>()),
+                               std::size_t>);
+  static_assert(dynamic.extent(0) == 7 && fixed.extent(0) == 7);
+}
+} // namespace specfem::testing::managed_impl
+
+TEST(MANAGED_SUITE, ExtentTypesAreIndependentOfLeafTypes) {
+  specfem::testing::managed_impl::check_extent_types<1>();
+  specfem::testing::managed_impl::check_extent_types<32>();
+  specfem::testing::managed_impl::check_extent_types<64>();
+}
+
+TEST(MANAGED_SUITE, ExtentsObjectsKeepTheirIndexType) {
+  const auto narrow = sd::make_domain_layout<32>(Kokkos::dextents<int, 3>(7, 2, 3));
+  const auto wide =
+      sd::make_domain_layout<32>(Kokkos::dextents<std::size_t, 3>(7, 2, 3));
+  using Narrow = std::remove_cv_t<decltype(narrow)>;
+  static_assert(std::is_same_v<typename Narrow::logical_bounds_type,
+                               decltype(hl::make_tuple(0, 0, 0))>);
+  static_assert(sizeof(narrow) < sizeof(wide));
+  EXPECT_EQ(narrow.required_span_size(), wide.required_span_size());
+  EXPECT_EQ(narrow.offset(hl::make_tuple(6, 1, 2)),
+            wide.offset(hl::make_tuple(6, 1, 2)));
+}
+
 TEST(MANAGED_SUITE, DerivedAllocationUsesRequiredSpan) {
-  const auto root = hl::make_domain_layout<32>(hl::make_tuple(7, 2, 3));
+  const auto root = sd::make_domain_layout<32>(7, 2, 3);
   const auto slice = hl::subview(root, 3, 1, hl::all);
   EXPECT_EQ(root.required_span_size(), 192u);
   EXPECT_EQ(slice.required_span_size(), 164u);
@@ -438,12 +541,15 @@ TEST(MANAGED_SUITE, DerivedAllocationUsesRequiredSpan) {
 }
 
 TEST(MANAGED_SUITE, OnlyRootViewsHaveAnEmptyState) {
-  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2)));
+  using M = decltype(sd::make_domain_layout<32>(7, 2));
   using Root = hl::ManagedView<double, M, Kokkos::HostSpace>;
   using Slice = decltype(hl::subview(std::declval<Root>(), hl::all, 1));
   static_assert(std::is_default_constructible_v<Root>);
   static_assert(!std::is_default_constructible_v<Slice>);
-  static_assert(!std::is_default_constructible_v<M>);
+  // The domain mapping itself has the disabled empty state.
+  static_assert(std::is_default_constructible_v<M>);
+  EXPECT_TRUE(M{}.empty());
+  EXPECT_EQ(M{}.required_span_size(), 0u);
 }
 
 TEST(MANAGED_SUITE, StaticViewOffsetsStayConstants) {
@@ -460,11 +566,10 @@ TEST(MANAGED_SUITE, StaticViewOffsetsStayConstants) {
 
 #ifndef NDEBUG
 TEST(MANAGED_SUITE, RuntimeDiagnostics) {
-  EXPECT_DEATH((hl::make_domain_layout<32>(hl::make_tuple(-1))), "nonnegative");
-  EXPECT_DEATH((hl::make_domain_layout<32>(
-                   hl::make_tuple(std::numeric_limits<std::size_t>::max()))),
+  EXPECT_DEATH((sd::make_domain_layout<32>(-1)), "nonnegative");
+  EXPECT_DEATH((sd::make_domain_layout<32>(std::numeric_limits<std::size_t>::max())),
                "overflow");
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7));
+  const auto m = sd::make_domain_layout<32>(7);
   int buffer[32]{};
   const auto v = hl::make_view(buffer, 32, m);
   EXPECT_DEATH(v(7), "out of bounds");
@@ -475,8 +580,7 @@ TEST(MANAGED_SUITE, RuntimeDiagnostics) {
   // Selectors are checked against logical extents on every backend.
   using Field =
       hl::ManagedView<int,
-                      std::remove_cv_t<decltype(hl::make_domain_layout<32>(
-                          hl::make_tuple(7, 2, 3)))>,
+                      std::remove_cv_t<decltype(sd::make_domain_layout<32>(7, 2, 3))>,
                       Kokkos::HostSpace>;
   Field field("selector_checks", 7, 2, 3);
   EXPECT_DEATH((void)hl::subview(field, 9, hl::all, hl::all),
@@ -485,6 +589,24 @@ TEST(MANAGED_SUITE, RuntimeDiagnostics) {
                "range out of order or out of range");
   // An empty view's mapping is disabled, so every coordinate is invalid.
   EXPECT_DEATH(empty(0), "out of bounds");
+  // The wrap and unwrap round trip rejects the same selectors as the field.
+  const auto restored = hl::ungroup<hl::ModePath<0>>(
+      hl::group<hl::ModePath<>, 0, 1>(field));
+  EXPECT_DEATH((void)hl::subview(restored, 9, hl::all, hl::all),
+               "subview index out of range");
+  // Extents follow Kokkos preconditions, checked here.
+  using Partly = sd::DomainLayout<
+      Kokkos::extents<std::size_t, std::dynamic_extent, 2>, 32>;
+  EXPECT_DEATH((Partly(7, 3)), "static extent mismatch");
+  EXPECT_DEATH((sd::DomainLayout<Kokkos::dextents<int, 1>, 32>(
+                   std::size_t{ 1 } << 40)),
+               "exceeds the extents index type");
+#if defined(__SIZEOF_INT128__)
+  using Wide = unsigned __int128;
+  EXPECT_DEATH((sd::make_domain_layout<32>(
+                   Kokkos::dextents<Wide, 1>((Wide{ 1 } << 64) + 7))),
+               "exceeds index range");
+#endif
 }
 #endif
 

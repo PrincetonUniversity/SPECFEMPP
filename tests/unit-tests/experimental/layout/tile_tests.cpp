@@ -369,6 +369,39 @@ TEST(TILE_SUITE, ModesAtDifferentDepths) {
   const auto e = hl::tile(empty_child, 2);
   EXPECT_EQ(e.offset(hl::make_tuple(3)), 3u);
 }
+TEST(TILE_SUITE, PaddingInsideAModeReportsTheEnvelope) {
+  // Mode (3, 2): splitting the first leaf by two pads scalar index 3, so the
+  // valid scalars are 0, 1, 2, 4, 5, 6 and the extent is the envelope, 8.
+  const auto m = hl::make_layout(hl::make_tuple(hl::make_tuple(3, 2)),
+                                 hl::make_tuple(hl::make_tuple(1, 3)));
+  const auto split = hl::tile(m, hl::make_tuple(2, hl::all));
+  EXPECT_EQ(split.extent(0), 8u);
+  std::size_t last = 0;
+  for (std::size_t i = 0; i < split.extent(0); ++i) {
+    last = split.valid(hl::make_tuple(i)) ? i : last;
+  }
+  EXPECT_EQ(last, 6u);
+  EXPECT_FALSE(split.valid(hl::make_tuple(std::size_t{ 3 })));
+  const auto element = hl::subview(split, 6);
+  EXPECT_TRUE(element.valid(hl::make_tuple()));
+
+  // Padding after the slowest leaf follows every scalar of the mode.
+  EXPECT_EQ(hl::tile(m, hl::make_tuple(hl::all, 3)).extent(0), 6u);
+  // A static divisor adds no padding.
+  const auto fixed =
+      hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<4>, hl::c<2>)),
+                      hl::make_tuple(hl::make_tuple(hl::c<1>, hl::c<4>)));
+  EXPECT_EQ(hl::tile(fixed, hl::make_tuple(hl::c<2>, hl::all)).extent(0), 8u);
+
+  // A padded parent keeps its logical extent when the split pads at the end,
+  // and reports the envelope when the split pads inside.
+  const auto leaf = hl::make_layout(hl::make_tuple(7), hl::make_tuple(1));
+  const auto tiles = hl::tile(leaf, 4);
+  EXPECT_EQ(tiles.extent(0), 7u);
+  EXPECT_EQ(hl::tile(tiles, hl::make_tuple(hl::all, 3)).extent(0), 7u);
+  EXPECT_EQ(hl::tile(tiles, hl::make_tuple(3, hl::all)).extent(0), 12u);
+}
+
 namespace specfem::testing::tile_impl {
 class TileEnvironment : public ::testing::Environment {
 public:

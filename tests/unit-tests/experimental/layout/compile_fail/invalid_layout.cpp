@@ -7,7 +7,6 @@
 #define NDEBUG
 #endif
 #endif
-#include "specfem/experimental/layout/domain_layout.hpp"
 #include "specfem/experimental/layout/kokkos.hpp"
 #include "specfem/experimental/layout/tile.hpp"
 #include <limits>
@@ -15,6 +14,21 @@
 
 namespace hl = specfem::experimental::layout;
 constexpr auto maximum = std::numeric_limits<std::size_t>::max();
+
+// Seven valid elements padded to one 32-lane tile, as a GPU domain layout.
+constexpr auto padded() {
+  return hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<32>, hl::c<1>)),
+                         hl::make_tuple(hl::make_tuple(hl::c<1>, hl::c<32>)),
+                         hl::make_tuple(hl::c<7>));
+}
+
+// The same tile with a second, runtime axis of extent two.
+inline auto padded_2d() {
+  return hl::make_layout(
+      hl::make_tuple(hl::make_tuple(hl::c<32>, hl::c<1>), 2),
+      hl::make_tuple(hl::make_tuple(hl::c<1>, std::size_t{ 64 }), hl::c<32>),
+      hl::make_tuple(hl::c<7>, 2));
+}
 
 void construct_layout() {
 #if LAYOUT_COMPILE_CASE == 1
@@ -325,41 +339,51 @@ void construct_layout() {
   [[maybe_unused]] const auto t = hl::tile(m, std::true_type{});
 
 #elif LAYOUT_COMPILE_CASE == 64
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>));
+  const auto m = padded();
   [[maybe_unused]] const auto invalid = m.offset(hl::make_tuple(hl::c<7>));
 #elif LAYOUT_COMPILE_CASE == 65
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7, 2));
-  hl::ManagedView<int, decltype(m)> v("bad_rank", 7);
+  // Lane seven is padding in every tile, whatever the runtime tile index.
+  const auto m = padded();
+  const std::size_t tile = 0;
+  [[maybe_unused]] const auto invalid =
+      m.offset(hl::make_tuple(hl::make_tuple(hl::c<7>, tile)));
 #elif LAYOUT_COMPILE_CASE == 66
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7));
+  const auto m = padded();
   int buffer[32]{};
   const auto v = hl::make_view(static_cast<const int *>(buffer), 32, m);
   v(0) = 1;
 #elif LAYOUT_COMPILE_CASE == 67
-  [[maybe_unused]] const auto m = hl::make_domain_layout<32>(
-      hl::make_tuple(hl::c<std::numeric_limits<std::size_t>::max()>));
+  // Default construction certifies a static descriptor like every root
+  // constructor: these strides overlap.
+  using Shape = decltype(hl::make_tuple(hl::c<2>, hl::c<3>));
+  using Strides = decltype(hl::make_tuple(hl::c<1>, hl::c<1>));
+  [[maybe_unused]] const hl::Layout<Shape, Strides> overlapping{};
 #elif LAYOUT_COMPILE_CASE == 68
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>));
-  hl::ManagedView<int, decltype(m)> v("bad_static", hl::c<8>);
+  using Shape = decltype(hl::make_tuple(hl::c<4>));
+  using Strides = decltype(hl::make_tuple(hl::c<1>));
+  using Bounds = decltype(hl::make_tuple(hl::c<5>));
+  [[maybe_unused]] const hl::Layout<Shape, Strides,
+                                    std::integral_constant<std::size_t, 0>,
+                                    Bounds> oversized{};
 #elif LAYOUT_COMPILE_CASE == 69
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(7));
+  const auto m = padded();
   hl::ManagedView<int, decltype(m)> v("bad_coordinate", m);
   [[maybe_unused]] const auto invalid = v(1, 2);
 #elif LAYOUT_COMPILE_CASE == 70
   using Shape = decltype(hl::make_tuple(hl::c<-1>));
   using Strides = decltype(hl::make_tuple(hl::c<1>));
-  // Only a View reaches the default descriptor; its leaves are still checked.
+  // The default descriptor still checks its leaves.
   [[maybe_unused]] hl::View<int, hl::Layout<Shape, Strides>> invalid_default;
 #elif LAYOUT_COMPILE_CASE == 71
-  const auto mapping = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  const auto mapping = padded_2d();
   [[maybe_unused]] const auto invalid =
       mapping.offset(hl::make_tuple(hl::c<7>, hl::c<0>));
 #elif LAYOUT_COMPILE_CASE == 72
-  const auto mapping = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  const auto mapping = padded_2d();
   [[maybe_unused]] const auto invalid = mapping.offset(
       hl::make_tuple(hl::make_tuple(hl::c<7>, hl::c<0>), hl::c<0>));
 #elif LAYOUT_COMPILE_CASE == 73
-  const auto mapping = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  const auto mapping = padded_2d();
   [[maybe_unused]] const auto invalid =
       mapping.offset(hl::make_tuple(hl::c<7>, 0));
 #elif LAYOUT_COMPILE_CASE == 74
@@ -371,35 +395,38 @@ void construct_layout() {
       hl::make_layout(hl::make_tuple(hl::c<2>), hl::make_tuple(hl::c<maximum>),
                       hl::make_tuple(0));
 #elif LAYOUT_COMPILE_CASE == 76
-  // An extent argument wider than the mapping's int leaf.
-  using M = decltype(hl::make_domain_layout<1>(hl::make_tuple(7, 2)));
-  hl::ManagedView<int, M> v("narrowing", std::size_t{ 7 }, 2);
+  // A plain Layout has no extents constructor for View to forward to.
+  const auto m = padded();
+  hl::ManagedView<int, decltype(m)> v("plain_extents", 7);
 #elif LAYOUT_COMPILE_CASE == 77
   [[maybe_unused]] const auto mapping =
       hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<1>),
                       hl::make_tuple(hl::c<5>));
 #elif LAYOUT_COMPILE_CASE == 78
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  const auto m = padded_2d();
   [[maybe_unused]] const auto s = hl::subview(m, hl::c<9>, hl::all);
 #elif LAYOUT_COMPILE_CASE == 79
-  const auto m = hl::make_domain_layout<32>(hl::make_tuple(hl::c<7>, 2));
+  const auto m = padded_2d();
   [[maybe_unused]] const auto s =
       hl::subview(m, hl::range(hl::c<0>, hl::c<20>), hl::all);
 #elif LAYOUT_COMPILE_CASE == 80
-  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2)));
-  [[maybe_unused]] M m;
+  // Only root layouts have a default state; a displaced descriptor has none.
+  using Shape = decltype(hl::make_tuple(2));
+  using Strides = decltype(hl::make_tuple(1));
+  [[maybe_unused]] hl::Layout<Shape, Strides, std::size_t> displaced;
 #elif LAYOUT_COMPILE_CASE == 81
-  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2)));
+  using M = decltype(padded_2d());
   using Root = hl::ManagedView<int, M>;
   using Slice = decltype(hl::subview(std::declval<Root>(), hl::all, 1));
   [[maybe_unused]] Slice pending;
 #elif LAYOUT_COMPILE_CASE == 82
-  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7, 2)));
-  using Other = decltype(hl::make_domain_layout<1>(hl::make_tuple(7, 2)));
-  hl::ManagedView<int, M> v("other_mapping", Other(7, 2));
+  using M = decltype(padded_2d());
+  hl::ManagedView<int, M> v("other_mapping", padded());
 #elif LAYOUT_COMPILE_CASE == 83
-  using M = decltype(hl::make_domain_layout<32>(hl::make_tuple(7)));
-  hl::ManagedView<int, M> v("boolean_extent", true);
+  const auto mapping = padded_2d();
+  const std::size_t tile = 0;
+  [[maybe_unused]] const auto invalid =
+      mapping.offset(hl::make_tuple(hl::make_tuple(hl::c<7>, tile), 1));
 #else
   [[maybe_unused]] const auto mapping =
       hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<2>, 3)),

@@ -444,6 +444,46 @@ TEST(HierarchicalLayout, DeepScalarSubtreesAndDeviceBorrowedWrites) {
 }
 
 namespace specfem::testing::hierarchical_layout_impl {
+// Seven valid lanes of one 32-lane tile, with an int or a static bound.
+template <typename Bound> constexpr auto padded(Bound bound) {
+  return hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<32>, hl::c<1>)),
+                         hl::make_tuple(hl::make_tuple(hl::c<1>, hl::c<32>)),
+                         hl::make_tuple(bound));
+}
+} // namespace specfem::testing::hierarchical_layout_impl
+
+TEST(HierarchicalLayout, LogicalExtentsHaveDocumentedTypes) {
+  constexpr auto dynamic =
+      specfem::testing::hierarchical_layout_impl::padded(7);
+  constexpr auto fixed =
+      specfem::testing::hierarchical_layout_impl::padded(hl::c<7>);
+  static_assert(
+      std::is_same_v<decltype(dynamic.template extent<0>()), std::size_t>);
+  static_assert(std::is_same_v<decltype(fixed.template extent<0>()),
+                               std::integral_constant<std::size_t, 7>>);
+  EXPECT_EQ(dynamic.extent(0), 7u);
+}
+
+TEST(HierarchicalLayout, NegativeConstantsAreInvalidOnBoundedRoots) {
+  constexpr auto m = specfem::testing::hierarchical_layout_impl::padded(7);
+  static_assert(!m.valid(hl::make_tuple(hl::c<-1>)));
+  static_assert(!m.valid(hl::make_tuple(hl::make_tuple(hl::c<-1>, 0))));
+  static_assert(!m.valid(hl::make_tuple(hl::c<40>)));
+  static_assert(m.valid(hl::make_tuple(hl::c<6>)));
+  static_assert(!m.valid(hl::make_tuple(hl::c<7>)));
+  EXPECT_FALSE(m.valid(hl::make_tuple(-1)));
+}
+
+TEST(HierarchicalLayout, PartlyConstantCoordinatesBelowTheBoundCompile) {
+  constexpr auto m =
+      specfem::testing::hierarchical_layout_impl::padded(hl::c<7>);
+  const std::size_t tile = 0;
+  // Lane six is valid in tile zero, so the constant lane alone proves nothing.
+  EXPECT_EQ(m.offset(hl::make_tuple(hl::make_tuple(hl::c<6>, tile))), 6u);
+  EXPECT_TRUE(m.valid(hl::make_tuple(hl::make_tuple(hl::c<6>, tile))));
+}
+
+namespace specfem::testing::hierarchical_layout_impl {
 class LayoutEnvironment : public ::testing::Environment {
 public:
   void SetUp() override { Kokkos::initialize(); }

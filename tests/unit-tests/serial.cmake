@@ -206,6 +206,7 @@ specfem_add_test(domain_view_tests
 )
 
 include(experimental/layout/compile_fail/tests.cmake)
+include(datatype/compile_fail/tests.cmake)
 
 specfem_add_test(hierarchical_layout_tests
   SOURCES   experimental/layout/layout_tests.cpp
@@ -1089,27 +1090,27 @@ specfem_add_test(globe_properties_tests
             specfem::mesh specfem::quadrature specfem_environment gtest_main
 )
 
-specfem_add_test(hierarchical_layout_managed_tests
-  SOURCES experimental/layout/managed_view_tests.cpp
+specfem_add_test(domain_layout_tests
+  SOURCES datatype/domain_layout_tests.cpp
   LIBRARIES gtest Kokkos::kokkos
   NO_UNITY
 )
-specfem_add_test(hierarchical_layout_managed_debug_tests
-  SOURCES experimental/layout/managed_view_tests.cpp
+specfem_add_test(domain_layout_debug_tests
+  SOURCES datatype/domain_layout_tests.cpp
   LIBRARIES gtest Kokkos::kokkos
   DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
   NO_UNITY
 )
 
-specfem_add_test(hierarchical_layout_managed_device_abort
-  SOURCES experimental/layout/managed_device_abort.cpp
+specfem_add_test(domain_layout_device_abort
+  SOURCES datatype/domain_layout_device_abort.cpp
   LIBRARIES Kokkos::kokkos
   NO_UNITY
   NO_CTEST
 )
-add_test(NAME ManagedDeviceDebug.InvalidCoordinate
+add_test(NAME DomainLayoutDeviceDebug.InvalidCoordinate
   COMMAND ${CMAKE_COMMAND}
-    "-DPROGRAM=$<TARGET_FILE:hierarchical_layout_managed_device_abort>"
+    "-DPROGRAM=$<TARGET_FILE:domain_layout_device_abort>"
     "-DEXPECTED=layout coordinate out of bounds"
     -P "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake")
-set_tests_properties(ManagedDeviceDebug.InvalidCoordinate PROPERTIES TIMEOUT 120)
+set_tests_properties(DomainLayoutDeviceDebug.InvalidCoordinate PROPERTIES TIMEOUT 120)

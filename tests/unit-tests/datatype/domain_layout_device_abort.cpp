@@ -3,15 +3,16 @@
 // diagnostic. Kept apart from the gtest binary so the abort cannot reach the
 // test runner or test discovery.
 #undef NDEBUG
-#include "specfem/experimental/layout/domain_layout.hpp"
+#include "specfem/datatype/domain_layout.hpp"
 #include "specfem/experimental/layout/kokkos.hpp"
 
 namespace hl = specfem::experimental::layout;
+namespace sd = specfem::datatype;
 
 int main(int argc, char **argv) {
   Kokkos::initialize(argc, argv);
   {
-    const auto m = hl::make_domain_layout<32>(hl::make_tuple(7));
+    const auto m = sd::make_domain_layout<32>(7);
     hl::ManagedView<int, decltype(m)> view("invalid_device_index", m);
     Kokkos::parallel_for(
         "invalid_managed_index", 1, KOKKOS_LAMBDA(int) { view(7) = 1; });

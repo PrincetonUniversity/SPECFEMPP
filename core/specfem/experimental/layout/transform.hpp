@@ -287,7 +287,9 @@ struct ModeSource<UngroupOperation<layout::ModePath<K>>> {
     if constexpr (I < K) {
       return I;
     } else if constexpr (I < K + count) {
-      return no_parent_mode;
+      // Ungrouping a mode with one child only removes a level and keeps its
+      // scalar order.
+      return count == 1 ? K : no_parent_mode;
     } else {
       return I + 1 - count;
     }
