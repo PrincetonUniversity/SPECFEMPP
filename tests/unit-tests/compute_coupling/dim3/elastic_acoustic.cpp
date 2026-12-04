@@ -119,9 +119,10 @@ INSTANTIATE_TEST_SUITE_P(
 namespace cowling_coupling_test_impl {
 using dimension = specfem::element::dimension_tag;
 using medium = specfem::element::medium_tag;
+template <specfem::point::ConformingGravity Gravity>
 using interface = specfem::point::conforming_interface<
     dimension::dim3, specfem::element_coupling::interface_tag::elastic_acoustic,
-    specfem::element::boundary_tag::none>;
+    specfem::element::boundary_tag::none, Gravity>;
 using fluid = specfem::tags::Tags<dimension::dim3, medium::acoustic, false>;
 using solid = specfem::tags::Tags<dimension::dim3, medium::elastic, false>;
 using fluid_2d = specfem::tags::Tags<dimension::dim2, medium::acoustic, false>;
@@ -129,13 +130,18 @@ using fluid_a = specfem::point::acceleration<fluid>;
 using solid_u = specfem::point::displacement<solid>;
 using solid_a = specfem::point::acceleration<solid>;
 
-template <typename Fluid, typename Displacement, typename Output>
-concept CanCouple = requires(const interface &face, const Fluid &a,
+using cowling_interface = interface<specfem::point::ConformingGravity::cowling>;
+using geometry_interface = interface<specfem::point::ConformingGravity::none>;
+
+template <typename Fluid, typename Displacement, typename Output,
+          typename Interface = cowling_interface>
+concept CanCouple = requires(const Interface &face, const Fluid &a,
                              const Displacement &u, Output &result) {
   specfem::medium_physics::compute_coupling(face, a, u, result);
 };
 
 static_assert(CanCouple<fluid_a, solid_u, solid_a>);
+static_assert(!CanCouple<fluid_a, solid_u, solid_a, geometry_interface>);
 static_assert(
     !CanCouple<specfem::point::acceleration<fluid_2d>, solid_u, solid_a>);
 static_assert(!CanCouple<solid_a, solid_u, solid_a>);
@@ -180,13 +186,10 @@ class ElasticAcousticDim3CowlingCouplingTest
 TEST_P(ElasticAcousticDim3CowlingCouplingTest, CowlingCouplingCalculation) {
   const auto &params = GetParam();
 
-  specfem::point::conforming_interface<
-      specfem::element::dimension_tag::dim3,
-      specfem::element_coupling::interface_tag::elastic_acoustic,
-      specfem::element::boundary_tag::none>
-      interface_data(params.face_factor,
-                     { params.normal[0], params.normal[1], params.normal[2] },
-                     params.pressure_density, params.gravity_factor);
+  cowling_coupling_test_impl::cowling_interface interface_data(
+      params.face_factor,
+      { params.normal[0], params.normal[1], params.normal[2] },
+      params.pressure_density, params.gravity_factor);
 
   specfem::point::acceleration<
       specfem::tags::Tags<specfem::element::dimension_tag::dim3,

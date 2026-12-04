@@ -67,7 +67,8 @@ private:
    */
   using FaceNormalView = typename base_type::tensor_type<
       type_real, Kokkos::DefaultExecutionSpace::memory_space>;
-  using Coefficients = specfem::point::CowlingCoefficients<InterfaceTag>;
+  using Coefficients = specfem::point::CowlingCoefficients<
+      specfem::point::ConformingGravity::cowling>;
   using CoefficientView =
       Kokkos::View<Coefficients *, Kokkos::DefaultExecutionSpace::memory_space>;
 
@@ -122,8 +123,15 @@ public:
       const specfem::assembly::element_types<dimension_tag> &element_types,
       const specfem::assembly::Gravity<dimension_tag> &gravity);
 
+  /// @brief Select the traction kernel on the host from configured storage.
+  specfem::point::ConformingGravity gravity_mode() const {
+    using gravity = specfem::point::ConformingGravity;
+    return coefficients.data() ? gravity::cowling : gravity::none;
+  }
+
   /**
    * @brief Loads interface data at specified index into point
+   * @pre A Cowling point requires configured Cowling coefficients.
    *
    * Template function that loads face factor and normal vector data
    * from either device or host memory into the provided point object.
@@ -163,10 +171,9 @@ public:
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (InterfaceTag == specfem::element_coupling::interface_tag::
-                                        elastic_acoustic) {
-        static_cast<Coefficients &>(point) =
-            coefficients.data() ? coefficients(index.iface) : Coefficients{};
+      if constexpr (PointType::gravity ==
+                    specfem::point::ConformingGravity::cowling) {
+        static_cast<Coefficients &>(point) = coefficients(index.iface);
       }
     } else {
       point.face_factor =
@@ -177,11 +184,9 @@ public:
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (InterfaceTag == specfem::element_coupling::interface_tag::
-                                        elastic_acoustic) {
-        static_cast<Coefficients &>(point) = h_coefficients.data()
-                                                 ? h_coefficients(index.iface)
-                                                 : Coefficients{};
+      if constexpr (PointType::gravity ==
+                    specfem::point::ConformingGravity::cowling) {
+        static_cast<Coefficients &>(point) = h_coefficients(index.iface);
       }
     }
     return;

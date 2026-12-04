@@ -10,6 +10,7 @@
 #include "specfem/medium/dim2/coupling_terms/elastic_acoustic.hpp"
 #include "specfem/medium/dim3/coupling_terms/acoustic_elastic.hpp"
 #include "specfem/medium/dim3/coupling_terms/elastic_acoustic.hpp"
+#include "specfem/point/conforming_interface.hpp"
 #include <Kokkos_Core.hpp>
 #include <type_traits>
 
@@ -128,6 +129,8 @@ template <
            specfem::data_access::is_point<CoupledInterfaceType>::value &&
            specfem::data_access::is_conforming_interface<
                CoupledInterfaceType>::value &&
+           CoupledInterfaceType::gravity ==
+               specfem::point::ConformingGravity::cowling &&
            !std::is_const_v<SelfFieldType>)
 KOKKOS_INLINE_FUNCTION void
 compute_coupling(const CoupledInterfaceType &interface_data,

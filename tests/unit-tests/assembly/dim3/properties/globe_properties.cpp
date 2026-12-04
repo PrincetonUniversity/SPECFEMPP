@@ -385,20 +385,12 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
           specfem::element_coupling::flux_scheme_tag::natural);
   (void)coupled_faces;
   ASSERT_GT(self_faces.N, 0);
-  using PointInterface = specfem::point::conforming_interface<
-      specfem::element::dimension_tag::dim3,
-      specfem::element_coupling::interface_tag::elastic_acoustic,
-      specfem::element::boundary_tag::none>;
-  for (int i = 0; i < self_faces.N; ++i) {
-    PointInterface point_iface;
-    specfem::assembly::load_on_host(
-        specfem::point::face_index<specfem::element::dimension_tag::dim3>(
-            self_faces.element_index(i), i, 0, 0, 0, 0, 0,
-            self_faces.face_types(i)),
-        assembly.conforming_interfaces, point_iface);
-    EXPECT_DOUBLE_EQ(point_iface.pressure_density, 1.0);
-    EXPECT_DOUBLE_EQ(point_iface.gravity_factor, 0.0);
-  }
+  const auto &container =
+      assembly.conforming_interfaces.get_interface_container<
+          specfem::element_coupling::interface_tag::elastic_acoustic,
+          specfem::element::boundary_tag::none,
+          specfem::element_connections::type::weakly_conforming>();
+  EXPECT_EQ(container.gravity_mode(), specfem::point::ConformingGravity::none);
 }
 
 TEST(GlobePropertyReader, GravityRequiresModelConfig) {
@@ -866,9 +858,16 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   using PointInterface = specfem::point::conforming_interface<
       specfem::element::dimension_tag::dim3,
       specfem::element_coupling::interface_tag::elastic_acoustic,
-      specfem::element::boundary_tag::none>;
+      specfem::element::boundary_tag::none,
+      specfem::point::ConformingGravity::cowling>;
   Kokkos::View<type_real *[2]> d_iface_params("d_iface_params", self_faces.N);
   const auto &interfaces = assembly.conforming_interfaces;
+  const auto &container =
+      interfaces.get_interface_container<PointInterface::interface_tag,
+                                         PointInterface::boundary_tag,
+                                         PointInterface::connection_tag>();
+  ASSERT_EQ(container.gravity_mode(),
+            specfem::point::ConformingGravity::cowling);
   Kokkos::parallel_for(
       "check_iface_gravity_params", self_faces.N, KOKKOS_LAMBDA(const int i) {
         PointInterface pt;
@@ -918,28 +917,10 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   EXPECT_GT(cmb_faces, 0);
   EXPECT_GT(icb_faces, 0);
 
-  // Reload the same face after disabling gravity, without rebuilding
-  // interfaces.
+  // Disabling gravity changes the launch policy without rebuilding interfaces.
   assembly.conforming_interfaces.configure_gravity(
       assembly.element_intersections, assembly.element_types, {});
-  const specfem::point::face_index<dim> face(
-      self_faces.element_index(0), 0, 0, 0, 0, 0, 0, self_faces.face_types(0));
-  PointInterface host_point;
-  specfem::assembly::load_on_host(face, interfaces, host_point);
-  EXPECT_DOUBLE_EQ(host_point.pressure_density, 1.0);
-  EXPECT_DOUBLE_EQ(host_point.gravity_factor, 0.0);
-
-  Kokkos::parallel_for(
-      "reload_disabled_face", 1, KOKKOS_LAMBDA(const int i) {
-        PointInterface pt;
-        specfem::assembly::load_on_device(face, interfaces, pt);
-        d_iface_params(i, 0) = pt.pressure_density;
-        d_iface_params(i, 1) = pt.gravity_factor;
-      });
-  const auto disabled =
-      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), d_iface_params);
-  EXPECT_DOUBLE_EQ(disabled(0, 0), 1.0);
-  EXPECT_DOUBLE_EQ(disabled(0, 1), 0.0);
+  EXPECT_EQ(container.gravity_mode(), specfem::point::ConformingGravity::none);
 }
 
 TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {

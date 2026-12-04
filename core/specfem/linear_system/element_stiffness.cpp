@@ -18,6 +18,12 @@ void specfem::linear_system::validate_stiffness_scope(
         "meshes are supported (the only 3D instantiation).");
   }
 
+  if (assembly.gravity.is_enabled()) {
+    throw std::runtime_error(
+        "specfem::linear_system::validate_stiffness_scope: the element "
+        "stiffness does not include gravity terms.");
+  }
+
   const auto &element_types = assembly.element_types;
   const auto elements = element_types.get_elements_on_host(Tags::medium_tag);
 

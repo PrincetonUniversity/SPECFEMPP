@@ -8,6 +8,9 @@
 
 namespace specfem::point {
 
+/// @brief Gravity contribution to weakly conforming interface traction.
+enum class ConformingGravity { none, cowling };
+
 /**
  * @struct conforming_interface
  * @brief Primary template for coupled interface points
@@ -15,10 +18,12 @@ namespace specfem::point {
  * @tparam DimensionTag Spatial dimension
  * @tparam InterfaceTag Interface type (elastic-acoustic, acoustic-elastic)
  * @tparam BoundaryTag Boundary condition type
+ * @tparam Gravity Cowling is supported only for 3D elastic receivers.
  */
 template <specfem::element::dimension_tag DimensionTag,
           specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          ConformingGravity Gravity = ConformingGravity::none>
 struct conforming_interface;
 
 /**
@@ -99,12 +104,9 @@ public:
 };
 
 /// @brief Only the elastic receiver uses Cowling boundary traction.
-template <specfem::element_coupling::interface_tag InterfaceTag>
-struct CowlingCoefficients {};
+template <ConformingGravity Gravity> struct CowlingCoefficients {};
 
-template <>
-struct CowlingCoefficients<
-    specfem::element_coupling::interface_tag::elastic_acoustic> {
+template <> struct CowlingCoefficients<ConformingGravity::cowling> {
   /// @brief Outer-core boundary density converting potential to pressure.
   type_real pressure_density = 1;
   /// @brief Signed density times boundary gravity (opposite signs at CMB/ICB).
@@ -122,14 +124,17 @@ struct CowlingCoefficients<
  * @tparam BoundaryTag Boundary condition applied to the interface
  */
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag, ConformingGravity Gravity>
+  requires(Gravity == ConformingGravity::none ||
+           InterfaceTag ==
+               specfem::element_coupling::interface_tag::elastic_acoustic)
 struct conforming_interface<specfem::element::dimension_tag::dim3, InterfaceTag,
-                            BoundaryTag>
+                            BoundaryTag, Gravity>
     : public specfem::data_access::Accessor<
           specfem::datatype::AccessorType::point,
           specfem::data_access::DataClassType::conforming_interface,
           specfem::element::dimension_tag::dim3, false>,
-      public CowlingCoefficients<InterfaceTag> {
+      public CowlingCoefficients<Gravity> {
 private:
   /**
    * @brief Base accessor type alias.
@@ -140,6 +145,9 @@ private:
       specfem::element::dimension_tag::dim3, false>;
 
 public:
+  /// @brief Selects geometry-only or Cowling coefficient loads.
+  static constexpr auto gravity = Gravity;
+
   /**
    * @brief Dimension tag for 3D specialization.
    */
@@ -189,9 +197,8 @@ public:
   conforming_interface(const scalar_type<type_real> &face_factor_,
                        const vector_type<type_real, 3> &face_normal_,
                        type_real pressure_density_, type_real gravity_factor_)
-    requires(InterfaceTag ==
-             specfem::element_coupling::interface_tag::elastic_acoustic)
-      : CowlingCoefficients<InterfaceTag>{ pressure_density_, gravity_factor_ },
+    requires(Gravity == ConformingGravity::cowling)
+      : CowlingCoefficients<Gravity>{ pressure_density_, gravity_factor_ },
         face_factor(face_factor_), face_normal(face_normal_) {}
 
   /**
