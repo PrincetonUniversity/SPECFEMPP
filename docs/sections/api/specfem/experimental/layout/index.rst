@@ -433,8 +433,8 @@ span.
 
 Every valid subview coordinate corresponds to exactly one valid parent
 coordinate with the same offset. ``valid`` checks the subview's envelope, then
-the range restrictions, then the parent's own ``valid`` at the corresponding
-coordinate. Holes, disabled domains and earlier range restrictions of the
+the range restrictions, then the restrictions of every earlier level at the
+corresponding coordinate. Holes, disabled domains and earlier range restrictions of the
 parent therefore carry over, including through ``permute``, ``group`` and
 ``ungroup`` in either order. ``offset`` adds no work beyond the subview's own
 descriptor in release builds.
@@ -515,9 +515,8 @@ smaller of its descriptor span and its parent's span. This permits views of
 exact-capacity storage even when a tile envelope extends beyond that storage.
 
 Offset queries use the flattened descriptor without walking parent mappings
-in release builds. Validity checks visit each operation in the chain. Each
-operation stores its parent by value. Views retain backing ownership and
-constness through the shared rebind operation.
+in release builds. Validity checks visit each operation in the chain. Views
+retain backing ownership and constness through the shared rebind operation.
 
 Type-detectable invalid requests fail compilation. Debug builds diagnose
 runtime zero sizes, nested non-divisors, arithmetic overflow, and invalid
@@ -526,6 +525,41 @@ release builds. Tile counts use checked ceiling division without adding the
 size to the extent.
 
 .. doxygenfunction:: specfem::experimental::layout::tile
+
+Mapping size
+------------
+
+Kernels capture views by value, so a derived mapping stores no copy of its
+parent. It stores one descriptor (shape, strides, displacement and enabled
+flag), at most one ``std::size_t`` span, and the data each earlier level needs
+to reject its holes:
+
+* ``permute``, ``group`` and ``ungroup`` store nothing.
+* ``tile`` stores the runtime leaves of its parent's shape, which identify the
+  overhang of a partial last tile. It stores no tile sizes.
+* ``subview`` stores the runtime leaves of its parent's shape and its runtime
+  selector values.
+* The first transformation of a root layout with logical bounds, such as a
+  domain layout, stores the bounds. A root layout without bounds adds nothing.
+  A named mapping that derives from a ``Layout`` and declares it as
+  ``layout_type``, such as ``specfem::datatype::DomainLayout``, counts as that
+  ``Layout``. Any other root mapping, including another type derived from
+  ``Layout``, is stored whole, because it can define its own ``valid``.
+
+The first tile or subview, or the first transformation of a root mapping that
+is not a ``Layout``, stores the required span. Later levels update it. Static
+leaves store nothing. ``extent<I>()`` walks the same stored data back to the
+root, so logical extents cost no storage.
+
+A chain of reorganizations of a root layout therefore has the size of that
+layout. After the first transformation of a root, a reorganization adds no
+stored state. Its ``sizeof`` can still change when it reorders runtime leaves
+of different widths, such as ``int`` and ``std::size_t``, because the
+descriptor's padding changes. For example, a ``(2, 3)`` layout with ``int``
+leaves is 20 bytes with GCC, and stays 20 bytes after ``permute``, ``group``
+and ``ungroup``. Tiling a ``(7, 3)`` layout by four, permuting, taking a
+subview and permuting again gives 72, 72, 112 and 112 bytes. Derived mappings
+are not default-constructible.
 
 Managed storage
 ---------------

@@ -375,14 +375,169 @@ expand_coordinate(const Shape &shape, const Coordinate &coord) {
   }
 }
 
-template <typename Parent, typename Descriptor, typename Transport>
+// A derived mapping keeps one descriptor for shape, strides, displacement and
+// offsets. Validity needs more: every level that can reject a coordinate inside
+// its envelope keeps the data to recognize those holes. The steps below hold
+// only that data, so a mapping never stores a copy of its parent.
+//
+// A step maps a coordinate one level back toward the root. Its back() takes the
+// shape and the expanded coordinate at its level, returns the parent's shape
+// and coordinate, and clears ok to reject a hole. Every step guarantees that an
+// accepted coordinate lands inside the parent's envelope, so the walk never
+// checks envelope bounds again. A new transformation must document how it meets
+// this contract.
+
+template <typename Shape, typename Coordinate> struct Level {
+  Shape shape;
+  Coordinate coordinate;
+};
+
+template <typename Shape, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr Level<Shape, Coordinate>
+make_level(const Shape &shape, const Coordinate &coordinate) {
+  return { shape, coordinate };
+}
+
+// Logical extent of mode I at step level K, walking toward the root. A step
+// either maps the mode to a parent mode, ends the walk with a value it knows,
+// or reports the envelope extent at its own level.
+template <std::size_t I, std::size_t K, typename Steps, typename Shape>
+KOKKOS_INLINE_FUNCTION constexpr auto walk_extent(const Steps &steps,
+                                                  const Shape &shape);
+
+// Permute, group and ungroup are bijections between envelopes. Their inverse
+// depends only on the parent shape's type, so the step stores nothing.
+template <typename Operation, typename ParentShape> struct ReorganizationStep {
+  template <typename Shape, typename Coordinate>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  back(const Shape &shape, const Coordinate &coord, bool &) const {
+    return make_level(Operation::backward(ParentShape{}, shape),
+                      Operation::backward(ParentShape{}, coord));
+  }
+  template <std::size_t I, std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION constexpr auto extent(const Steps &steps,
+                                               const Shape &shape) const {
+    constexpr std::size_t source =
+        ModeSource<Operation>::template value<I, ParentShape>();
+    if constexpr (source == no_parent_mode) {
+      return layout_impl::extent(layout::get<I>(shape));
+    } else {
+      return walk_extent<source, K + 1>(
+          steps, Operation::backward(ParentShape{}, shape));
+    }
+  }
+};
+
+// Root steps check the root level and map nothing further.
+template <typename Bounds> struct LogicalBoundsStep {
+  Bounds bounds;
+  template <typename Shape, typename Coordinate>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  back(const Shape &shape, const Coordinate &coord, bool &ok) const {
+    ok = ok && logical_contains(shape, bounds, coord);
+    return make_level(shape, coord);
+  }
+  template <std::size_t I, std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION constexpr auto extent(const Steps &,
+                                               const Shape &) const {
+    return tuple_get<I>(bounds);
+  }
+};
+
+// A root that is not exactly a Layout defines its own validity, so it is the
+// only step that keeps a full copy.
+template <typename Root> struct MappingStep {
+  Root root;
+  template <typename Shape, typename Coordinate>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  back(const Shape &shape, const Coordinate &coord, bool &ok) const {
+    ok = ok && root.valid(coord);
+    return make_level(shape, coord);
+  }
+  template <std::size_t I, std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION constexpr auto extent(const Steps &,
+                                               const Shape &) const {
+    return mapping_extent<I>(root);
+  }
+};
+
+// Walk the steps from the derived mapping toward the root. Each level expands
+// scalar subtrees with its own shape first, because a subview or tile step can
+// return a scalar for a node that is nested at the parent level.
+template <std::size_t I, typename Steps, typename Shape, typename Coordinate>
+KOKKOS_INLINE_FUNCTION constexpr bool
+walk_steps(const Steps &steps, const Shape &shape, const Coordinate &coord) {
+  if constexpr (I == TupleTraits<Steps>::rank) {
+    return true;
+  } else {
+    bool ok = true;
+    const auto parent =
+        tuple_get<I>(steps).back(shape, expand_coordinate(shape, coord), ok);
+    return ok && walk_steps<I + 1>(steps, parent.shape, parent.coordinate);
+  }
+}
+
+// A walk that runs past the last step reached a root without logical bounds,
+// whose extents are its envelope extents.
+template <std::size_t I, std::size_t K, typename Steps, typename Shape>
+KOKKOS_INLINE_FUNCTION constexpr auto walk_extent(const Steps &steps,
+                                                  const Shape &shape) {
+  if constexpr (K == TupleTraits<Steps>::rank) {
+    return layout_impl::extent(layout::get<I>(shape));
+  } else {
+    return tuple_get<K>(steps).template extent<I, K>(steps, shape);
+  }
+}
+
+// A required span that cannot be recomputed from the descriptor is stored. In
+// the descriptor state it equals the descriptor's span; in the required state
+// it is stored.
+enum class SpanState { descriptor, required };
+
+// How a transformation's required span relates to its parent's: unchanged
+// offsets (same), the parent's span (parent), or the smaller of the
+// descriptor's span and the parent's (bounded).
+enum class SpanRule { same, parent, bounded };
+
+KOKKOS_INLINE_FUNCTION constexpr SpanState next_span_state(SpanState parent,
+                                                           SpanRule rule) {
+  return rule == SpanRule::same ? parent : SpanState::required;
+}
+
+template <SpanState State> struct Spans {
+  template <typename Descriptor>
+  KOKKOS_INLINE_FUNCTION constexpr std::size_t
+  required(const Descriptor &descriptor) const {
+    return descriptor.required_span_size();
+  }
+};
+
+template <> struct Spans<SpanState::required> {
+  std::size_t required_span = 0;
+  template <typename Descriptor>
+  KOKKOS_INLINE_FUNCTION constexpr std::size_t
+  required(const Descriptor &) const {
+    return required_span;
+  }
+};
+
+/**
+ * @brief Mapping produced by every transformation.
+ *
+ * Shape, strides, displacement, emptiness and offsets come from the
+ * descriptor. valid() checks the descriptor's envelope, then walks the steps;
+ * extent() walks them too, so no logical extent is stored.
+ * Kind supplies the debug message for an invalid offset() and the span rule.
+ * The type is not default-constructible, as before.
+ */
+template <typename Descriptor, typename Steps, SpanState State, typename Kind>
 class DerivedMapping {
 public:
   static constexpr bool is_transformed = true;
-  KOKKOS_INLINE_FUNCTION constexpr DerivedMapping(Parent parent,
-                                                  Descriptor descriptor,
-                                                  Transport transport = {})
-      : parent_(parent), descriptor_(descriptor), transport_(transport) {}
+  KOKKOS_INLINE_FUNCTION constexpr DerivedMapping(Descriptor descriptor,
+                                                  Steps steps,
+                                                  Spans<State> spans)
+      : descriptor_(descriptor), steps_(steps), spans_(spans) {}
   KOKKOS_INLINE_FUNCTION static constexpr std::size_t rank() {
     return Descriptor::rank();
   }
@@ -395,11 +550,11 @@ public:
   KOKKOS_INLINE_FUNCTION constexpr auto displacement() const {
     return descriptor_.displacement();
   }
-  // Logical extent: the parent's logical extent where the transformation keeps
-  // the mode's scalar linearization, otherwise the envelope extent.
+  // Logical extent: the root's logical extent where every step keeps the
+  // mode's scalar order, otherwise the envelope extent where the order changes.
   template <std::size_t I>
   KOKKOS_INLINE_FUNCTION constexpr auto extent() const {
-    return transport_.template extent<I>(parent_, descriptor_);
+    return walk_extent<I, 0>(steps_, descriptor_.shape());
   }
   KOKKOS_INLINE_FUNCTION constexpr std::size_t extent(std::size_t axis) const {
     return runtime_extent(*this, axis);
@@ -407,63 +562,152 @@ public:
   KOKKOS_INLINE_FUNCTION constexpr auto envelope_size() const {
     return descriptor_.envelope_size();
   }
+  // Every transformation passes its parent's emptiness into the descriptor.
   KOKKOS_INLINE_FUNCTION constexpr bool empty() const {
-    return parent_.empty() || descriptor_.empty();
+    return descriptor_.empty();
   }
   KOKKOS_INLINE_FUNCTION constexpr std::size_t required_span_size() const {
-    return transport_.span(parent_, descriptor_);
+    return spans_.required(descriptor_);
   }
   template <typename Coordinate>
   KOKKOS_INLINE_FUNCTION constexpr bool valid(const Coordinate &coord) const {
-    if (!descriptor_.valid(coord)) {
-      return false;
-    }
-    bool ok = true;
-    const auto back = transport_.back(shape(), parent_.shape(),
-                                      expand_coordinate(shape(), coord), ok);
-    return ok && parent_.valid(back);
+    return descriptor_.valid(coord) && walk_steps<0>(steps_, shape(), coord);
   }
   // Same return type as Layout::offset, so fully static offsets stay constants.
   template <typename Coordinate>
   KOKKOS_INLINE_FUNCTION constexpr auto offset(const Coordinate &coord) const {
     if (checks_enabled()) {
-      require(valid(coord), Transport::message());
+      require(valid(coord), Kind::message());
     }
     return descriptor_.offset(coord);
   }
 
 private:
-  Parent parent_;
+  friend struct DerivedAccess;
   Descriptor descriptor_;
-  Transport transport_;
+  [[no_unique_address]] Steps steps_;
+  [[no_unique_address]] Spans<State> spans_;
 };
 
-template <typename Operation> struct ReorganizationTransport {
+template <typename T> struct DerivedTraits {
+  static constexpr bool is_derived = false;
+};
+template <typename Descriptor, typename Steps, SpanState State, typename Kind>
+struct DerivedTraits<DerivedMapping<Descriptor, Steps, State, Kind>> {
+  static constexpr bool is_derived = true;
+  static constexpr SpanState span_state = State;
+};
+template <typename T>
+inline constexpr bool is_derived_v = DerivedTraits<T>::is_derived;
+
+template <typename T> inline constexpr bool is_exact_layout_v = false;
+template <typename Shape, typename Strides, typename Displacement,
+          typename Bounds>
+inline constexpr bool
+    is_exact_layout_v<layout::Layout<Shape, Strides, Displacement, Bounds>> =
+        true;
+
+// A layout root is an exact Layout specialization, or a named mapping that
+// derives from one and declares it as layout_type, promising that it adds no
+// state and no validity of its own. Any other type derived from Layout may
+// override valid(), so it is kept whole.
+template <typename T> KOKKOS_INLINE_FUNCTION constexpr bool layout_root() {
+  if constexpr (is_exact_layout_v<T>) {
+    return true;
+  } else if constexpr (requires { typename T::layout_type; }) {
+    return is_exact_layout_v<typename T::layout_type> &&
+           std::is_base_of_v<typename T::layout_type, T> &&
+           sizeof(T) == sizeof(typename T::layout_type);
+  } else {
+    return false;
+  }
+}
+
+template <typename T>
+inline constexpr bool is_layout_v = layout_root<std::remove_cv_t<T>>();
+
+struct DerivedAccess {
+  template <typename Descriptor, typename Steps, SpanState State, typename Kind>
+  KOKKOS_INLINE_FUNCTION static constexpr const Steps &
+  steps(const DerivedMapping<Descriptor, Steps, State, Kind> &mapping) {
+    return mapping.steps_;
+  }
+};
+
+template <typename Parent>
+KOKKOS_INLINE_FUNCTION constexpr SpanState parent_span_state() {
+  if constexpr (is_derived_v<Parent>) {
+    return DerivedTraits<Parent>::span_state;
+  } else if constexpr (is_layout_v<Parent>) {
+    return SpanState::descriptor;
+  } else {
+    return SpanState::required;
+  }
+}
+
+template <typename Parent, std::size_t... I>
+KOKKOS_INLINE_FUNCTION constexpr auto
+logical_bounds(const Parent &parent, std::index_sequence<I...>) {
+  return tuple_make(parent.template extent<I>()...);
+}
+
+// The steps a parent passes on: its own steps if it is derived, nothing for a
+// layout without logical bounds, its bounds for a domain layout, or a copy of
+// any other mapping.
+template <typename Parent>
+KOKKOS_INLINE_FUNCTION constexpr auto inherited_steps(const Parent &parent) {
+  if constexpr (is_derived_v<Parent>) {
+    return DerivedAccess::steps(parent);
+  } else if constexpr (is_layout_v<Parent>) {
+    if constexpr (std::is_void_v<typename Parent::logical_bounds_type>) {
+      return Tuple<>{};
+    } else {
+      const auto bounds =
+          logical_bounds(parent, std::make_index_sequence<Parent::rank()>{});
+      return tuple_make(
+          LogicalBoundsStep<std::remove_cvref_t<decltype(bounds)>>{ bounds });
+    }
+  } else {
+    return tuple_make(MappingStep<Parent>{ parent });
+  }
+}
+
+template <SpanState State, typename Parent, typename Descriptor>
+KOKKOS_INLINE_FUNCTION constexpr Spans<State>
+make_spans(const Parent &parent, const Descriptor &descriptor, SpanRule rule) {
+  if constexpr (State == SpanState::descriptor) {
+    return {};
+  } else {
+    const std::size_t parent_span = parent.required_span_size();
+    const std::size_t required =
+        rule == SpanRule::bounded
+            ? Kokkos::min(descriptor.required_span_size(), parent_span)
+            : parent_span;
+    return { required };
+  }
+}
+
+// The only construction path for derived mappings. A transformation supplies
+// its full descriptor (shape, strides, displacement and enabled flag, which
+// must include the parent's emptiness) and its step. Kind supplies the span
+// rule and the debug message.
+template <typename Kind, typename Parent, typename Descriptor, typename Step>
+KOKKOS_INLINE_FUNCTION constexpr auto
+derive_mapping(const Parent &parent, const Descriptor &descriptor,
+               const Step &step) {
+  const auto steps = tuple_prepend(step, inherited_steps(parent));
+  constexpr SpanState state =
+      next_span_state(parent_span_state<Parent>(), Kind::span_rule);
+  return DerivedMapping<Descriptor, std::remove_cvref_t<decltype(steps)>, state,
+                        Kind>(
+      descriptor, steps,
+      make_spans<state>(parent, descriptor, Kind::span_rule));
+}
+
+struct ReorganizationKind {
+  static constexpr SpanRule span_rule = SpanRule::same;
   KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
     return "layout transformed coordinate out of bounds";
-  }
-  template <typename Parent, typename Descriptor>
-  KOKKOS_INLINE_FUNCTION constexpr auto span(const Parent &parent,
-                                             const Descriptor &) const {
-    return parent.required_span_size();
-  }
-  template <std::size_t I, typename Parent, typename Descriptor>
-  KOKKOS_INLINE_FUNCTION constexpr auto
-  extent(const Parent &parent, const Descriptor &descriptor) const {
-    using parent_shape = std::remove_cvref_t<decltype(parent.shape())>;
-    constexpr std::size_t source =
-        ModeSource<Operation>::template value<I, parent_shape>();
-    if constexpr (source == no_parent_mode) {
-      return descriptor.template extent<I>();
-    } else {
-      return mapping_extent<source>(parent);
-    }
-  }
-  template <typename Shape, typename ParentShape, typename Coordinate>
-  KOKKOS_INLINE_FUNCTION constexpr auto
-  back(const Shape &, const ParentShape &parent, const Coordinate &coord,
-       bool &) const {
-    return Operation::backward(parent, coord);
   }
 };
 
@@ -491,9 +735,9 @@ template <typename Operation> struct Reorganization {
         LayoutAccess::derive(Operation::forward(parent.shape()),
                              Operation::forward(parent.strides()),
                              !parent.empty(), parent.displacement());
-    return DerivedMapping<Parent, std::remove_cvref_t<decltype(descriptor)>,
-                          ReorganizationTransport<Operation>>(parent,
-                                                              descriptor);
+    using parent_shape = std::remove_cvref_t<decltype(parent.shape())>;
+    return derive_mapping<ReorganizationKind>(
+        parent, descriptor, ReorganizationStep<Operation, parent_shape>{});
   }
 };
 

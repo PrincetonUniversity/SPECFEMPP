@@ -201,34 +201,38 @@ KOKKOS_INLINE_FUNCTION constexpr bool tile_pads_inside() {
   }
 }
 
-template <typename Selectors> struct TileTransport {
-  Selectors selectors;
-  KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
-    return "layout tile coordinate out of bounds";
-  }
-  template <typename Parent, typename Descriptor>
-  KOKKOS_INLINE_FUNCTION constexpr auto span(const Parent &parent,
-                                             const Descriptor &) const {
-    return parent.required_span_size();
+// Stores the parent's shape: tile sizes come from the carried shape, and only
+// the parent's leaf extents identify the overhang of a partial last tile. The
+// selector values are not needed, so the step keeps only their types. A leaf
+// tile rejects the overhang and a nested tile is exact, so an accepted
+// coordinate lies inside the parent's envelope.
+template <typename Selectors, typename ParentShape> struct TileStep {
+  ParentShape parent_shape;
+  template <typename Shape, typename Coordinate>
+  KOKKOS_INLINE_FUNCTION constexpr auto
+  back(const Shape &shape, const Coordinate &coord, bool &ok) const {
+    return make_level(parent_shape,
+                      tile_back(shape, parent_shape, Selectors{}, coord, ok));
   }
   // A mode keeps its parent's logical extent unless a split may leave padding
   // before its last scalar; then it reports its envelope.
-  template <std::size_t I, typename Parent, typename Descriptor>
-  KOKKOS_INLINE_FUNCTION constexpr auto
-  extent(const Parent &parent, const Descriptor &descriptor) const {
-    using mode = std::remove_cvref_t<decltype(layout::get<I>(parent.shape()))>;
-    using selector = std::remove_cvref_t<decltype(layout::get<I>(selectors))>;
+  template <std::size_t I, std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION constexpr auto extent(const Steps &steps,
+                                               const Shape &shape) const {
+    using mode = std::remove_cvref_t<tuple_element_t<I, ParentShape>>;
+    using selector = std::remove_cvref_t<tuple_element_t<I, Selectors>>;
     if constexpr (tile_pads_inside<mode, selector, true>()) {
-      return layout_impl::extent(layout::get<I>(descriptor.shape()));
+      return layout_impl::extent(layout::get<I>(shape));
     } else {
-      return mapping_extent<I>(parent);
+      return walk_extent<I, K + 1>(steps, parent_shape);
     }
   }
-  template <typename Shape, typename ParentShape, typename Coordinate>
-  KOKKOS_INLINE_FUNCTION constexpr auto
-  back(const Shape &shape, const ParentShape &parent, const Coordinate &coord,
-       bool &ok) const {
-    return tile_back(shape, parent, selectors, coord, ok);
+};
+
+struct TileKind {
+  static constexpr SpanRule span_rule = SpanRule::parent;
+  KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
+    return "layout tile coordinate out of bounds";
   }
 };
 
@@ -246,9 +250,10 @@ template <typename Selectors> struct Tiling {
       const auto descriptor =
           LayoutAccess::derive(selected.shape, selected.strides,
                                !parent.empty(), parent.displacement());
-      return DerivedMapping<Parent, std::remove_cvref_t<decltype(descriptor)>,
-                            TileTransport<Selectors>>(parent, descriptor,
-                                                      { selectors });
+      using parent_shape = std::remove_cvref_t<decltype(parent.shape())>;
+      return derive_mapping<TileKind>(
+          parent, descriptor,
+          TileStep<Selectors, parent_shape>{ parent.shape() });
     }
   }
 };
