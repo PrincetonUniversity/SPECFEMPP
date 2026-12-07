@@ -7,6 +7,7 @@
 #include "specfem/assembly/element_intersections.hpp"
 #include "specfem/assembly/field_derivative_storage.hpp"
 #include "specfem/assembly/fields.hpp"
+#include "specfem/assembly/gravity.hpp"
 #include "specfem/assembly/info.hpp"
 #include "specfem/assembly/injection_surface.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
@@ -86,6 +87,9 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
    * @brief Attenuation properties for the mesh at every quadrature point
    */
   specfem::assembly::Attenuation<dimension_tag> attenuation;
+
+  /// @brief Setup-only gravity precompute for gravity-enabled Globe meshes.
+  specfem::assembly::Gravity<dimension_tag> gravity;
 
   /**
    * @brief Material properties for the mesh at every quadrature point
