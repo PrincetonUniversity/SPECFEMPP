@@ -8,6 +8,16 @@ demonstrates how to setup forward and adjoint simulations to compute the banana
 donut kernels. We will reproduce the results from Fig 9 of `Tromp et al. 2005
 <https://doi.org/10.1111/j.1365-246X.2004.02453.x>`_.
 
+.. note::
+
+    All input files of this example can be copy and pasted from the code blocks
+    below, or you can download a zip file containing all the files needed to
+    run it.
+
+    .. download-folder:: /../benchmarks/src/dim2/Tromp_2005
+        :filename: Tromp_2005.zip
+        :text: the input files for this example
+
 Setting up the workspace
 ------------------------
 
@@ -47,13 +57,14 @@ artifacts.
     mkdir -p OUTPUT_FILES/seismograms
     mkdir -p OUTPUT_FILES/kernels
     mkdir -p OUTPUT_FILES/adjoint_sources
+    mkdir -p OUTPUT_FILES/figures
 
     touch forward_config.yaml
     touch forward_sources.yaml
     touch adjoint_config.yaml
     touch adjoint_sources.yaml
     touch topography_file.dat
-    touch Par_File
+    touch Par_file
 
 Setting up the forward simulation
 ---------------------------------
@@ -66,12 +77,12 @@ velocity, and then run the forward simulation.
 Setting up the Mesh
 ~~~~~~~~~~~~~~~~~~~
 
-.. literalinclude:: Par_file
+.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/Par_file
     :caption: Par_file
     :language: bash
 
 
-.. literalinclude:: topography_file.dat
+.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/topography_file.dat
     :caption: topography_file.dat
     :language: bash
 
@@ -80,7 +91,7 @@ With the above input files, we can run the mesher to generate the mesh database.
 
 .. code:: bash
 
-    xmeshfem2D -p Par_File
+    xmeshfem2D -p Par_file
 
 
 Running the forward simulation
@@ -89,10 +100,10 @@ Running the forward simulation
 Now that we have the mesh database, we can run the forward simulation. Lets set
 up the runtime behaviour of the solver using the following input file.
 
-.. literalinclude:: forward_config.yaml
+.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_config.yaml
     :language: yaml
     :caption: forward_config.yaml
-    :emphasize-lines: 27-36,38-43
+    :emphasize-lines: 27-37,39-44
 
 
 There are several few critical parameters within the input file that we need to
@@ -112,19 +123,19 @@ pay attention to:
    To store the wavefield at the last time step, we need to set the following
    parameters in the input file:
 
-   .. literalinclude:: forward_config.yaml
+   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_config.yaml
        :language: yaml
        :caption: forward_config.yaml
        :linenos:
        :lineno-match:
        :start-at: writer:
-       :end-at: OUTPUT_FILES
+       :end-at: for-adjoint-simulations
 
 #. Saving the synthetics: We need to save the synthetics at the receiver
    locations. It is import that we save the synthetics in ASCII format for
    displacement seismograms.
 
-   .. literalinclude:: forward_config.yaml
+   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_config.yaml
        :language: yaml
        :caption: forward_config.yaml
        :linenos:
@@ -134,7 +145,7 @@ pay attention to:
 
 #. Lastly we define the source:
 
-   .. literalinclude:: forward_sources.yaml
+   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_sources.yaml
        :language: yaml
        :caption: forward_sources.yaml
 
@@ -195,7 +206,7 @@ the following changes:
 
 #. The adjoint sources are added to the sources file.
 
-   .. literalinclude:: adjoint_sources.yaml
+   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_sources.yaml
        :language: yaml
        :caption: adjoint_sources.yaml
        :emphasize-lines: 27-28
@@ -205,7 +216,7 @@ the following changes:
    format. Where the ``BXX`` is the X-component of the adjoint source and ``BXZ``
    is the Z-component of the adjoint source.
 
-   .. literalinclude:: adjoint_sources.yaml
+   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_sources.yaml
        :language: yaml
        :caption: adjoint_sources.yaml
        :start-at: X-component
@@ -213,7 +224,7 @@ the following changes:
 
 #. Set up the configuration file for the adjoint simulation.
 
-   .. literalinclude:: adjoint_config.yaml
+   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_config.yaml
        :language: yaml
        :caption: adjoint_config.yaml
        :emphasize-lines: 27-37
@@ -226,7 +237,7 @@ the following changes:
    during the forward simulation and a ``writer`` section defining where the
    kernels are to be stored.
 
-   .. literalinclude:: adjoint_config.yaml
+   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_config.yaml
        :language: yaml
        :caption: adjoint_config.yaml
        :linenos:
@@ -251,11 +262,13 @@ draws two figures: the kernels SPECFEM++ computes (``plot_kernels``), and, for
 comparison with the paper, the same kernels in the old formulation
 (``plot_old_formulation``, see the addendum).
 
-.. literalinclude:: plot.py
+.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/plot.py
     :language: python
 
+Running ``python plot.py`` writes the figures to ``OUTPUT_FILES/figures``.
 
-.. figure:: Kernels.png
+
+.. figure:: /../benchmarks/src/dim2/Tromp_2005/Reference_Kernels/Kernels.png
     :alt: Kernels
     :width: 800
     :align: center
@@ -325,7 +338,7 @@ of the plotting script (:math:`\kappa = \lambda + \mu`):
     \qquad
     K_{\rho'}^{\mathrm{old}} = K_\rho + K_\kappa + K_\mu^{\mathrm{old}} .
 
-.. figure:: Kernels_OLD_FORMULATION.png
+.. figure:: /../benchmarks/src/dim2/Tromp_2005/Reference_Kernels/Kernels_OLD_FORMULATION.png
     :alt: Kernels computed with the old constants
     :width: 800
     :align: center
