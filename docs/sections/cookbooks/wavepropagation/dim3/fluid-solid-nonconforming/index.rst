@@ -75,8 +75,6 @@ We first start by generating an external mesh from our topography. As opposed to
     All cookbook files can be copy and pasted from the code blocks below, or you
     can download a zip file containing all the files needed to run this example.
 
-    An executable ``run.sh`` was provided that includes all of the commands in this cookbook.
-
     .. download-folder:: parameter_files
         :filename: fluid-solid-nonconforming-3d.zip
         :text: Fluid-Solid Nonconforming 3D cookbook
