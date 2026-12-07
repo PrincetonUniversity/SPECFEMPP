@@ -1,13 +1,12 @@
 #pragma once
 
-#include "seismogram_writer.hpp"
-#include "specfem/assembly/receivers/impl/receiver_iterator.hpp"
 #include "specfem/datetime.hpp"
 #include "specfem/element/tags.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/enums/wavefield.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/mpi.hpp"
+#include "specfem/seismogram/channel_generator.hpp"
 #include "specfem/setup.hpp"
 #include <algorithm>
 #include <array>
@@ -21,7 +20,7 @@
 #include <vector>
 
 namespace specfem {
-namespace io {
+namespace seismogram {
 namespace impl {
 
 // ---------------------------------------------------------------------------
@@ -138,6 +137,7 @@ inline void fill_text_field(char *dst, std::string_view sv, int len) noexcept {
  * @param orientation   Component (CMPAZ, CMPINC) in degrees.
  * @param idep          SAC dependent-variable type code → IDEP.
  * @param samples       Single-component seismogram samples.
+ * @param reference_time Optional UTC reference time for the SAC header.
  */
 // ---------------------------------------------------------------------------
 inline void write_sac_binary(
@@ -252,6 +252,9 @@ inline void write_sac_binary(
 }
 
 // ---------------------------------------------------------------------------
+template <specfem::enums::seismogram_format Format>
+struct SeismogramFormatWriter;
+
 /**
  * @brief SAC binary specialization of SeismogramFormatWriter.
  *
@@ -351,5 +354,5 @@ struct SeismogramFormatWriter<specfem::enums::seismogram_format::sac> {
 };
 
 } // namespace impl
-} // namespace io
+} // namespace seismogram
 } // namespace specfem

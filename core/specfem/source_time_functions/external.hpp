@@ -13,7 +13,7 @@ namespace source_time_functions {
  * @brief External source time function loaded from file
  *
  * Allows users to define custom source time functions by reading from
- * external files in various formats (ASCII, HDF5, etc.).
+ * ASCII component files.
  */
 class external : public stf {
 public:

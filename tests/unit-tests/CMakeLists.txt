@@ -61,6 +61,7 @@ specfem_add_test_data(
   io
   mesh
   policies
+  seismogram
 )
 
 # Data subdirectories for test provenance

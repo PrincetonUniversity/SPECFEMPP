@@ -1,28 +1,28 @@
 #include "specfem/element/tags.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/enums/wavefield.hpp"
-#include "specfem/io/seismogram/impl/ascii.hpp"
-#include "specfem/io/seismogram/impl/channel_generator.hpp"
-#include "specfem/io/seismogram/impl/sac.hpp"
-#include "specfem/io/seismogram/impl/seismogram_writer.hpp"
 #include "specfem/program/context.hpp"
+#include "specfem/runtime_configuration/writer/seismogram.hpp"
+#include "specfem/seismogram.hpp"
 #include "specfem/setup.hpp"
 #include "specfem/utilities.hpp"
 #include "test_macros.hpp"
 #include <array>
 #include <cmath>
-#include <cstring>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <limits>
 #include <map>
+#include <memory>
 #include <span>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
-namespace {
+namespace seismogram_test_impl {
 
 struct MockSeismogramEntry {
   double time;
@@ -194,32 +194,38 @@ bool compare_files(const std::string &p1, const std::string &p2,
   return true;
 }
 
-} // namespace
-
-class SeismogramWriterReferenceTest : public ::testing::Test {
+class SeismogramWriterEnvironment : public ::testing::Environment {
 public:
-  static void SetUpTestSuite() {
+  void SetUp() override {
     context_ =
         std::make_unique<specfem::program::Context>(std::vector<std::string>{});
   }
 
-  static void TearDownTestSuite() { context_.reset(); }
+  void TearDown() override { context_.reset(); }
 
-protected:
-  const std::string kOutDir = ".";
-
-  void TearDown() override {
-    // keeping files for inspection
-  }
-
-  void track(const std::string &path) { created_files_.push_back(path); }
-
-  std::vector<std::string> created_files_;
-  static std::unique_ptr<specfem::program::Context> context_;
+private:
+  std::unique_ptr<specfem::program::Context> context_;
 };
 
-std::unique_ptr<specfem::program::Context>
-    SeismogramWriterReferenceTest::context_ = nullptr;
+class SeismogramWriterReferenceTest : public ::testing::Test {
+protected:
+  void SetUp() override {
+    const auto *test = ::testing::UnitTest::GetInstance()->current_test_info();
+    output_folder = std::filesystem::path("seismogram_writer_output") /
+                    test->test_suite_name() / test->name();
+    std::filesystem::remove_all(output_folder);
+    std::filesystem::create_directories(output_folder);
+    kOutDir = output_folder.string();
+  }
+
+  void TearDown() override {
+    std::error_code error;
+    std::filesystem::remove_all(output_folder, error);
+  }
+
+  std::string kOutDir;
+  std::filesystem::path output_folder;
+};
 
 TEST_F(SeismogramWriterReferenceTest, AsciiMatchesReference) {
   const int npts = 5;
@@ -232,10 +238,10 @@ TEST_F(SeismogramWriterReferenceTest, AsciiMatchesReference) {
                            specfem::enums::wavefield::displacement,
                            make_sinusoidal_seismogram(npts, dt, 1.0, 2));
 
-  specfem::io::impl::ChannelGenerator gen(dt);
-  specfem::io::impl::SeismogramFormatWriter<
-      specfem::enums::seismogram_format::ascii>::write(receivers.stations(),
-                                                       receivers, gen, kOutDir);
+  specfem::seismogram::ChannelGenerator gen(dt);
+  specfem::seismogram::write_seismogram<
+      specfem::enums::seismogram_format::ascii>(receivers.stations(), receivers,
+                                                gen, kOutDir);
 
   constexpr std::array<char, 2> kDim2 = { 'X', 'Z' };
   const auto files = gen.get_station_filenames(
@@ -243,13 +249,12 @@ TEST_F(SeismogramWriterReferenceTest, AsciiMatchesReference) {
       std::span<const char>(kDim2));
 
   const std::vector<std::string> ref_files = {
-    "io/seismogram/data/SY.STA01.S2.BXX.semd",
-    "io/seismogram/data/SY.STA01.S2.BXZ.semd"
+    "seismogram/data/SY.STA01.S2.BXX.semd",
+    "seismogram/data/SY.STA01.S2.BXZ.semd"
   };
 
   for (size_t comp = 0; comp < files.size(); ++comp) {
     const std::string written = kOutDir + "/" + files[comp];
-    track(written);
 
     // For ASCII we compare file contents directly
     EXPECT_TRUE(compare_files(written, ref_files[comp]))
@@ -265,7 +270,7 @@ TEST_F(SeismogramWriterReferenceTest, AsciiRejectsInvalidOutputFolder) {
   receivers.add_seismogram("SY", "INVALID_OUTPUT",
                            specfem::enums::wavefield::displacement,
                            make_sinusoidal_seismogram(2, 0.05, 1.0, 2));
-  specfem::io::impl::ChannelGenerator gen(0.05);
+  specfem::seismogram::ChannelGenerator gen(0.05);
 
   // Avoid permission-based failures, which root can bypass.
   const auto blocked_folder =
@@ -276,9 +281,9 @@ TEST_F(SeismogramWriterReferenceTest, AsciiRejectsInvalidOutputFolder) {
   }
 
   try {
-    specfem::io::impl::
-        SeismogramFormatWriter<specfem::enums::seismogram_format::ascii>::write(
-            receivers.stations(), receivers, gen, blocked_folder.string());
+    specfem::seismogram::write_seismogram<
+        specfem::enums::seismogram_format::ascii>(
+        receivers.stations(), receivers, gen, blocked_folder.string());
     ADD_FAILURE() << "Expected writing beneath a regular file to fail";
   } catch (const std::runtime_error &error) {
     EXPECT_NE(std::string(error.what())
@@ -309,10 +314,10 @@ TEST_F(SeismogramWriterReferenceTest, AsciiRoundTripsTypeReal) {
   receivers.add_seismogram("SY", "STA02",
                            specfem::enums::wavefield::displacement, entries);
 
-  specfem::io::impl::ChannelGenerator gen(dt);
-  specfem::io::impl::SeismogramFormatWriter<
-      specfem::enums::seismogram_format::ascii>::write(receivers.stations(),
-                                                       receivers, gen, kOutDir);
+  specfem::seismogram::ChannelGenerator gen(dt);
+  specfem::seismogram::write_seismogram<
+      specfem::enums::seismogram_format::ascii>(receivers.stations(), receivers,
+                                                gen, kOutDir);
 
   constexpr std::array<char, 2> kDim2 = { 'X', 'Z' };
   const auto files = gen.get_station_filenames(
@@ -322,7 +327,6 @@ TEST_F(SeismogramWriterReferenceTest, AsciiRoundTripsTypeReal) {
 
   for (size_t comp = 0; comp < files.size(); ++comp) {
     const std::string written = kOutDir + "/" + files[comp];
-    track(written);
 
     std::ifstream file(written);
     ASSERT_TRUE(file.is_open()) << "Could not open " << written;
@@ -353,10 +357,9 @@ TEST_F(SeismogramWriterReferenceTest, SacMatchesReference) {
                            specfem::enums::wavefield::displacement,
                            make_sinusoidal_seismogram(npts, dt, 1.0, 2));
 
-  specfem::io::impl::ChannelGenerator gen(dt);
-  specfem::io::impl::SeismogramFormatWriter<
-      specfem::enums::seismogram_format::sac>::write(receivers.stations(),
-                                                     receivers, gen, kOutDir);
+  specfem::seismogram::ChannelGenerator gen(dt);
+  specfem::seismogram::write_seismogram<specfem::enums::seismogram_format::sac>(
+      receivers.stations(), receivers, gen, kOutDir);
 
   constexpr std::array<char, 2> kDim2 = { 'X', 'Z' };
   const auto base_files = gen.get_station_filenames(
@@ -364,8 +367,7 @@ TEST_F(SeismogramWriterReferenceTest, SacMatchesReference) {
       std::span<const char>(kDim2));
 
   const std::vector<std::string> ref_files = {
-    "io/seismogram/data/SY.STA01.S2.BXX.sac",
-    "io/seismogram/data/SY.STA01.S2.BXZ.sac"
+    "seismogram/data/SY.STA01.S2.BXX.sac", "seismogram/data/SY.STA01.S2.BXZ.sac"
   };
 
   for (size_t comp = 0; comp < base_files.size(); ++comp) {
@@ -375,16 +377,10 @@ TEST_F(SeismogramWriterReferenceTest, SacMatchesReference) {
                                   : base_files[comp].substr(0, dot)) +
         ".sac";
     const std::string written = kOutDir + "/" + sac_fname;
-    track(written);
 
-    // We only fail if the reference files exist and do not match, as they may
-    // not be generated yet.
-    std::ifstream ref_f(ref_files[comp]);
-    if (ref_f.good()) {
-      EXPECT_TRUE(compare_files(written, ref_files[comp], true))
-          << "Written file " << written << " does not match reference "
-          << ref_files[comp];
-    }
+    EXPECT_TRUE(compare_files(written, ref_files[comp], true))
+        << "Written file " << written << " does not match reference "
+        << ref_files[comp];
   }
 }
 
@@ -396,7 +392,7 @@ TEST_F(SeismogramWriterReferenceTest, Dim3ChannelOrientationFollowsMesh) {
   };
 
   // UTM-projected mesh -> geographic E/N/Z channels (X->E, Y->N, Z->Z).
-  specfem::io::impl::ChannelGenerator utm_gen(
+  specfem::seismogram::ChannelGenerator utm_gen(
       dt, 1, /*frame=*/specfem::enums::coordinate_frame::geographic);
   const auto utm_files =
       utm_gen.get_station_filenames<specfem::element::dimension_tag::dim3>(
@@ -407,7 +403,7 @@ TEST_F(SeismogramWriterReferenceTest, Dim3ChannelOrientationFollowsMesh) {
   EXPECT_EQ(utm_files, expected_utm);
 
   // Cartesian mesh -> X/Y/Z channels.
-  specfem::io::impl::ChannelGenerator cart_gen(
+  specfem::seismogram::ChannelGenerator cart_gen(
       dt, 1, /*frame=*/specfem::enums::coordinate_frame::cartesian);
   const auto cart_files =
       cart_gen.get_station_filenames<specfem::element::dimension_tag::dim3>(
@@ -418,18 +414,167 @@ TEST_F(SeismogramWriterReferenceTest, Dim3ChannelOrientationFollowsMesh) {
   EXPECT_EQ(cart_files, expected_cart);
 }
 
-TEST(SacOrientation, EastNorthChannelsCarryHorizontalOrientation) {
-  const auto east = specfem::io::impl::orientation_for_channel("BXE");
-  EXPECT_FLOAT_EQ(east.cmpaz, 90.0f);
-  EXPECT_FLOAT_EQ(east.cmpinc, 90.0f);
-  const auto north = specfem::io::impl::orientation_for_channel("BXN");
-  EXPECT_FLOAT_EQ(north.cmpaz, 0.0f);
-  EXPECT_FLOAT_EQ(north.cmpinc, 90.0f);
+TEST_F(SeismogramWriterReferenceTest, SacPreservesTimingAndOrientation) {
+  using specfem::element::dimension_tag;
+  using specfem::enums::coordinate_frame;
+  using specfem::enums::seismogram_format;
+  using specfem::enums::wavefield;
+
+  MockReceivers<dimension_tag::dim3> receivers;
+  receivers.add_station("SY", "STA", { wavefield::displacement });
+  receivers.add_seismogram("SY", "STA", wavefield::displacement,
+                           { { -0.5, { 1, 2, 3 } }, { -0.25, { 4, 5, 6 } } });
+
+  specfem::seismogram::ChannelGenerator gen(0.125, 2,
+                                            coordinate_frame::geographic);
+  const auto utc = specfem::datetime::make(2024, 3, 1, 2, 3, 4.125);
+  specfem::seismogram::write_seismogram<seismogram_format::sac>(
+      receivers.stations(), receivers, gen, kOutDir, utc);
+
+  const std::array<std::string, 3> channels{ "MXE", "MXN", "MXZ" };
+  const std::array<float, 3> azimuths{ 90, 0, 0 };
+  const std::array<float, 3> inclinations{ 90, 90, 0 };
+  for (std::size_t component = 0; component < channels.size(); ++component) {
+    std::ifstream file(output_folder /
+                           ("SY.STA.S3." + channels[component] + ".sac"),
+                       std::ios::binary);
+    std::array<float, 70> floats{};
+    std::array<std::int32_t, 40> integers{};
+    std::array<char, 192> text{};
+    std::array<float, 2> values{};
+    file.read(reinterpret_cast<char *>(floats.data()), sizeof(floats));
+    file.read(reinterpret_cast<char *>(integers.data()), sizeof(integers));
+    file.read(text.data(), text.size());
+    file.read(reinterpret_cast<char *>(values.data()), sizeof(values));
+    ASSERT_TRUE(file);
+    EXPECT_EQ(file.peek(), std::ifstream::traits_type::eof());
+    EXPECT_FLOAT_EQ(floats[0], 0.25f);
+    EXPECT_FLOAT_EQ(floats[5], -0.5f);
+    EXPECT_FLOAT_EQ(floats[6], -0.25f);
+    EXPECT_FLOAT_EQ(floats[57], azimuths[component]);
+    EXPECT_FLOAT_EQ(floats[58], inclinations[component]);
+    EXPECT_EQ(
+        (std::array<std::int32_t, 6>{ integers[0], integers[1], integers[2],
+                                      integers[3], integers[4], integers[5] }),
+        (std::array<std::int32_t, 6>{ 2024, 61, 2, 3, 4, 125 }));
+    EXPECT_EQ(integers[9], 2);
+    EXPECT_EQ(std::string(text.data() + 160, 3), channels[component]);
+    EXPECT_FLOAT_EQ(values[0], 1.0f + component);
+    EXPECT_FLOAT_EQ(values[1], 4.0f + component);
+  }
+}
+
+using Format = specfem::enums::seismogram_format;
+using Ascii = std::integral_constant<Format, Format::ascii>;
+using Sac = std::integral_constant<Format, Format::sac>;
+
+template <typename FormatTag>
+class SeismogramFormatTest : public SeismogramWriterReferenceTest {};
+
+using Formats = ::testing::Types<Ascii, Sac>;
+TYPED_TEST_SUITE(SeismogramFormatTest, Formats);
+
+TYPED_TEST(SeismogramFormatTest, EmptyInputWritesNoFiles) {
+  using specfem::element::dimension_tag;
+  using specfem::enums::wavefield;
+
+  MockReceivers<dimension_tag::dim2> receivers;
+  specfem::seismogram::ChannelGenerator gen(0.05);
+  specfem::seismogram::write_seismogram<TypeParam::value>(
+      receivers.stations(), receivers, gen, this->kOutDir);
+  receivers.add_station("SY", "NO_TYPES", {});
+  receivers.add_station("SY", "NO_SAMPLES", { wavefield::pressure });
+  specfem::seismogram::write_seismogram<TypeParam::value>(
+      receivers.stations(), receivers, gen, this->kOutDir);
+  EXPECT_TRUE(std::filesystem::is_empty(this->output_folder));
+}
+
+TYPED_TEST(SeismogramFormatTest, SingleSampleWritesOneFilePerScalarTrace) {
+  using specfem::element::dimension_tag;
+  using specfem::element::medium_tag;
+  using specfem::enums::wavefield;
+
+  MockReceivers<dimension_tag::dim2> receivers;
+  receivers.add_station("SY", "PRESSURE", { wavefield::pressure });
+  receivers.add_seismogram("SY", "PRESSURE", wavefield::pressure,
+                           { { 0, { 4 } } });
+  receivers.add_station("SY", "SH", { wavefield::displacement });
+  receivers.station_list.back().medium = medium_tag::elastic_sh;
+  receivers.add_seismogram("SY", "SH", wavefield::displacement,
+                           { { 0, { 8 } } });
+  specfem::seismogram::ChannelGenerator gen(0.05);
+  specfem::seismogram::write_seismogram<TypeParam::value>(
+      receivers.stations(), receivers, gen, this->kOutDir);
+
+  std::map<std::string, std::uintmax_t> files;
+  for (const auto &file :
+       std::filesystem::directory_iterator(this->output_folder)) {
+    files.emplace(file.path().filename().string(), file.file_size());
+  }
+  ASSERT_EQ(files.size(), 2);
+  if constexpr (TypeParam::value == Format::ascii) {
+    for (const auto &[filename, expected] :
+         { std::pair{ "SY.PRESSURE.S2.BXP.semp", 4.0 },
+           std::pair{ "SY.SH.S2.BXY.semd", 8.0 } }) {
+      std::ifstream file(this->output_folder / filename);
+      double time, value;
+      ASSERT_TRUE(file >> time >> value);
+      EXPECT_NEAR(time, 0.0, 1e-6);
+      EXPECT_NEAR(value, expected, 1e-6);
+      EXPECT_FALSE(file >> time);
+    }
+  } else {
+    EXPECT_EQ(files["SY.PRESSURE.S2.BXP.sac"], 632 + sizeof(float));
+    EXPECT_EQ(files["SY.SH.S2.BXY.sac"], 632 + sizeof(float));
+  }
+}
+
+TEST_F(SeismogramWriterReferenceTest, AsciiWritesDim3CartesianComponents) {
+  using specfem::element::dimension_tag;
+  using specfem::enums::wavefield;
+
+  MockReceivers<dimension_tag::dim3> receivers;
+  receivers.add_station("SY", "STA", { wavefield::displacement });
+  receivers.add_seismogram("SY", "STA", wavefield::displacement,
+                           { { 0.125, { 1, 2, 3 } } });
+  specfem::seismogram::ChannelGenerator gen(0.05);
+  specfem::seismogram::write_seismogram<Format::ascii>(receivers.stations(),
+                                                       receivers, gen, kOutDir);
+  const std::array<std::string, 3> channels{ "BXX", "BXY", "BXZ" };
+  for (std::size_t component = 0; component < channels.size(); ++component) {
+    std::ifstream file(output_folder /
+                       ("SY.STA.S3." + channels[component] + ".semd"));
+    double time, value;
+    ASSERT_TRUE(file >> time >> value);
+    EXPECT_NEAR(time, 0.125, 1e-6);
+    EXPECT_NEAR(value, 1.0 + component, 1e-6);
+  }
+}
+
+TEST_F(SeismogramWriterReferenceTest, SacRejectsInvalidOutputFolder) {
+  MockReceivers<specfem::element::dimension_tag::dim3> receivers;
+  const auto pressure = specfem::enums::wavefield::pressure;
+  receivers.add_station("SY", "INVALID", { pressure });
+  receivers.add_seismogram("SY", "INVALID", pressure, { { 0, { 1 } } });
+  specfem::seismogram::ChannelGenerator gen(0.05);
+  EXPECT_THROW(specfem::seismogram::write_seismogram<Format::sac>(
+                   receivers.stations(), receivers, gen,
+                   (output_folder / "missing").string()),
+               std::runtime_error);
+}
+
+TEST(SeismogramFactory, RejectsUnsupportedFormats) {
+  for (const auto *format : { "SU", "unknown" }) {
+    specfem::runtime_configuration::seismogram config(format, ".",
+                                                      std::nullopt);
+    EXPECT_THROW(config.instantiate_seismogram_writer(0.05, 0.0, 1),
+                 std::runtime_error);
+  }
 }
 
 TEST(ChannelGeneratorTest, Dim2ScalarSeismogramsWriteSingleYChannel) {
   const double dt = 0.05; // 20 Hz -> band code "B"
-  specfem::io::impl::ChannelGenerator gen(dt);
+  specfem::seismogram::ChannelGenerator gen(dt);
 
   const MockStationInfo sh_station{ "SY",
                                     "STA01",
@@ -460,4 +605,13 @@ TEST(ChannelGeneratorTest, Dim2ScalarSeismogramsWriteSingleYChannel) {
   EXPECT_EQ(gen.get_station_filenames<specfem::element::dimension_tag::dim2>(
                 psv_station, specfem::enums::wavefield::pressure),
             (std::vector<std::string>{ "SY.STA01.S2.BXP.semp" }));
+}
+
+} // namespace seismogram_test_impl
+
+int main(int argc, char **argv) {
+  ::testing::InitGoogleTest(&argc, argv);
+  ::testing::AddGlobalTestEnvironment(
+      new seismogram_test_impl::SeismogramWriterEnvironment);
+  return RUN_ALL_TESTS();
 }

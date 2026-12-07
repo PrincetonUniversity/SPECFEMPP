@@ -44,6 +44,7 @@
     quadrature/index
     receivers/index
     runtime_configuration/index
+    seismogram/index
     simulation/index
     solver/index
     source_time_functions/index

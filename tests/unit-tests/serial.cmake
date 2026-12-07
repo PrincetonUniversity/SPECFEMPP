@@ -498,12 +498,11 @@ specfem_add_test(timing_tests
 )
 
 specfem_add_test(seismogram_writer_tests
-  SOURCES   io/seismogram/seismogram_writer_tests.cpp
-  LIBRARIES specfem::io
-            specfem::enums
-            specfem::element
+  SOURCES   seismogram/seismogram_writer_tests.cpp
+  LIBRARIES specfem::seismogram
+            specfem::runtime_configuration
             specfem::program
-            gtest_main
+            gtest
 )
 
 specfem_add_test(inside_outside_tests
@@ -746,6 +745,12 @@ specfem_add_test(source_class_tests
             source_time_functions
             specfem_environment
             -lpthread -lm
+)
+
+specfem_add_test(external_seismogram_tests
+  SOURCES   source_time_function/external_seismogram_tests.cpp
+  LIBRARIES specfem::source_time_functions
+            gtest
 )
 
 specfem_add_test(source_time_function_tests

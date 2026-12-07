@@ -5,12 +5,11 @@
 #include "specfem/setup.hpp"
 #include "specfem/utilities/errors.hpp"
 #include <array>
-#include <iostream>
 #include <span>
 #include <string>
 #include <vector>
 
-namespace specfem::io::impl {
+namespace specfem::seismogram {
 
 // clang-format off
 /**
@@ -33,7 +32,7 @@ namespace specfem::io::impl {
  * @code
  * // Example: Create a channel generator for a 50 Hz simulation
  * type_real dt = 0.02;  // 50 Hz sampling rate
- * specfem::io::ChannelGenerator generator(dt);
+ * specfem::seismogram::ChannelGenerator generator(dt);
  *
  * // Generate displacement seismogram filenames for a station
  * auto filenames = generator.get_station_filenames(
@@ -184,7 +183,7 @@ public:
    * @return std::string Three-character SEED channel code (e.g., "BXZ", "HXN", "LXP")
    *
    * @code
-   * specfem::io::ChannelGenerator gen(0.05);  // dt=0.05s → Band B
+   * specfem::seismogram::ChannelGenerator gen(0.05);  // dt=0.05s → Band B
    * std::string channel_z = gen.get_channel_code('Z');  // Returns "BXZ"
    * std::string channel_n = gen.get_channel_code('N');  // Returns "BXN"
    * @endcode
@@ -282,4 +281,4 @@ private:
   static std::string compute_band_code(const type_real dt);
 };
 
-} // namespace specfem::io::impl
+} // namespace specfem::seismogram
