@@ -20,6 +20,7 @@ EXCLUDED_NAMES = (
     "__pycache__",
     "*.pyc",
     ".DS_Store",
+    "*.rst",
 )
 
 

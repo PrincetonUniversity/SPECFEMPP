@@ -14,7 +14,7 @@ donut kernels. We will reproduce the results from Fig 9 of `Tromp et al. 2005
     below, or you can download a zip file containing all the files needed to
     run it.
 
-    .. download-folder:: /../benchmarks/src/dim2/Tromp_2005
+    .. download-folder:: .
         :filename: Tromp_2005.zip
         :text: the input files for this example
 
@@ -77,12 +77,12 @@ velocity, and then run the forward simulation.
 Setting up the Mesh
 ~~~~~~~~~~~~~~~~~~~
 
-.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/Par_file
+.. literalinclude:: Par_file
     :caption: Par_file
     :language: bash
 
 
-.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/topography_file.dat
+.. literalinclude:: topography_file.dat
     :caption: topography_file.dat
     :language: bash
 
@@ -100,7 +100,7 @@ Running the forward simulation
 Now that we have the mesh database, we can run the forward simulation. Lets set
 up the runtime behaviour of the solver using the following input file.
 
-.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_config.yaml
+.. literalinclude:: forward_config.yaml
     :language: yaml
     :caption: forward_config.yaml
     :emphasize-lines: 27-37,39-44
@@ -123,7 +123,7 @@ pay attention to:
    To store the wavefield at the last time step, we need to set the following
    parameters in the input file:
 
-   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_config.yaml
+   .. literalinclude:: forward_config.yaml
        :language: yaml
        :caption: forward_config.yaml
        :linenos:
@@ -135,7 +135,7 @@ pay attention to:
    locations. It is import that we save the synthetics in ASCII format for
    displacement seismograms.
 
-   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_config.yaml
+   .. literalinclude:: forward_config.yaml
        :language: yaml
        :caption: forward_config.yaml
        :linenos:
@@ -145,7 +145,7 @@ pay attention to:
 
 #. Lastly we define the source:
 
-   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/forward_sources.yaml
+   .. literalinclude:: forward_sources.yaml
        :language: yaml
        :caption: forward_sources.yaml
 
@@ -206,7 +206,7 @@ the following changes:
 
 #. The adjoint sources are added to the sources file.
 
-   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_sources.yaml
+   .. literalinclude:: adjoint_sources.yaml
        :language: yaml
        :caption: adjoint_sources.yaml
        :emphasize-lines: 27-28
@@ -216,7 +216,7 @@ the following changes:
    format. Where the ``BXX`` is the X-component of the adjoint source and ``BXZ``
    is the Z-component of the adjoint source.
 
-   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_sources.yaml
+   .. literalinclude:: adjoint_sources.yaml
        :language: yaml
        :caption: adjoint_sources.yaml
        :start-at: X-component
@@ -224,7 +224,7 @@ the following changes:
 
 #. Set up the configuration file for the adjoint simulation.
 
-   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_config.yaml
+   .. literalinclude:: adjoint_config.yaml
        :language: yaml
        :caption: adjoint_config.yaml
        :emphasize-lines: 27-37
@@ -237,7 +237,7 @@ the following changes:
    during the forward simulation and a ``writer`` section defining where the
    kernels are to be stored.
 
-   .. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/adjoint_config.yaml
+   .. literalinclude:: adjoint_config.yaml
        :language: yaml
        :caption: adjoint_config.yaml
        :linenos:
@@ -262,13 +262,13 @@ draws two figures: the kernels SPECFEM++ computes (``plot_kernels``), and, for
 comparison with the paper, the same kernels in the old formulation
 (``plot_old_formulation``, see the addendum).
 
-.. literalinclude:: /../benchmarks/src/dim2/Tromp_2005/plot.py
+.. literalinclude:: plot.py
     :language: python
 
 Running ``python plot.py`` writes the figures to ``OUTPUT_FILES/figures``.
 
 
-.. figure:: /../benchmarks/src/dim2/Tromp_2005/Reference_Kernels/Kernels.png
+.. figure:: Reference_Kernels/Kernels.png
     :alt: Kernels
     :width: 800
     :align: center
@@ -338,7 +338,7 @@ of the plotting script (:math:`\kappa = \lambda + \mu`):
     \qquad
     K_{\rho'}^{\mathrm{old}} = K_\rho + K_\kappa + K_\mu^{\mathrm{old}} .
 
-.. figure:: /../benchmarks/src/dim2/Tromp_2005/Reference_Kernels/Kernels_OLD_FORMULATION.png
+.. figure:: Reference_Kernels/Kernels_OLD_FORMULATION.png
     :alt: Kernels computed with the old constants
     :width: 800
     :align: center

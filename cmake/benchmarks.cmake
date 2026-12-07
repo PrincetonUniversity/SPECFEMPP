@@ -50,6 +50,7 @@ function(specfem_add_benchmark)
         PATTERN ".snakemake" EXCLUDE
         PATTERN "__pycache__" EXCLUDE
         PATTERN "*.pyc" EXCLUDE
+        PATTERN "*.rst" EXCLUDE
         PATTERN "benchmark_config.yaml" EXCLUDE)
 
     # Re-run the copy when a static file is added, removed or edited.
