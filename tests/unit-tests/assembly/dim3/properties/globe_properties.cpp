@@ -64,8 +64,7 @@ struct GlobeFixture {
     assembly.element_types = { mesh.nspec, assembly.mesh.element_grid,
                                assembly.mesh, mesh.tags,
                                mesh.globe.element_context };
-    assembly.properties = { assembly.element_types, assembly.mesh,
-                            mesh.materials, true };
+    assembly.properties = { assembly.element_types, assembly.mesh };
   }
 };
 

@@ -317,3 +317,166 @@ TEST(CartesianAnisotropicAttenuationSetup, PropertyReadUsesCartesianContext) {
           }
         }
 }
+
+class CartesianTableProperties : public ::testing::TestWithParam<const char *> {
+};
+
+TEST_P(CartesianTableProperties, MatchesTableThroughAssembly) {
+  namespace test = cartesian_attenuation_setup_test_impl;
+  const auto mesh = specfem::io::read_3d_mesh(std::string("data/dim3/") +
+                                                  GetParam() + "/database.bin",
+                                              specfem::attenuation::Setup{});
+  const auto assembly = test::make_assembly(mesh, nullptr);
+  const auto &grid = assembly->mesh.element_grid;
+  int checked = 0;
+  specfem::tag_dispatch::for_each(
+      assembly->properties.combinations, [&]<typename Tags>() {
+        constexpr auto medium = Tags::medium_tag;
+        constexpr auto property = Tags::property_tag;
+        const auto &container =
+            assembly->properties.get_container<medium, property>();
+        if (container.element_range.size() == 0)
+          return;
+        using Point = specfem::point::properties<
+            specfem::tags::Tags<test::dimension, medium, property, false>>;
+        using DeviceView =
+            typename std::decay_t<decltype(container)>::domain_view_type;
+        using HostView = decltype(specfem::datatype::create_mirror_view(
+            std::declval<DeviceView>()));
+        std::vector<HostView> device_copies;
+        container.for_each_device_view([&](const auto view, const auto &) {
+          auto copy = specfem::datatype::create_mirror_view(view);
+          specfem::datatype::deep_copy(copy, view);
+          device_copies.push_back(copy);
+        });
+        ASSERT_EQ(device_copies.size(), Point::nprops);
+        for (int local = 0; local < container.element_range.size(); ++local) {
+          ++checked;
+          const int ispec = container.element_range(local);
+          const auto expected = mesh.materials.get_properties<medium, property>(
+              assembly->mesh.h_compute_to_mesh(ispec));
+          for (int z = 0; z < grid.ngllz; ++z)
+            for (int y = 0; y < grid.nglly; ++y)
+              for (int x = 0; x < grid.ngllx; ++x) {
+                Point actual;
+                specfem::assembly::load_on_host(
+                    specfem::point::index<test::dimension, false>(ispec, z, y,
+                                                                  x),
+                    assembly->properties, actual);
+                for (int i = 0; i < Point::nprops; ++i) {
+                  const auto value = expected._point_data_container[i];
+                  const auto tolerance = test::tolerance * std::abs(value);
+                  EXPECT_NEAR(actual._point_data_container[i], value,
+                              tolerance);
+                  EXPECT_NEAR(device_copies[i](local, z, y, x), value,
+                              tolerance);
+                }
+              }
+        }
+      });
+  EXPECT_EQ(checked, mesh.nspec);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    CartesianMeshes, CartesianTableProperties,
+    ::testing::Values("EightNodeElastic", "EightNodeElasticCosserat",
+                      "EightNodeAcousticElasticInjectionStacey"),
+    [](const auto &info) { return std::string(info.param); });
+
+TEST(CartesianTableAttenuation, PhysicalModuliScaledOnce) {
+  namespace test = cartesian_attenuation_setup_test_impl;
+  using specfem::units::unit_symbols::Hz;
+  constexpr auto medium = test::Medium::elastic;
+  constexpr auto property = test::Property::isotropic;
+  constexpr auto attenuating = test::AttenuationTag::constant_isotropic;
+  constexpr auto elastic = test::AttenuationTag::none;
+  using AttenuatingMaterial =
+      specfem::medium_container::material<test::dimension, medium, property,
+                                          attenuating>;
+  using ElasticMaterial =
+      specfem::medium_container::material<test::dimension, medium, property,
+                                          elastic>;
+  auto mesh = specfem::io::read_3d_mesh(
+      "data/dim3/EightNodeElastic/database.bin",
+      { true, 1.0 * Hz,
+        specfem::utilities::Band<specfem::units::Hertz>(0.1 * Hz, 10.0 * Hz) });
+  mesh.materials = {};
+  mesh.materials.nspec = mesh.nspec;
+  for (int i = 0; i < mesh.nspec; ++i) {
+    const auto density = test::rho + i * 100;
+    const auto tag = i % 2 == 0 ? attenuating : elastic;
+    const int index = tag == attenuating
+                          ? mesh.materials.add_material(AttenuatingMaterial(
+                                density, test::vs, test::vp,
+                                test::Qkappa + i * 10, test::Qmu + i * 10, 0))
+                          : mesh.materials.add_material(ElasticMaterial(
+                                density, test::vs, test::vp, 0));
+    mesh.materials.material_index_mapping.emplace_back(medium, property, tag,
+                                                       index, i);
+    mesh.tags.tags_container(i).attenuation_tag = tag;
+  }
+  mesh.materials.apply_attenuation(mesh.attenuation);
+
+  const auto assembly = test::make_assembly(mesh, nullptr);
+  const auto &properties =
+      assembly->properties.get_container<medium, property>();
+  const auto &attenuation =
+      assembly->attenuation.get_container<medium, property>();
+  const auto &setup = assembly->attenuation;
+  const auto &grid = assembly->mesh.element_grid;
+  auto device_kappa = specfem::datatype::create_mirror_view(properties.kappa);
+  auto device_mu = specfem::datatype::create_mirror_view(properties.mu);
+  specfem::datatype::deep_copy(device_kappa, properties.kappa);
+  specfem::datatype::deep_copy(device_mu, properties.mu);
+  bool reordered = false;
+
+  for (int i = 0; i < mesh.nspec; ++i) {
+    const int mesh_ispec = assembly->mesh.h_compute_to_mesh(i);
+    reordered |= i != mesh_ispec;
+    const type_real density = test::rho + mesh_ispec * 100;
+    const auto physical =
+        ElasticMaterial(density, test::vs, test::vp, 0).get_properties();
+    const bool with_attenuation = mesh_ispec % 2 == 0;
+    const double qkappa = test::Qkappa + mesh_ispec * 10;
+    const double qmu = test::Qmu + mesh_ispec * 10;
+    const auto bulk = specfem::assembly::attenuation_test_impl::reference_fit(
+        qkappa, setup.band.min.raw(), setup.band.max.raw(), setup.fc.raw(),
+        setup.f0.raw());
+    const auto shear = specfem::assembly::attenuation_test_impl::reference_fit(
+        qmu, setup.band.min.raw(), setup.band.max.raw(), setup.fc.raw(),
+        setup.f0.raw());
+    const double kappa =
+        physical.kappa() *
+        (with_attenuation ? bulk.relaxed_scale * bulk.ratio : 1.);
+    const double mu =
+        physical.mu() *
+        (with_attenuation ? shear.relaxed_scale * shear.ratio : 1.);
+    const int att_index = i - attenuation.element_range.begin_index();
+    for (int z = 0; z < grid.ngllz; ++z)
+      for (int y = 0; y < grid.nglly; ++y)
+        for (int x = 0; x < grid.ngllx; ++x) {
+          EXPECT_NEAR(properties.h_rho(i, z, y, x), density, 0.);
+          EXPECT_NEAR(properties.h_kappa(i, z, y, x), kappa,
+                      test::tolerance * kappa);
+          EXPECT_NEAR(properties.h_mu(i, z, y, x), mu, test::tolerance * mu);
+          EXPECT_NEAR(device_kappa(i, z, y, x), kappa, test::tolerance * kappa);
+          EXPECT_NEAR(device_mu(i, z, y, x), mu, test::tolerance * mu);
+          if (!with_attenuation)
+            continue;
+          EXPECT_NEAR(attenuation.h_Qkappa(att_index, z, y, x), qkappa, 0.);
+          EXPECT_NEAR(attenuation.h_Qmu(att_index, z, y, x), qmu, 0.);
+          for (int j = 0; j < specfem::constants::N_SLS; ++j) {
+            const double kappa_rate =
+                0.5 * physical.kappa() * bulk.relaxed_scale * bulk.rates[j];
+            const double mu_rate =
+                physical.mu() * shear.relaxed_scale * shear.rates[j];
+            EXPECT_NEAR(
+                attenuation.h_kappa_relaxation_rate(att_index, z, y, x, j),
+                kappa_rate, test::rate_tolerance * std::abs(kappa_rate));
+            EXPECT_NEAR(attenuation.h_mu_relaxation_rate(att_index, z, y, x, j),
+                        mu_rate, test::rate_tolerance * std::abs(mu_rate));
+          }
+        }
+  }
+  EXPECT_TRUE(reordered);
+}

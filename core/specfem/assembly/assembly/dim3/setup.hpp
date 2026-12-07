@@ -5,6 +5,7 @@
 #include "specfem/mesh.hpp"
 
 #include <memory>
+#include <tuple>
 
 namespace specfem::assembly::dim3_impl {
 
@@ -56,30 +57,17 @@ void read_deferred_properties(
         &assembly,
     const std::shared_ptr<specfem::io::reader> &property_reader);
 
-/**
- * @brief Shift material-filled anisotropic properties to unrelaxed moduli.
- *
- * Isotropic materials already carry unrelaxed moduli. Anisotropic elastic
- * elements are shifted here, shear-only and with Cartesian z as the radial
- * axis, once the property container has been filled from the mesh materials.
- * Does nothing when attenuation is disabled or no anisotropic element
- * attenuates.
- *
- * @param mesh Raw Cartesian mesh
- * @param assembly 3-D assembly whose properties and attenuation state are
- * updated
- */
-void apply_material_attenuation(
-    const specfem::mesh::cartesian3d_mesh &mesh,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
-        &assembly);
+using MaterialFields =
+    std::tuple<properties<specfem::element::dimension_tag::dim3>,
+               Attenuation<specfem::element::dimension_tag::dim3>>;
 
-/**
- * @brief No-op for globe meshes, whose properties are always deferred.
- */
-void apply_material_attenuation(
-    const specfem::mesh::globe3d_mesh &,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3> &);
+/** @brief Build solver properties and attenuation for a Cartesian table run. */
+MaterialFields build_material_fields(
+    const specfem::mesh::cartesian3d_mesh &mesh, type_real dt,
+    const specfem::assembly::mesh<specfem::element::dimension_tag::dim3>
+        &assembly_mesh,
+    const specfem::assembly::element_types<
+        specfem::element::dimension_tag::dim3> &element_types);
 
 /**
  * @brief Build element types for a Cartesian mesh.

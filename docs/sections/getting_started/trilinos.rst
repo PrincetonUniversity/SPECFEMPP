@@ -34,7 +34,8 @@ Using the TROMP Trilinos modules
 
 Pre-built Trilinos installs are provided as Lmod modules. Loading one exports both
 ``Trilinos_ROOT`` and ``Kokkos_ROOT`` so that SPECFEM++ uses the bundled Kokkos
-(via ``find_package(Kokkos)`` instead of fetching its own copy):
+(via ``find_package(Kokkos)`` instead of fetching its own copy).
+The matching Kokkos package must provide the Serial backend.
 
 .. list-table:: Available ``trilinos`` module variants
     :widths: 40 15 20 10

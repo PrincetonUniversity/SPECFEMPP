@@ -150,21 +150,11 @@ struct domain_properties<specfem::element::dimension_tag::dim3, MediumTag,
   /// Default constructor for empty container
   domain_properties() = default;
 
-  /**
-   * @brief Construct 3D properties from mesh and material data.
-   *
-   * Extracts material properties from mesh materials and stores them
-   * at all quadrature points for the specified spectral elements.
-   *
-   * @param elements Contiguous range of global element indices for this type
-   * @param mesh 3D mesh geometry and connectivity
-   * @param materials Material database indexed by element
-   * @param has_gll_model Skip material assignment for GLL models
-   */
-  domain_properties(const specfem::datatype::ElementIndexRange &elements,
-                    const specfem::assembly::mesh<dimension_tag> &mesh,
-                    const specfem::mesh::materials<dimension_tag> &materials,
-                    const bool has_gll_model);
+  /** @brief Allocate properties for a 3D element range. */
+  domain_properties(
+      const specfem::datatype::ElementIndexRange &elements,
+      const specfem::mesh_entity::element_grid<dimension_tag> &grid)
+      : base_type(elements.size(), grid), element_range(elements) {}
 
   /// Device value access disabled for this container type
   template <typename PointValues, typename IndexType>

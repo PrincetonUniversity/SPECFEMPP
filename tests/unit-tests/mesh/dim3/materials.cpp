@@ -112,8 +112,8 @@ struct ExpectedMaterials3D {
               const auto expected_material =
                   std::any_cast<specfem::medium_container::material<
                       ElementTags::dimension_tag, ElementTags::medium_tag,
-                      ElementTags::property_tag,
-                      ElementTags::attenuation_tag> >(expected.material);
+                      ElementTags::property_tag, ElementTags::attenuation_tag>>(
+                      expected.material);
               if (computed_material != expected_material) {
                 FAIL() << "Material mismatch for element "
                        << expected.element_id << ". "
@@ -200,4 +200,39 @@ TEST_P(Mesh3DTest, Materials) {
   const auto &materials = mesh.materials;
   const auto &expected = expected_materials_map.at(param_name);
   expected.check(materials);
+}
+
+TEST(CartesianTableMaterial, PhysicalPropertiesAreIndependentOfScaling) {
+  constexpr auto dim = specfem::element::dimension_tag::dim3;
+  constexpr auto medium = specfem::element::medium_tag::elastic;
+  constexpr auto property = specfem::element::property_tag::isotropic;
+  using Elastic = specfem::medium_container::material<
+      dim, medium, property, specfem::element::attenuation_tag::none>;
+  using Attenuating = specfem::medium_container::material<
+      dim, medium, property,
+      specfem::element::attenuation_tag::constant_isotropic>;
+  const Elastic elastic(2, 3, 6, 0);
+  Attenuating attenuating(2, 3, 6, 80, 40, 0);
+
+  const auto check_physical = [](const auto &material) {
+    const auto properties = material.get_physical_properties();
+    EXPECT_NEAR(properties.rho(), 2, 0);
+    EXPECT_NEAR(properties.mu(), 18, 0);
+    EXPECT_NEAR(properties.kappa(), 48, 0);
+  };
+  check_physical(elastic);
+  check_physical(attenuating);
+
+  using specfem::units::unit_symbols::Hz;
+  const specfem::utilities::Band<specfem::units::Hertz> band(0.1 * Hz, 10 * Hz);
+  const auto sigma =
+      specfem::attenuation::compute_tau_sigma<specfem::constants::N_SLS>(band);
+  const auto scales =
+      attenuating.compute_attenuation_properties(1, 1, band, sigma);
+
+  check_physical(attenuating);
+  const auto scaled = attenuating.get_properties();
+  EXPECT_NEAR(scaled.mu(), static_cast<type_real>(18 * scales.mu_scale), 0);
+  EXPECT_NEAR(scaled.kappa(), static_cast<type_real>(48 * scales.kappa_scale),
+              0);
 }
