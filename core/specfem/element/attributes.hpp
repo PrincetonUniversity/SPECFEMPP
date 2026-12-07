@@ -55,11 +55,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       false; ///< No Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      false; ///< No couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      false;                                        ///< No couple stress
+  inline constexpr static bool has_gravity = false; ///< No gravity terms
 };
 
 /**
@@ -80,11 +77,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       false; ///< No Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      false; ///< No couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      false;                                        ///< No couple stress
+  inline constexpr static bool has_gravity = false; ///< No gravity terms
 };
 
 /**
@@ -107,11 +101,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       true; ///< Has Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      true; ///< Has couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      true;                                         ///< Has couple stress
+  inline constexpr static bool has_gravity = false; ///< No gravity terms
 };
 
 /**
@@ -132,11 +123,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       false; ///< No Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      false; ///< No couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      false;                                        ///< No couple stress
+  inline constexpr static bool has_gravity = false; ///< No gravity terms
 };
 
 /**
@@ -158,11 +146,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       false; ///< No Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      false; ///< No couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      false;                                        ///< No couple stress
+  inline constexpr static bool has_gravity = false; ///< No gravity terms
 };
 
 /**
@@ -183,11 +168,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       false; ///< No Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      false; ///< No couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      false;                                        ///< No couple stress
+  inline constexpr static bool has_gravity = false; ///< No gravity terms
 };
 
 // ===========================================================================
@@ -211,11 +193,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       false; ///< No Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      false; ///< No couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      true; ///< Supports fluid Cowling gravity
+      false;                                       ///< No couple stress
+  inline constexpr static bool has_gravity = true; ///< Supports Cowling gravity
 };
 
 /**
@@ -236,11 +215,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       false; ///< No Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      false; ///< No couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      true; ///< Supports solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      false;                                       ///< No couple stress
+  inline constexpr static bool has_gravity = true; ///< Supports Cowling gravity
 };
 
 /**
@@ -261,11 +237,8 @@ public:
   inline constexpr static bool has_cosserat_stress =
       true; ///< Has Cosserat stress
   inline constexpr static bool has_cosserat_couple_stress =
-      true; ///< Has couple stress
-  inline constexpr static bool has_cowling_solid_gravity =
-      false; ///< No solid Cowling gravity
-  inline constexpr static bool has_cowling_fluid_gravity =
-      false; ///< No fluid Cowling gravity
+      true;                                         ///< Has couple stress
+  inline constexpr static bool has_gravity = false; ///< No gravity terms
 };
 
 /**

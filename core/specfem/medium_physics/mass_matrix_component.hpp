@@ -56,10 +56,7 @@ template <specfem::element::gravity_tag GravityTag, typename Tags>
 KOKKOS_INLINE_FUNCTION specfem::point::mass_inverse<Tags>
 mass_matrix_component(const specfem::point::properties<Tags> &properties) {
   auto mass = impl_mass_matrix_component<Tags>(properties);
-  if constexpr (GravityTag == specfem::element::gravity_tag::cowling &&
-                specfem::element::attributes<
-                    Tags::dimension_tag,
-                    Tags::medium_tag>::has_cowling_fluid_gravity) {
+  if constexpr (specfem::point::uses_cowling_potential<GravityTag, Tags>) {
     mass *= properties.rho();
   }
   return mass;

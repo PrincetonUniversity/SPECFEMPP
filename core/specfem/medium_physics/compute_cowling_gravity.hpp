@@ -1,10 +1,10 @@
 #pragma once
 
-#include "specfem/assembly/fields/data_access/load_on_device.hpp"
-#include "specfem/assembly/gravity/load_on_device.hpp"
 #include "specfem/element.hpp"
 #include "specfem/medium_physics/compute_stress.hpp"
-#include "specfem/point.hpp"
+#include "specfem/point/gravity.hpp"
+#include "specfem/point/properties.hpp"
+#include "specfem/point/stress.hpp"
 #include <Kokkos_Core.hpp>
 #include <type_traits>
 
@@ -104,16 +104,19 @@ KOKKOS_FORCEINLINE_FUNCTION ValueType cowling_fluid_gravity(
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Base stress computation when Cowling acoustic potential scaling does
- * not apply.
+ * @brief Point stress from the gradient pack; forwards to the constitutive
+ * compute_stress unless the Cowling outer-core potential is in use.
+ *
+ * @tparam GravityTag Gravity approximation of the kernel.
+ * @tparam Tags Point tags.
+ * @tparam GradientPackType Gradient pack providing @c get_du.
+ * @param properties Point material properties.
+ * @param grad_pack Field gradients at the point.
+ * @return Physical point stress.
  */
 template <specfem::element::gravity_tag GravityTag, typename Tags,
-          typename GradientPackType,
-          std::enable_if_t<GravityTag == specfem::element::gravity_tag::none ||
-                               !specfem::element::attributes<
-                                   Tags::dimension_tag,
-                                   Tags::medium_tag>::has_cowling_fluid_gravity,
-                           int> = 0>
+          typename GradientPackType>
+  requires(!specfem::point::uses_cowling_potential<GravityTag, Tags>)
 KOKKOS_INLINE_FUNCTION specfem::point::stress<Tags>
 compute_stress(const specfem::point::properties<Tags> &properties,
                const GradientPackType &grad_pack) {
@@ -122,17 +125,22 @@ compute_stress(const specfem::point::properties<Tags> &properties,
 }
 
 /**
- * @brief Cowling outer-core stress uses \f$ \nabla\chi_G \f$ without
- * \f$ 1/\rho \f$.
+ * @brief Cowling outer-core stress \f$ \nabla\chi_G \f$ (no \f$ 1/\rho \f$).
+ *
+ * With gravity on, the outer-core potential follows SPECFEM3D_GLOBE,
+ * \f$ \mathbf{u} = \nabla\chi_G \f$, instead of the default
+ * \f$ \mathbf{u} = \rho^{-1}\nabla\chi \f$.
+ *
+ * @tparam GravityTag Gravity approximation of the kernel.
+ * @tparam Tags Point tags of a 3D acoustic medium.
+ * @tparam GradientPackType Gradient pack providing @c du.
+ * @param properties Point material properties (unused).
+ * @param grad_pack Field gradients at the point.
+ * @return Physical point stress.
  */
-template <
-    specfem::element::gravity_tag GravityTag, typename Tags,
-    typename GradientPackType,
-    std::enable_if_t<GravityTag == specfem::element::gravity_tag::cowling &&
-                         specfem::element::attributes<
-                             Tags::dimension_tag,
-                             Tags::medium_tag>::has_cowling_fluid_gravity,
-                     int> = 0>
+template <specfem::element::gravity_tag GravityTag, typename Tags,
+          typename GradientPackType>
+  requires(specfem::point::uses_cowling_potential<GravityTag, Tags>)
 KOKKOS_INLINE_FUNCTION specfem::point::stress<Tags>
 compute_stress(const specfem::point::properties<Tags> & /*properties*/,
                const GradientPackType &grad_pack) {
@@ -140,97 +148,119 @@ compute_stress(const specfem::point::properties<Tags> & /*properties*/,
 }
 
 /**
- * @brief No-op solid Cowling gravity stress when disabled or non-solid medium.
+ * @brief No-op gravity stress when the point carries no gravity data or the
+ * medium has no gravity stress (the Cowling fluid stress is
+ * \f$ \nabla\chi_G \f$, see compute_stress).
+ *
+ * @tparam Tags Point tags.
+ * @tparam GravityTag Gravity approximation of the kernel.
+ * @tparam DisplacementType Point displacement type.
+ * @tparam StressType Point stress type.
  */
-template <specfem::element::gravity_tag GravityTag, typename Tags,
-          typename IndexType, typename FieldType, typename GravityContainer,
-          std::enable_if_t<GravityTag == specfem::element::gravity_tag::none ||
-                               !specfem::element::attributes<
-                                   Tags::dimension_tag,
-                                   Tags::medium_tag>::has_cowling_solid_gravity,
-                           int> = 0>
-KOKKOS_INLINE_FUNCTION void
-compute_gravity_stress(const IndexType & /*index*/, const FieldType & /*field*/,
-                       const GravityContainer & /*gravity*/,
-                       specfem::point::stress<Tags> & /*stress*/) {}
+template <typename Tags, specfem::element::gravity_tag GravityTag,
+          typename DisplacementType, typename StressType>
+  requires(!specfem::point::gravity<Tags, GravityTag>::is_enabled ||
+           Tags::medium_tag != specfem::element::medium_tag::elastic)
+KOKKOS_INLINE_FUNCTION void compute_gravity_stress(
+    const specfem::point::gravity<Tags, GravityTag> & /*gravity*/,
+    const DisplacementType & /*displacement*/, StressType & /*stress*/) {}
 
 /**
- * @brief Add solid Cowling gravity stress to a 3D elastic point stress.
+ * @brief Add the Cowling gravity stress to a 3D solid point stress.
+ *
+ * @tparam Tags Point tags of a 3D elastic medium.
+ * @tparam DisplacementType Point displacement type (3 components).
+ * @tparam StressType Point stress type (3-by-3).
+ * @param gravity Point gravity coefficients.
+ * @param displacement Solid displacement \f$ \mathbf{s} \f$.
+ * @param[in,out] stress Stress to which the gravity term is added.
  */
-template <
-    specfem::element::gravity_tag GravityTag, typename Tags, typename IndexType,
-    typename FieldType, typename GravityContainer,
-    std::enable_if_t<GravityTag == specfem::element::gravity_tag::cowling &&
-                         specfem::element::attributes<
-                             Tags::dimension_tag,
-                             Tags::medium_tag>::has_cowling_solid_gravity,
-                     int> = 0>
-KOKKOS_INLINE_FUNCTION void
-compute_gravity_stress(const IndexType &index, const FieldType &field,
-                       const GravityContainer &gravity,
-                       specfem::point::stress<Tags> &stress) {
-  specfem::point::displacement<Tags> displacement;
-  specfem::assembly::load_on_device(index, field, displacement);
-  typename specfem::point::stress<Tags>::simd::datatype g[3];
-  specfem::assembly::load_solid_gravity_on_device(index, field, gravity, g);
-  add_cowling_gravity_stress(displacement, g, stress);
+template <typename Tags, typename DisplacementType, typename StressType>
+  requires(Tags::medium_tag == specfem::element::medium_tag::elastic)
+KOKKOS_INLINE_FUNCTION void compute_gravity_stress(
+    const specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &gravity,
+    const DisplacementType &displacement, StressType &stress) {
+  add_cowling_gravity_stress(displacement, gravity.density_gravity, stress);
 }
 
 /**
- * @brief No-op solid Cowling body force when disabled or non-solid medium.
+ * @brief No-op gravity body force when the point carries no gravity data.
+ *
+ * @tparam Tags Point tags.
+ * @tparam GravityTag Gravity approximation of the kernel.
+ * @tparam FactorType Integration factor type.
+ * @tparam DisplacementType Point displacement type.
+ * @tparam StressType Point stress type.
+ * @tparam AccelerationType Point acceleration type.
  */
-template <specfem::element::gravity_tag GravityTag, typename Tags,
-          typename IndexType, typename FieldType, typename GravityContainer,
-          typename FactorType,
-          std::enable_if_t<GravityTag == specfem::element::gravity_tag::none ||
-                               !specfem::element::attributes<
-                                   Tags::dimension_tag,
-                                   Tags::medium_tag>::has_cowling_solid_gravity,
-                           int> = 0>
-KOKKOS_INLINE_FUNCTION void compute_solid_gravity_force(
-    const IndexType & /*index*/, const FieldType & /*field*/,
-    const GravityContainer & /*gravity*/, const FactorType & /*factor*/,
-    specfem::point::acceleration<Tags> & /*accel*/) {}
+template <typename Tags, specfem::element::gravity_tag GravityTag,
+          typename FactorType, typename DisplacementType, typename StressType,
+          typename AccelerationType>
+  requires(!specfem::point::gravity<Tags, GravityTag>::is_enabled)
+KOKKOS_INLINE_FUNCTION void compute_gravity_force(
+    const FactorType & /*factor*/,
+    const specfem::point::gravity<Tags, GravityTag> & /*gravity*/,
+    const DisplacementType & /*displacement*/, const StressType & /*stress*/,
+    AccelerationType & /*acceleration*/) {}
 
 /**
- * @brief Add the solid Cowling gravity-gradient body force to acceleration.
+ * @brief Add the Cowling gravity-gradient body force
+ * \f$ f\, \rho\nabla\mathbf{g}\, \mathbf{s} \f$ to a 3D solid point.
+ *
+ * @tparam Tags Point tags of a 3D elastic medium.
+ * @tparam FactorType Integration factor type.
+ * @tparam DisplacementType Point displacement type (3 components).
+ * @tparam StressType Point stress type (unused for solids).
+ * @tparam AccelerationType Point acceleration type (3 components).
+ * @param factor Integration factor \f$ w\, J \f$.
+ * @param gravity Point gravity coefficients.
+ * @param displacement Solid displacement \f$ \mathbf{s} \f$.
+ * @param stress Physical point stress (unused).
+ * @param[in,out] acceleration Acceleration to which the term is added.
  */
-template <
-    specfem::element::gravity_tag GravityTag, typename Tags, typename IndexType,
-    typename FieldType, typename GravityContainer, typename FactorType,
-    std::enable_if_t<GravityTag == specfem::element::gravity_tag::cowling &&
-                         specfem::element::attributes<
-                             Tags::dimension_tag,
-                             Tags::medium_tag>::has_cowling_solid_gravity,
-                     int> = 0>
-KOKKOS_INLINE_FUNCTION void
-compute_solid_gravity_force(const IndexType &index, const FieldType &field,
-                            const GravityContainer &gravity,
-                            const FactorType &factor,
-                            specfem::point::acceleration<Tags> &acceleration) {
-  specfem::point::displacement<Tags> displacement;
-  specfem::assembly::load_on_device(index, field, displacement);
-  typename specfem::point::stress<Tags>::simd::datatype gradient[6];
-  specfem::assembly::load_solid_gravity_gradient_on_device(index, field,
-                                                           gravity, gradient);
-  add_cowling_gravity_gradient(factor, displacement, gradient, acceleration);
+template <typename Tags, typename FactorType, typename DisplacementType,
+          typename StressType, typename AccelerationType>
+  requires(Tags::medium_tag == specfem::element::medium_tag::elastic)
+KOKKOS_INLINE_FUNCTION void compute_gravity_force(
+    const FactorType &factor,
+    const specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &gravity,
+    const DisplacementType &displacement, const StressType & /*stress*/,
+    AccelerationType &acceleration) {
+  add_cowling_gravity_gradient(factor, displacement,
+                               gravity.density_gravity_gradient, acceleration);
 }
 
 /**
- * @brief Load fluid gravity vector and evaluate
- * \f$ \nabla\chi_G \cdot \mathbf{v} \f$ for 3D acoustic Cowling elements.
+ * @brief Add the Cowling outer-core body force
+ * \f$ f\, \nabla\chi_G \cdot \mathbf{v} \f$ to a 3D fluid point.
+ *
+ * The gradient is taken from the physical point stress, so both stiffness
+ * kernels build the term from the same quantity.
+ *
+ * @tparam Tags Point tags of a 3D acoustic medium.
+ * @tparam FactorType Integration factor type.
+ * @tparam DisplacementType Point displacement type (unused for fluids).
+ * @tparam StressType Point stress type (1-by-3).
+ * @tparam AccelerationType Point acceleration type (1 component).
+ * @param factor Integration factor \f$ w\, J \f$.
+ * @param gravity Point gravity coefficients.
+ * @param displacement Fluid potential (unused).
+ * @param stress Physical point stress \f$ T = \nabla\chi_G \f$.
+ * @param[in,out] acceleration Acceleration to which the term is added.
  */
-template <typename Tags, typename IndexType, typename FieldType,
-          typename GravityContainer, typename GradientType>
-KOKKOS_INLINE_FUNCTION
-    typename specfem::datatype::simd<type_real, Tags::using_simd>::datatype
-    compute_fluid_gravity_term(const IndexType &index, const FieldType &field,
-                               const GravityContainer &gravity,
-                               const GradientType &grad_chi) {
-  typename specfem::datatype::simd<type_real, Tags::using_simd>::datatype
-      vec[3];
-  specfem::assembly::load_fluid_gravity_on_device(index, field, gravity, vec);
-  return cowling_fluid_gravity(grad_chi, vec);
+template <typename Tags, typename FactorType, typename DisplacementType,
+          typename StressType, typename AccelerationType>
+  requires(Tags::medium_tag == specfem::element::medium_tag::acoustic)
+KOKKOS_INLINE_FUNCTION void compute_gravity_force(
+    const FactorType &factor,
+    const specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &gravity,
+    const DisplacementType & /*displacement*/, const StressType &stress,
+    AccelerationType &acceleration) {
+  acceleration(0) +=
+      factor * cowling_fluid_gravity(stress.T, gravity.fluid_gravity);
 }
 
 } // namespace specfem::medium_physics

@@ -69,7 +69,6 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
       // Cowling acoustic pressure: p = -rho * ddot(chi_G) + rho * g . u
       //   = -rho * ddot(chi_G) + kappa * (fluid_gravity_vector . grad(chi_G))
       const auto &gravity = assembly.gravity;
-      const auto &buffer = assembly.fields.buffer;
       specfem::algorithms::gradient(
           chunk_index, assembly.jacobian_matrix, lagrange_derivative,
           displacement.get_data(),
@@ -81,8 +80,13 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
             PointPropertyType point_property;
             specfem::assembly::load_on_device(index, properties,
                                               point_property);
+            specfem::point::gravity<Tags,
+                                    specfem::element::gravity_tag::cowling>
+                point_gravity;
+            specfem::assembly::load_on_device(index, gravity, point_gravity);
             const auto grad_dot_vec =
-                compute_fluid_gravity_term<Tags>(index, buffer, gravity, du);
+                specfem::medium_physics::cowling_fluid_gravity(
+                    du, point_gravity.fluid_gravity);
             wavefield(ielement, index.iz, index.iy, index.ix, 0) =
                 -point_property.rho() *
                     active_field(ielement, index.iz, index.iy, index.ix, 0) +

@@ -4,6 +4,9 @@
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/macros/tag_dispatch.hpp"
 #include "specfem/tag_dispatch.hpp"
+#include <algorithm>
+#include <cmath>
+#include <sstream>
 #include <stdexcept>
 #include <vector>
 
@@ -21,6 +24,52 @@ void fill_medium(const auto &mesh, const auto &elements, const auto &field,
                  const FillPoint &fill_point);
 
 } // namespace specfem::assembly::gravity_impl
+
+/**
+ * The fluid Cowling terms assume a smooth, neutrally stratified outer core
+ * (N^2 = 0). Reject reference models whose density jumps inside the fluid.
+ * The fluid span is read from the table itself: make_gravity holds the fluid
+ * factor constant outside [RICB + 3 km, RCMB - 3 km], so the span is where
+ * that factor differs from its end values.
+ */
+void specfem::assembly::gravity_impl::check_smooth_fluid_density(
+    const specfem::globe::ModelEvaluator::GravityTables &radial,
+    const double planet_radius) {
+  const auto &factor = radial.minus_rho_g_over_kappa_fluid;
+  const auto &density = radial.density;
+  const int size = static_cast<int>(density.size());
+  if (size < 2) {
+    return;
+  }
+  int first = 0;
+  while (first + 1 < size && factor[first + 1] == factor[0]) {
+    ++first;
+  }
+  int last = size - 1;
+  while (last - 1 > first && factor[last - 1] == factor[size - 1]) {
+    --last;
+  }
+  if (first >= last) {
+    throw std::runtime_error(
+        "Cowling gravity: could not locate the outer core in the reference "
+        "gravity table");
+  }
+
+  constexpr double max_relative_jump = 1e-3;
+  for (int i = first; i < last; ++i) {
+    const double scale = std::max(std::abs(density[i]), 1.0);
+    if (std::abs(density[i + 1] - density[i]) > max_relative_jump * scale) {
+      std::ostringstream message;
+      message
+          << "Cowling gravity assumes a smooth, neutrally stratified fluid, "
+             "but the reference density jumps from "
+          << density[i] << " to " << density[i + 1]
+          << " kg/m^3 inside the outer core (radius "
+          << (i + 1.0) / size * radial.range_max * planet_radius << " m)";
+      throw std::runtime_error(message.str());
+    }
+  }
+}
 
 template <specfem::element::medium_tag MediumTag, typename FillPoint>
 void specfem::assembly::gravity_impl::fill_medium(const auto &mesh,
@@ -76,6 +125,15 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
   minus_g_icb = static_cast<type_real>(radial.minus_g_icb);
   rho_top_oc = static_cast<type_real>(radial.rho_top_oc);
   rho_bottom_oc = static_cast<type_real>(radial.rho_bottom_oc);
+  index_mapping = field.index_mapping;
+  elastic_offset =
+      field.dof_ranges
+          .template get<specfem::tags::Tags<dimension, Medium::elastic>>()
+          .begin_index();
+  acoustic_offset =
+      field.dof_ranges
+          .template get<specfem::tags::Tags<dimension, Medium::acoustic>>()
+          .begin_index();
   if (mesh.nspec == 0) {
     return;
   }
@@ -116,6 +174,9 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
           Kokkos::deep_copy(solid_density_gravity, vector);
           Kokkos::deep_copy(solid_density_gravity_gradient, tensor);
         } else {
+          if (elements.size() > 0) {
+            gravity_impl::check_smooth_fluid_density(radial, planet.r_planet());
+          }
           fluid_gravity_vector = { "fluid_gravity_vector", nglob };
           if (full_gravity) {
             fluid_minus_rho_g_over_kappa = { "fluid_minus_rho_g_over_kappa",

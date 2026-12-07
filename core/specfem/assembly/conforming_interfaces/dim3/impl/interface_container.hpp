@@ -67,23 +67,34 @@ private:
    */
   using FaceNormalView = typename base_type::tensor_type<
       type_real, Kokkos::DefaultExecutionSpace::memory_space>;
-  using Coefficients = specfem::point::CowlingCoefficients<
-      specfem::point::ConformingGravity::cowling>;
-  using CoefficientView =
-      Kokkos::View<Coefficients *, Kokkos::DefaultExecutionSpace::memory_space>;
+  /** @brief View type for per-face gravity coefficients: (nfaces) */
+  using FaceScalarView =
+      Kokkos::View<type_real *, Kokkos::DefaultExecutionSpace::memory_space>;
+
+  /** @brief Whether points load the gravity coefficients (solid receiver). */
+  constexpr static bool has_gravity_coefficients =
+      InterfaceTag ==
+      specfem::element_coupling::interface_tag::elastic_acoustic;
 
   /** @brief Device view for face scaling factors */
   FaceFactorView face_factor;
   /** @brief Device view for face normal vectors */
   FaceNormalView face_normal;
-  /** @brief Allocated only for elastic receivers with Cowling gravity. */
-  CoefficientView coefficients;
+  /** @brief Per-face fluid density for the pressure (1 without gravity).
+   * Allocated only for elastic-acoustic interfaces. */
+  FaceScalarView pressure_density;
+  /** @brief Per-face signed density times gravity (0 without gravity).
+   * Allocated only for elastic-acoustic interfaces. */
+  FaceScalarView gravity_factor;
 
   /** @brief Host mirror for face scaling factors */
   FaceFactorView::host_mirror_type h_face_factor;
   /** @brief Host mirror for face normal vectors */
   FaceNormalView::host_mirror_type h_face_normal;
-  typename CoefficientView::host_mirror_type h_coefficients;
+  /** @brief Host mirror for per-face pressure density */
+  FaceScalarView::host_mirror_type h_pressure_density;
+  /** @brief Host mirror for per-face gravity factor */
+  FaceScalarView::host_mirror_type h_gravity_factor;
 
 public:
   /**
@@ -110,7 +121,8 @@ public:
    * @brief Configure per-face Cowling boundary density and gravity factors.
    *
    * Populates @c pressure_density and @c gravity_factor on elastic-acoustic
-   * CMB/ICB faces from the precomputed Globe boundary gravity scalars.
+   * CMB/ICB faces from the precomputed Globe boundary gravity scalars, or
+   * resets them to 1 and 0 when gravity is disabled.
    *
    * @param element_intersections Element intersections for face element lookup.
    * @param element_types Compute-order region tags (crust_mantle vs
@@ -123,15 +135,8 @@ public:
       const specfem::assembly::element_types<dimension_tag> &element_types,
       const specfem::assembly::Gravity<dimension_tag> &gravity);
 
-  /// @brief Select the traction kernel on the host from configured storage.
-  specfem::point::ConformingGravity gravity_mode() const {
-    using gravity = specfem::point::ConformingGravity;
-    return coefficients.data() ? gravity::cowling : gravity::none;
-  }
-
   /**
    * @brief Loads interface data at specified index into point
-   * @pre A Cowling point requires configured Cowling coefficients.
    *
    * Template function that loads face factor and normal vector data
    * from either device or host memory into the provided point object.
@@ -171,9 +176,9 @@ public:
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (PointType::gravity ==
-                    specfem::point::ConformingGravity::cowling) {
-        static_cast<Coefficients &>(point) = coefficients(index.iface);
+      if constexpr (has_gravity_coefficients) {
+        point.pressure_density = pressure_density(index.iface);
+        point.gravity_factor = gravity_factor(index.iface);
       }
     } else {
       point.face_factor =
@@ -184,9 +189,9 @@ public:
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (PointType::gravity ==
-                    specfem::point::ConformingGravity::cowling) {
-        static_cast<Coefficients &>(point) = h_coefficients(index.iface);
+      if constexpr (has_gravity_coefficients) {
+        point.pressure_density = h_pressure_density(index.iface);
+        point.gravity_factor = h_gravity_factor(index.iface);
       }
     }
     return;

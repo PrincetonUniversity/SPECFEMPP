@@ -914,8 +914,7 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
 
   using PointInterface = specfem::point::conforming_interface<
       dim3_tag, specfem::element_coupling::interface_tag::elastic_acoustic,
-      specfem::element::boundary_tag::none,
-      specfem::point::ConformingGravity::cowling>;
+      specfem::element::boundary_tag::none>;
 
   for (int iface = 0; iface < self_faces.N; ++iface) {
     const auto self_face = self_faces(iface);
@@ -978,14 +977,14 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
   ASSERT_GT(field_l2_norm(fluid_acc_gr), 0.0);
   EXPECT_LT(relative_l2_error(fluid_acc_gr, fluid_acc_no), tol);
 
-  // Reconfigure just the interfaces. Legacy traction must not use solid
-  // displacement, even though gravity is still enabled on the assembly.
+  // Reconfigure just the interfaces. With the coefficients reset to 1 and 0,
+  // the traction must not depend on solid displacement, even though gravity is
+  // still enabled on the assembly.
   grav->conforming_interfaces.configure_gravity(grav->element_intersections,
                                                 grav->element_types, {});
   fill_smooth_field<acoustic_tag>(*grav, false, true);
   zero_acceleration<elastic_tag>(*grav);
-  Kokkos::deep_copy(e_field_impl.get_field(),
-                    std::numeric_limits<type_real>::quiet_NaN());
+  Kokkos::deep_copy(e_field_impl.get_field(), static_cast<type_real>(1.0e6));
   specfem::compute::impl::compute_coupling<NGLL, ElasticCouplingTags>(*grav);
   EXPECT_LT(
       relative_l2_error(copy_acceleration<elastic_tag>(*grav), ref_solid_no),

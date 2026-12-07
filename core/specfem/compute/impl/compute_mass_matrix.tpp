@@ -117,8 +117,9 @@ void specfem::compute::impl::compute_mass_matrix(
         });
   };
 
-  if constexpr (specfem::element::attributes<
-                    dimension_tag, medium_tag>::has_cowling_fluid_gravity) {
+  // Only the Cowling outer-core potential changes the mass matrix.
+  if constexpr (specfem::point::uses_cowling_potential<
+                    specfem::element::gravity_tag::cowling, PointTags>) {
     if (assembly.gravity.is_enabled()) {
       launch.template operator()<specfem::element::gravity_tag::cowling>();
       return;

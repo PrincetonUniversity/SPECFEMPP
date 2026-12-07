@@ -31,17 +31,17 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
   static_assert(specfem::data_access::is_acceleration<CoupledFieldType>::value,
                 "CoupledFieldType must be an acceleration type");
 
-  self_field(0) = interface_data.face_factor * interface_data.face_normal(0) *
-                  coupled_field(0);
-  self_field(1) = interface_data.face_factor * interface_data.face_normal(1) *
-                  coupled_field(0);
-  self_field(2) = interface_data.face_factor * interface_data.face_normal(2) *
-                  coupled_field(0);
+  // pressure_density is 1 unless the Cowling outer-core potential is in use.
+  const auto scalar = interface_data.face_factor *
+                      interface_data.pressure_density * coupled_field(0);
+  self_field(0) = scalar * interface_data.face_normal(0);
+  self_field(1) = scalar * interface_data.face_normal(1);
+  self_field(2) = scalar * interface_data.face_normal(2);
 }
 
-template <typename CoupledInterfaceType, typename CoupledFieldType,
-          typename SelfDisplacementType, typename SelfFieldType>
-KOKKOS_INLINE_FUNCTION void compute_coupling(
+template <typename CoupledInterfaceType, typename SelfDisplacementType,
+          typename SelfFieldType>
+KOKKOS_INLINE_FUNCTION void compute_gravity_coupling(
     const std::integral_constant<
         specfem::element::dimension_tag,
         specfem::element::dimension_tag::dim3> /*dimension_dispatch*/,
@@ -52,17 +52,11 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
                                  specfem::element_coupling::interface_tag::
                                      elastic_acoustic> /*interface_dispatch*/,
     const CoupledInterfaceType &interface_data,
-    const CoupledFieldType &coupled_field,
     const SelfDisplacementType &self_displacement, SelfFieldType &self_field) {
 
-  static_assert(specfem::data_access::is_acceleration<SelfFieldType>::value,
-                "SelfFieldType must be an acceleration type");
-  static_assert(specfem::data_access::is_acceleration<CoupledFieldType>::value,
-                "CoupledFieldType must be an acceleration type");
-  static_assert(
-      specfem::data_access::is_displacement<SelfDisplacementType>::value,
-      "SelfDisplacementType must be a displacement type");
-
+  // Cowling boundary term rho * g * (u . n_hat) n; gravity_factor is 0 when
+  // gravity is off. face_normal carries the surface Jacobian, so normalize it
+  // for the projection only.
   const auto nx = interface_data.face_normal(0);
   const auto ny = interface_data.face_normal(1);
   const auto nz = interface_data.face_normal(2);
@@ -74,13 +68,12 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
                 normal_norm
           : static_cast<type_real>(0.0);
 
-  const auto scalar = interface_data.face_factor *
-                      (interface_data.pressure_density * coupled_field(0) +
-                       interface_data.gravity_factor * u_dot_unit_n);
+  const auto scalar =
+      interface_data.face_factor * interface_data.gravity_factor * u_dot_unit_n;
 
-  self_field(0) = scalar * nx;
-  self_field(1) = scalar * ny;
-  self_field(2) = scalar * nz;
+  self_field(0) += scalar * nx;
+  self_field(1) += scalar * ny;
+  self_field(2) += scalar * nz;
 }
 
 template <typename IndexType, typename CoupledInterfaceType,

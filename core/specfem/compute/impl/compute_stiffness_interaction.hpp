@@ -130,8 +130,7 @@ int compute_stiffness_interaction_core(
     };
 
     using attrs = specfem::element::attributes<dimension_tag, medium_tag>;
-    if constexpr (attrs::has_cowling_solid_gravity ||
-                  attrs::has_cowling_fluid_gravity) {
+    if constexpr (attrs::has_gravity) {
       if (assembly.gravity.is_enabled()) {
         launch_with_gravity
             .template operator()<specfem::element::gravity_tag::cowling>();
