@@ -5,6 +5,11 @@ if (NOT DEFINED SPECFEM_BENCHMARKS_BUILD_DIR)
     set(SPECFEM_BENCHMARKS_BUILD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../build)
 endif()
 
+# Benchmark dry-run tests live under this directory's binary dir, apart from
+# the unit tests in <build>/tests.
+enable_testing()
+include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/benchmarks.cmake")
+
 # Add the benchmarks build dir to the clean target
 set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_CLEAN_FILES
     ${SPECFEM_BENCHMARKS_BUILD_DIR}
