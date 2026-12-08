@@ -2,12 +2,15 @@
 
 #include "specfem/assembly/assembly.hpp"
 #include "specfem/globe/model_evaluator.hpp"
-#include "specfem/io/reader.hpp"
+
 #include "specfem/mesh.hpp"
 
-#include <memory>
-
 namespace specfem::assembly::dim3_impl {
+
+/** @brief Configure the globe evaluator and validate it against the database.
+ */
+specfem::globe::ModelEvaluator
+make_validated_evaluator(const specfem::mesh::globe_mesh_data &globe);
 
 /**
  * @brief Populate GLL material properties by querying the globe evaluator.
@@ -22,8 +25,7 @@ namespace specfem::assembly::dim3_impl {
  * For anisotropic elements, radial transverse-isotropic Love parameters are
  * converted to 21 Cartesian stiffness coefficients using the final GLL-point
  * orientation. Full-anisotropy coefficients from the evaluator are already in
- * Cartesian axes and are stored without another rotation. Attenuation is not
- * yet supported for anisotropic elements.
+ * Cartesian axes and are stored without another rotation.
  *
  * Evaluation is serial, in element batches (each batch evaluates all GLL
  * points). Properties are copied to device once after filling. Wall time,
@@ -32,16 +34,24 @@ namespace specfem::assembly::dim3_impl {
  *
  * @param mesh Raw Globe3D mesh containing reference geometry and evaluator
  *        context
- * @param assembly 3-D assembly object whose property container is populated
+ * @param assembly 3-D assembly whose properties and attenuation state are
+ * filled
+ * @param evaluator Model evaluator validated against the mesh database
  * @throws std::runtime_error if @c assembly.element_types carries no globe
- *         element context, if attenuation is enabled while any element is
- *         anisotropic, if the globe evaluator is unavailable or rejects a
+ *         element context, if the globe evaluator rejects a
  *         model/context combination, if the evaluator returns full anisotropy
  *         for an element without the anisotropic property tag, if a
  *         transverse-isotropic element is built without spherical
  *         coordinates, or if the evaluator returns non-zero azimuthal
  *         anisotropy (see @ref reject_azimuthal_anisotropy)
  */
+void fill_globe_properties(
+    const specfem::mesh::globe3d_mesh &mesh,
+    specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
+        &assembly,
+    const specfem::globe::ModelEvaluator &evaluator);
+
+/** @brief Fill properties and attenuation using a fresh validated evaluator. */
 void read_globe_properties(
     const specfem::mesh::globe3d_mesh &mesh,
     specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
@@ -66,18 +76,5 @@ void read_globe_properties(
 void reject_azimuthal_anisotropy(
     const specfem::globe::ModelEvaluator::ElementProperties &values,
     int compute_ispec);
-
-/**
- * @brief Load a supplied GLL model, or populate properties from the oracle.
- * @param mesh Raw globe mesh containing model configuration.
- * @param assembly Assembly whose properties are populated.
- * @param property_reader Optional GLL model reader; takes precedence over the
- *        oracle, including its initialization and database validation.
- */
-void read_deferred_properties(
-    const specfem::mesh::globe3d_mesh &mesh,
-    specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
-        &assembly,
-    const std::shared_ptr<specfem::io::reader> &property_reader);
 
 } // namespace specfem::assembly::dim3_impl

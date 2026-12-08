@@ -1,9 +1,10 @@
 #include "external.hpp"
 
 #include "specfem/enums.hpp"
-#include "specfem/io/seismogram/reader.hpp"
+#include "specfem/seismogram/reader.hpp"
 #include "specfem/utilities.hpp"
 #include <fstream>
+#include <sstream>
 #include <tuple>
 #include <vector>
 
@@ -164,7 +165,7 @@ void specfem::source_time_functions::external::compute_source_time_function(
 
     Kokkos::View<type_real **, Kokkos::LayoutRight, Kokkos::HostSpace> data(
         "external", nsteps, 2);
-    specfem::io::seismogram_reader reader(
+    specfem::seismogram::Reader reader(
         filename[icomp], specfem::enums::seismogram_format::ascii, data);
     reader.read();
     for (int i = 0; i < nsteps; i++) {

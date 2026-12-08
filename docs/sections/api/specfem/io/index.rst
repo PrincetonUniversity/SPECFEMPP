@@ -30,7 +30,6 @@
 .. toctree::
     :maxdepth: 1
 
-    seismogram_reader
     seismogram_writer
 
 
@@ -45,6 +44,7 @@
     :maxdepth: 1
 
     kernel_writer
+    xdmf
 
 
 .. toctree::

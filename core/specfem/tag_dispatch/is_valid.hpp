@@ -236,9 +236,8 @@ constexpr bool is_valid_material_combo(MaterialTagTuple t) {
   switch (m) {
   case M::elastic_psv: // dim2: isotropic and anisotropic
     return a == A::none || a == A::constant_isotropic;
-  case M::elastic: // dim3: anisotropic attenuation is not implemented
-    return a == A::none || (a == A::constant_isotropic &&
-                            p == specfem::element::property_tag::isotropic);
+  case M::elastic: // dim3: isotropic and anisotropic
+    return a == A::none || a == A::constant_isotropic;
   case M::elastic_psv_t:
   case M::elastic_spin:       // Cosserat elastic: isotropic_cosserat × none
   case M::electromagnetic_te: // isotropic × none
@@ -325,8 +324,7 @@ constexpr bool is_valid_element_attenuation_combo(MaterialTagTuple t) {
     return true;
 
   // constant_isotropic only valid for mediums with an attenuation impl
-  return (m == M::elastic_psv) ||
-         (m == M::elastic && p == specfem::element::property_tag::isotropic);
+  return m == M::elastic_psv || m == M::elastic;
 }
 
 constexpr bool is_valid_full_combo(ElementTagTuple t) {
@@ -383,11 +381,15 @@ constexpr bool is_valid_edge(EdgeTuple t) {
   if (i != I::elastic_acoustic && i != I::acoustic_elastic)
     return false;
 
-  // dim3: only weakly_conforming + none
-  if (d == D::dim3)
-    return c == C::weakly_conforming && b == B::none;
+  // dim3: weakly_conforming only (nonconforming interfaces are dim2-only)
+  if (d == D::dim3 && c != C::weakly_conforming)
+    return false;
 
-  // dim2: boundary rules depend on interface direction
+  // Boundary rules depend on the interface direction (the SELF element's
+  // medium): an elastic self element only carries none/stacey, an acoustic
+  // one any acoustic boundary tag. Interface faces of boundary-tagged
+  // elements (e.g. the Stacey-adjacent ring of a fluid-solid interface) are
+  // classified under that tag and must be coupled like any other face.
   if (i == I::elastic_acoustic)
     return b == B::none || b == B::stacey;
   else // acoustic_elastic

@@ -31,7 +31,6 @@
 #include "specfem/io/kernel/writer.hpp"
 #include "specfem/io/property/reader.hpp"
 #include "specfem/io/property/writer.hpp"
-#include "specfem/io/seismogram/reader.hpp"
 #include "specfem/io/seismogram/writer.hpp"
 #include "specfem/io/wavefield/reader.hpp"
 #include "specfem/io/wavefield/writer.hpp"

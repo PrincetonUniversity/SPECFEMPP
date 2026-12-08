@@ -1,6 +1,6 @@
 #include "common.hpp"
-#include "specfem/io.hpp"
 #include "specfem/mpi.hpp"
+#include "specfem/seismogram/channel_generator.hpp"
 #include "yaml-cpp/yaml.h"
 #include <gtest/gtest.h>
 
@@ -107,7 +107,7 @@ void specfem::integration_tests::expect_matches_reference_traces(
   ASSERT_FALSE(stations.empty())
       << "Cannot compare seismograms: the station list is empty";
 
-  specfem::io::impl::ChannelGenerator channel_generator(dt);
+  specfem::seismogram::ChannelGenerator channel_generator(dt);
 
   for (const auto &station : stations) {
     double error = 0.0;

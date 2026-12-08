@@ -33,6 +33,8 @@ extern "C" {
 #define GLOBE_EVALUATOR_UNSUPPORTED_MODEL 3
 #define GLOBE_EVALUATOR_IMAIN_OPEN_FAILED 4
 #define GLOBE_EVALUATOR_BAD_ARGUMENT 5
+#define GLOBE_EVALUATOR_UNSUPPORTED_PLANET 6
+#define GLOBE_EVALUATOR_FLUID_RANGE_INVALID 7
 
 /*
  * Reports the quadrature sizes the catalog was compiled with. Call this and
@@ -101,6 +103,13 @@ void globe_evaluator_reference_size(int *size);
 
 /* Returns the non-dimensional pure 1-D reference density at radius r. */
 int globe_evaluator_reference_density(double r, double *rho);
+
+/* Gravity-enabled radial tables in catalog units. Buffers have gravity_size entries. */
+void globe_evaluator_gravity_size(int *size_out);
+int globe_evaluator_gravity_tables(int capacity, double *range_max,
+                                    double *minus_gravity,
+                                    double *minus_deriv_gravity, double *density,
+                                    double *minus_rho_g_over_kappa_fluid);
 
 /*
  * Constructs the mesher's non-dimensional ellipticity spline. Arrays must have
@@ -190,6 +199,7 @@ int globe_evaluator_prem_reference(double r, int idoubling, int iregion_code,
 void globe_evaluator_rotate_tiso_to_cij(double theta, double phi, double rho,
                                         double vpv, double vph, double vsv,
                                         double vsh, double eta, double *cij);
+
 
 #ifdef __cplusplus
 } /* extern "C" */

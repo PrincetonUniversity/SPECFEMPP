@@ -28,6 +28,9 @@ if(UNIX)
 
   # Injection plugin loader tests (core/specfem/injection)
   include(${CMAKE_CURRENT_SOURCE_DIR}/injection/loader/loader.cmake)
+
+  # FK injection plugin tests (plugins/fk-injection)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/plugins/fk-injection/tests fk-injection)
 endif()
 
 # Injection provider session tests use a statically registered mock plugin, so
@@ -43,6 +46,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/injection/lifecycle/lifecycle.cmake)
 # Pointwise injection framework: quantity lists, point harness and kernel
 include(${CMAKE_CURRENT_SOURCE_DIR}/injection/method/method.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/injection/method/requirement_failures.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/quadrature/compile_fail/evaluate_basis.cmake)
 
 if(SPECFEM_ENABLE_MPI)
   include(${CMAKE_CURRENT_SOURCE_DIR}/mpi.cmake)
@@ -58,6 +62,7 @@ specfem_add_test_data(
   io
   mesh
   policies
+  seismogram
 )
 
 # Data subdirectories for test provenance
