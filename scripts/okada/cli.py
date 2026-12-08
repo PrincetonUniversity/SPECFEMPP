@@ -13,6 +13,8 @@ in SI units.
   and the stations as ``DATA/STATIONS``.
 - ``truncation`` reports the largest Okada displacement on the boundary of a
   clamped half-sphere or box relative to the largest one on the surface.
+- ``mesh`` writes a hexahedral mesh of such a domain: a uniform core around the
+  fault wrapped in layers that thicken outward, under a flat free surface.
 
 Modules of this package:
 
@@ -25,6 +27,8 @@ Modules of this package:
 - ``specfem_files``: SPECFEM++ inputs.
 - ``shapes``: domain shapes.
 - ``truncation``: boundary displacement.
+- ``mesh``: hexahedral mesh.
+- ``mesh_files``: mesh writers; the only user of ``gmsh``.
 
 Run from ``scripts/``: python -m okada <subcommand> [fault.yaml].
 """
@@ -39,6 +43,8 @@ import numpy as np
 
 from .fault import load_fault
 from .halfspace_point_source import verify_closed_forms
+from .mesh import DEFAULT_CORE_ROUNDNESS, build_mesh
+from .mesh_files import write_mesh
 from .plots import plot_reference
 from .point_sources import fault_point_sources, moment_magnitude
 from .reference import (
@@ -172,6 +178,33 @@ def run_truncation(arguments: argparse.Namespace) -> int:
             f"{result.depth / METRES_PER_KILOMETRE:9.0f}"
             + "".join(f" {indicator:8.1e}" for indicator in indicators)
         )
+    return 0
+
+
+def run_mesh(arguments: argparse.Namespace) -> int:
+    fault = load_fault(arguments.fault)
+    mesh = build_mesh(
+        fault,
+        element_size=arguments.element_size,
+        reach=arguments.reach,
+        depth=arguments.depth,
+        growth=arguments.growth,
+        core_half_width=arguments.core_half_width,
+        core_depth=arguments.core_depth,
+        shape=arguments.shape,
+        core_roundness=arguments.core_roundness,
+    )
+    write_mesh(mesh, arguments.output)
+    summary = mesh.summary
+    x_count, y_count, z_count = summary.core_element_counts
+    print(
+        f"{summary.element_count} hexahedra (core {x_count} x {y_count} x "
+        f"{z_count} along x, y, z, then {summary.layer_count} layers), "
+        f"{summary.node_count} nodes"
+    )
+    print(f"largest aspect ratio {summary.largest_aspect_ratio:.2f}")
+    print(f"smallest scaled Jacobian {summary.smallest_scaled_jacobian:.3f}")
+    print(f"wrote {arguments.output}")
     return 0
 
 
@@ -318,6 +351,77 @@ def build_parser() -> argparse.ArgumentParser:
         help="samples per box face edge or per polar angle, ends included",
     )
     truncation.set_defaults(handler=run_truncation)
+
+    mesh = subcommands.add_parser(
+        "mesh",
+        help="write a hexahedral mesh of the clamped domain: a uniform core "
+        "around the fault wrapped in layers that thicken outward into a "
+        "half-sphere or a box",
+    )
+    mesh.add_argument(
+        "fault",
+        type=Path,
+        nargs="?",
+        default=PACKAGE_DIRECTORY / "fault.yaml",
+        help="fault description (YAML); defaults to the package's fault.yaml",
+    )
+    mesh.add_argument(
+        "--shape",
+        choices=SHAPES,
+        default="half-sphere",
+        help="clamped domain: half-sphere (half-ellipsoid) or box",
+    )
+    mesh.add_argument(
+        "--element-size",
+        type=float,
+        default=2000.0,
+        help="element size in the core in metres, also the thickness of the "
+        "first layer around it",
+    )
+    mesh.add_argument(
+        "--reach",
+        type=float,
+        default=100000.0,
+        help="horizontal radius of the domain (box half-width) in metres",
+    )
+    mesh.add_argument(
+        "--depth", type=float, default=100000.0, help="domain depth in metres"
+    )
+    mesh.add_argument(
+        "--growth",
+        type=float,
+        default=1.3,
+        help="largest thickness ratio of neighbouring layers outside the core",
+    )
+    mesh.add_argument(
+        "--core-half-width",
+        type=float,
+        default=20000.0,
+        help="half-width in metres of the uniform core around the fault; less "
+        "than the reach",
+    )
+    mesh.add_argument(
+        "--core-depth",
+        type=float,
+        default=12000.0,
+        help="depth in metres of the uniform core below the surface; less than "
+        "the depth",
+    )
+    mesh.add_argument(
+        "--core-roundness",
+        type=float,
+        default=None,
+        help="half-sphere only: how far the core is rounded, strictly between 0 "
+        f"and 1; default {DEFAULT_CORE_ROUNDNESS:g}",
+    )
+    mesh.add_argument(
+        "--output",
+        type=Path,
+        default=Path("okada.msh"),
+        help="mesh file to write; the suffix chooses the format (.msh for the "
+        "SPECFEM++ exporter, .vtk for ParaView)",
+    )
+    mesh.set_defaults(handler=run_mesh)
 
     return parser
 
