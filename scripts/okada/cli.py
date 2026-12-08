@@ -11,6 +11,8 @@ in SI units.
   that half-space solution.
 - ``sources`` writes the point sources as a static SPECFEM++ ``sources.yaml``
   and the stations as ``DATA/STATIONS``.
+- ``truncation`` reports the largest Okada displacement on the boundary of a
+  clamped half-sphere or box relative to the largest one on the surface.
 
 Modules of this package:
 
@@ -21,6 +23,8 @@ Modules of this package:
 - ``halfspace_point_source``: closed-form half-space point-source solution.
 - ``tensor_check``: source check.
 - ``specfem_files``: SPECFEM++ inputs.
+- ``shapes``: domain shapes.
+- ``truncation``: boundary displacement.
 
 Run from ``scripts/``: python -m okada <subcommand> [fault.yaml].
 """
@@ -31,11 +35,14 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
+import numpy as np
+
 from .fault import load_fault
 from .halfspace_point_source import verify_closed_forms
 from .plots import plot_reference
 from .point_sources import fault_point_sources, moment_magnitude
 from .reference import (
+    METRES_PER_KILOMETRE,
     StationTable,
     compute_reference,
     station_points,
@@ -48,6 +55,8 @@ from .tensor_check import (
     TENSOR_CHECK_TOLERANCE,
     check_moment_tensor,
 )
+from .shapes import SHAPES
+from .truncation import compute_truncation
 
 PACKAGE_DIRECTORY = Path(__file__).resolve().parent
 
@@ -125,6 +134,44 @@ def run_sources(arguments: argparse.Namespace) -> int:
     ]
     for path in written:
         print(f"wrote {path}")
+    return 0
+
+
+def run_truncation(arguments: argparse.Namespace) -> int:
+    fault = load_fault(arguments.fault)
+    truncation = compute_truncation(
+        fault,
+        arguments.reaches,
+        arguments.depth_ratio,
+        arguments.samples,
+        arguments.shape,
+    )
+    peak = truncation.peak_displacement
+    if arguments.shape == "box":
+        face, sampling = "clamped face", "samples per face edge"
+    else:
+        domain = "half-sphere" if arguments.depth_ratio == 1.0 else "half-ellipsoid"
+        face = f"clamped boundary of the {domain}"
+        sampling = "samples per polar angle"
+    print(
+        f"max |U| on each {face} over max |U| on the surface grid (Ux "
+        f"{peak[0]:.4e}, Uy {peak[1]:.4e}, Uz {peak[2]:.4e} m), "
+        f"{arguments.samples} {sampling}:"
+    )
+    groups = tuple(truncation.reaches[0].groups)
+    header = f"  {'':<9} {'':<9}" + "".join(f" {group:^26}" for group in groups)
+    print(header.rstrip())
+    print(
+        f"  {'reach km':>9} {'depth km':>9}"
+        + f" {'Ux':>8} {'Uy':>8} {'Uz':>8}" * len(groups)
+    )
+    for result in truncation.reaches:
+        indicators = np.concatenate(list(result.groups.values()))
+        print(
+            f"  {result.reach / METRES_PER_KILOMETRE:9.0f} "
+            f"{result.depth / METRES_PER_KILOMETRE:9.0f}"
+            + "".join(f" {indicator:8.1e}" for indicator in indicators)
+        )
     return 0
 
 
@@ -233,6 +280,44 @@ def build_parser() -> argparse.ArgumentParser:
         help="directory for sources.yaml and DATA/STATIONS",
     )
     sources.set_defaults(handler=run_sources)
+
+    truncation = subcommands.add_parser(
+        "truncation",
+        help="report the Okada displacement left on the boundary of a clamped domain",
+    )
+    truncation.add_argument(
+        "fault",
+        type=Path,
+        nargs="?",
+        default=PACKAGE_DIRECTORY / "fault.yaml",
+        help="fault description (YAML); defaults to the package's fault.yaml",
+    )
+    truncation.add_argument(
+        "--shape",
+        choices=SHAPES,
+        default="half-sphere",
+        help="clamped domain: half-sphere (half-ellipsoid) or box",
+    )
+    truncation.add_argument(
+        "--reaches",
+        type=float,
+        nargs="+",
+        default=(20000.0, 50000.0, 100000.0, 150000.0, 300000.0),
+        help="radii of the half-sphere or half-widths of the box in metres",
+    )
+    truncation.add_argument(
+        "--depth-ratio",
+        type=float,
+        default=1.0,
+        help="domain depth as a multiple of the reach",
+    )
+    truncation.add_argument(
+        "--samples",
+        type=int,
+        default=101,
+        help="samples per box face edge or per polar angle, ends included",
+    )
+    truncation.set_defaults(handler=run_truncation)
 
     return parser
 
