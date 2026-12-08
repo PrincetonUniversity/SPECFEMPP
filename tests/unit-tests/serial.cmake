@@ -181,6 +181,14 @@ specfem_add_test(gll_tests
             -lpthread -lm
 )
 
+specfem_add_test(quadrature_basis_tests
+  SOURCES   quadrature/runner.cpp
+            quadrature/evaluate_basis_tests.cpp
+  LIBRARIES specfem::quadrature
+            specfem_environment
+            -lpthread -lm
+)
+
 specfem_add_test(lagrange_tests
   SOURCES   lagrange/Lagrange_tests.cpp
   LIBRARIES gtest_main
@@ -441,6 +449,8 @@ specfem_add_test(assembly_tests
 specfem_add_test(assembly_receivers_tests
   SOURCES   assembly/receivers/receivers_tests.cpp
             assembly/receivers/dim2/receivers_tests.cpp
+            assembly/receivers/dim2/interpolant_tests.cpp
+            assembly/receivers/dim3/interpolant_tests.cpp
             assembly/receivers/impl/receiver_iterator_tests.cpp
             assembly/receivers/impl/dim2/seismogram_iterator_tests.cpp
             assembly/receivers/impl/rotate_components_tests.cpp

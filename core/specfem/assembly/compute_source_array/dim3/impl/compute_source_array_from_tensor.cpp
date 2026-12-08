@@ -1,6 +1,7 @@
 #include "compute_source_array_from_tensor.hpp"
 
 #include "specfem/algorithms.hpp"
+#include "specfem/assembly/compute_source_array/impl/evaluate_source_basis.hpp"
 #include "specfem/assembly/element_types.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/mesh.hpp"
@@ -33,16 +34,24 @@ void compute_source_array_from_tensor_and_element_jacobian(
   auto eta = quadrature.h_xi;
   auto gamma = quadrature.h_xi;
 
-  // Compute lagrange interpolants at the local source location
-  auto [hxi_source, hpxi_source] =
-      specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-          tensor_source.get_local_coordinates().xi, ngllx, xi);
-  auto [heta_source, hpeta_source] =
-      specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-          tensor_source.get_local_coordinates().eta, nglly, eta);
-  auto [hgamma_source, hpgamma_source] =
-      specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-          tensor_source.get_local_coordinates().gamma, ngllz, gamma);
+  // Evaluate the Lagrange basis and its reference derivatives at the local
+  // source location
+  const auto &local_coordinates = tensor_source.get_local_coordinates();
+  const auto basis_xi =
+      specfem::assembly::compute_source_array_impl::evaluate_source_basis(
+          xi, local_coordinates.xi, local_coordinates);
+  const auto basis_eta =
+      specfem::assembly::compute_source_array_impl::evaluate_source_basis(
+          eta, local_coordinates.eta, local_coordinates);
+  const auto basis_gamma =
+      specfem::assembly::compute_source_array_impl::evaluate_source_basis(
+          gamma, local_coordinates.gamma, local_coordinates);
+  const auto &hxi_source = basis_xi.values;
+  const auto &hpxi_source = basis_xi.derivatives;
+  const auto &heta_source = basis_eta.values;
+  const auto &hpeta_source = basis_eta.derivatives;
+  const auto &hgamma_source = basis_gamma.values;
+  const auto &hpgamma_source = basis_gamma.derivatives;
 
   ViewType source_polynomial("source_polynomial", ngllz, nglly, ngllx);
 
