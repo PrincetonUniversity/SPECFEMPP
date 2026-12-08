@@ -1462,6 +1462,7 @@ nightly-benchmarks = [
     { name = "snakemake-executor-plugin-slurm" },
 ]
 okada = [
+    { name = "gmsh" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "okada4py" },
@@ -1593,6 +1594,7 @@ nightly-benchmarks = [
     { name = "snakemake-executor-plugin-slurm", specifier = "==0.10.2" },
 ]
 okada = [
+    { name = "gmsh", specifier = "==4.14.0" },
     { name = "matplotlib", specifier = "==3.10.3" },
     { name = "numpy", specifier = "==2.2.4" },
     { name = "okada4py", git = "https://github.com/jolivetr/okada4py?rev=cc1381a40246bbdb3efff13400da0f3f7a52dc8a" },
