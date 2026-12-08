@@ -92,7 +92,7 @@ void specfem::quadrature::gll_rule_impl::differentiate_at_nodes(
   }
 }
 
-template <typename Real>
+template <specfem::quadrature::GllReal Real>
 specfem::quadrature::GllRule<Real> specfem::quadrature::make_gll(int count) {
   if (count < gll_rule_impl::min_count || count > gll_rule_impl::max_count) {
     throw std::out_of_range("GLL node count must be between 3 and 32");

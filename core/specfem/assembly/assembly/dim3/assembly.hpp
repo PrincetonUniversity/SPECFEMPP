@@ -177,7 +177,7 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
    */
   template <specfem::simulation::model ModelTag>
   assembly(const specfem::mesh::mesh<ModelTag> &mesh,
-           const specfem::quadrature::GllRule<type_real> &quadratures,
+           const specfem::quadrature::QuadratureRules<type_real> &quadratures,
            std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
                &sources,
            const std::vector<
@@ -192,12 +192,10 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
                    specfem::element_coupling::flux_scheme_configuration())
-      : assembly(specfem::assembly::mesh_impl::quadrature<dimension_tag>(
-                     quadratures),
-                 mesh, sources, receivers, stypes, t0, dt, max_timesteps,
-                 max_sig_step, nsteps_between_samples, simulation,
-                 allocate_boundary_values, property_reader,
-                 flux_scheme_config) {}
+      : assembly(make_assembled_mesh(mesh, quadratures.mesh), mesh, sources,
+                 receivers, stypes, t0, dt, max_timesteps, max_sig_step,
+                 nsteps_between_samples, simulation, allocate_boundary_values,
+                 property_reader, flux_scheme_config) {}
 
   // Compatibility for callers that still construct legacy rules.
   template <specfem::simulation::model ModelTag>
@@ -217,12 +215,10 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
                    specfem::element_coupling::flux_scheme_configuration())
-      : assembly(specfem::assembly::mesh_impl::quadrature<dimension_tag>(
-                     quadratures),
-                 mesh, sources, receivers, stypes, t0, dt, max_timesteps,
-                 max_sig_step, nsteps_between_samples, simulation,
-                 allocate_boundary_values, property_reader,
-                 flux_scheme_config) {}
+      : assembly(make_assembled_mesh(mesh, quadratures), mesh, sources,
+                 receivers, stypes, t0, dt, max_timesteps, max_sig_step,
+                 nsteps_between_samples, simulation, allocate_boundary_values,
+                 property_reader, flux_scheme_config) {}
 
   assembly() = default;
 
@@ -275,9 +271,32 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
   void check_jacobian_matrix() const;
 
 private:
+  template <specfem::simulation::model ModelTag, typename Rule>
+  static specfem::assembly::mesh<dimension_tag>
+  make_assembled_mesh(const specfem::mesh::mesh<ModelTag> &mesh,
+                      const Rule &rule) {
+    specfem::mesh::control_nodes<dimension_tag>::CoordinatesViewType
+        reference_coordinates;
+    if constexpr (ModelTag == specfem::simulation::model::Globe3D) {
+      if (mesh.globe.has_reference_geometry) {
+        reference_coordinates = mesh.globe.reference_coordinates;
+      }
+    }
+    const auto &grid = mesh.element_grid;
+    return { mesh.nspec,
+             mesh.control_nodes.ngnod,
+             grid.ngllz,
+             grid.nglly,
+             grid.ngllx,
+             mesh.tags,
+             mesh.adjacency_graph,
+             mesh.control_nodes,
+             rule,
+             reference_coordinates };
+  }
+
   template <specfem::simulation::model ModelTag>
-  assembly(const specfem::assembly::mesh_impl::quadrature<dimension_tag>
-               &quadratures,
+  assembly(const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
            const specfem::mesh::mesh<ModelTag> &mesh,
            std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
                &sources,

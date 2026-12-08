@@ -24,7 +24,9 @@ struct GlobeAssembly3D {
   explicit GlobeAssembly3D(const std::string &database_file)
       : mesh(specfem::io::read_globe_mesh(database_file,
                                           specfem::attenuation::Setup{})) {
-    const auto quadrature = specfem::quadrature::make_gll<type_real>(5);
+    const specfem::quadrature::QuadratureRules<type_real> quadrature{
+      specfem::quadrature::make_gll<type_real>(5)
+    };
     std::vector<std::shared_ptr<specfem::sources::source<dimension>>> sources;
     std::vector<std::shared_ptr<specfem::receivers::receiver<dimension>>>
         receivers;

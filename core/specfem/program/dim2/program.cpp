@@ -46,7 +46,7 @@ void program_2d(
         << "- GLL\n"
         << "    alpha = 0\n"
         << "    beta = 0\n"
-        << "    Number of GLL points = " << quadrature.count() << "\n\n";
+        << "    Number of GLL points = " << quadrature.mesh.count() << "\n\n";
   });
 
   const auto mesh = specfem::io::read_2d_mesh(

@@ -26,6 +26,19 @@ specfem::assembly::mesh<specfem::element::dimension_tag::dim3>::mesh(
     const int ngllx, const specfem::mesh::tags<dimension_tag> &tags,
     const specfem::mesh::adjacency_graph<dimension_tag> &adjacency_graph,
     const specfem::mesh::control_nodes<dimension_tag> &control_nodes,
+    const specfem::quadrature::GllRule<type_real> &quadrature,
+    const specfem::mesh::control_nodes<dimension_tag>::CoordinatesViewType
+        &reference_anchor_coordinates)
+    : mesh(nspec, ngnod, ngllz, nglly, ngllx, tags, adjacency_graph,
+           control_nodes,
+           specfem::assembly::mesh_impl::quadrature<dimension_tag>(quadrature),
+           reference_anchor_coordinates) {}
+
+specfem::assembly::mesh<specfem::element::dimension_tag::dim3>::mesh(
+    const int nspec, const int ngnod, const int ngllz, const int nglly,
+    const int ngllx, const specfem::mesh::tags<dimension_tag> &tags,
+    const specfem::mesh::adjacency_graph<dimension_tag> &adjacency_graph,
+    const specfem::mesh::control_nodes<dimension_tag> &control_nodes,
     const specfem::assembly::mesh_impl::quadrature<dimension_tag> &quadrature,
     const specfem::mesh::control_nodes<dimension_tag>::CoordinatesViewType
         &reference_anchor_coordinates)

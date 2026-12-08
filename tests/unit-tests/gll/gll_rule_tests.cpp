@@ -6,6 +6,12 @@
 #include <limits>
 #include <stdexcept>
 
+template <typename Real>
+concept CanMakeGll = requires { specfem::quadrature::make_gll<Real>(5); };
+
+static_assert(CanMakeGll<float> && CanMakeGll<double>);
+static_assert(!CanMakeGll<int> && !CanMakeGll<long double>);
+
 template <typename Real> class GllRuleTests : public testing::Test {};
 
 using gll_precisions = testing::Types<float, double>;

@@ -7,7 +7,7 @@
 #include "specfem/tag_dispatch.hpp"
 
 specfem::assembly::assembly<specfem::element::dimension_tag::dim2>::assembly(
-    const specfem::assembly::mesh_impl::quadrature<dimension_tag> &quadratures,
+    const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
     const specfem::mesh::cartesian2d_mesh &mesh,
     std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
         &sources,
@@ -21,11 +21,10 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim2>::assembly(
     const bool allocate_boundary_values,
     const std::shared_ptr<specfem::io::reader> &property_reader,
     const specfem::element_coupling::flux_scheme_configuration
-        &flux_scheme_config) {
+        &flux_scheme_config)
+    : mesh(assembled_mesh) {
   this->t0 = t0;
   this->dt = dt;
-  this->mesh = { mesh.tags, mesh.control_nodes, quadratures,
-                 mesh.adjacency_graph };
   this->element_types = { this->mesh.nspec, this->mesh.element_grid, this->mesh,
                           mesh.tags };
   this->element_intersections = { this->mesh.element_grid.ngllx,

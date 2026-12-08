@@ -36,13 +36,15 @@ TEST_F(GlobeAssembly3DTest, ConstructsCompleteAssembly) {
 
 TEST_F(GlobeAssembly3DTest, RejectsRuleCountThatDiffersFromMesh) {
   constexpr auto dim = specfem::element::dimension_tag::dim3;
-  const auto rule = specfem::quadrature::make_gll<type_real>(
-      assembly->mesh.element_grid.ngllx + 1);
+  const specfem::quadrature::QuadratureRules<type_real> rules{
+    specfem::quadrature::make_gll<type_real>(assembly->mesh.element_grid.ngllx +
+                                             1)
+  };
   std::vector<std::shared_ptr<specfem::sources::source<dim>>> sources;
   const std::vector<std::shared_ptr<specfem::receivers::receiver<dim>>>
       receivers;
   EXPECT_THROW((specfem::assembly::assembly<dim>(
-                   assembly->mesh, rule, sources, receivers, {}, 0.0, 0.01, 1,
+                   assembly->mesh, rules, sources, receivers, {}, 0.0, 0.01, 1,
                    1, 1, specfem::simulation::type::forward, false, nullptr)),
                std::runtime_error);
 }

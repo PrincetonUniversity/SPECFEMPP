@@ -66,12 +66,13 @@ public:
    */
   setup(const YAML::Node &parameter_dict);
   /**
-   * @brief Instantiate the host GLL rule shared by all mesh axes.
+   * @brief Instantiate the host quadrature rules selected by the configuration.
    *
-   * @return The configured mesh quadrature rule.
+   * @return The instantiated host quadrature rules.
    */
-  specfem::quadrature::GllRule<type_real> instantiate_quadrature() const {
-    return specfem::quadrature::make_gll<type_real>(quadrature->get_ngll());
+  specfem::quadrature::QuadratureRules<type_real>
+  instantiate_quadrature() const {
+    return { specfem::quadrature::make_gll<type_real>(quadrature->get_ngll()) };
   }
   /**
    * @brief Instantiate the Timescheme

@@ -56,26 +56,9 @@ specfem::assembly::dim3_impl::make_element_types(
            mesh.globe.element_context };
 }
 
-specfem::mesh::control_nodes<
-    specfem::element::dimension_tag::dim3>::CoordinatesViewType
-specfem::assembly::dim3_impl::reference_anchor_coordinates(
-    const specfem::mesh::cartesian3d_mesh &) {
-  return {};
-}
-
-specfem::mesh::control_nodes<
-    specfem::element::dimension_tag::dim3>::CoordinatesViewType
-specfem::assembly::dim3_impl::reference_anchor_coordinates(
-    const specfem::mesh::globe3d_mesh &mesh) {
-  if (!mesh.globe.has_reference_geometry) {
-    return {};
-  }
-  return mesh.globe.reference_coordinates;
-}
-
 template <specfem::simulation::model ModelTag>
 specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
-    const specfem::assembly::mesh_impl::quadrature<dimension_tag> &quadratures,
+    const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
     const specfem::mesh::mesh<ModelTag> &mesh,
     std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
         &sources,
@@ -89,27 +72,14 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
     const bool allocate_boundary_values,
     const std::shared_ptr<specfem::io::reader> &property_reader,
     const specfem::element_coupling::flux_scheme_configuration
-        &flux_scheme_config) {
+        &flux_scheme_config)
+    : mesh(assembled_mesh) {
 
   this->t0 = t0;
   this->dt = dt;
-  const int nspec = mesh.nspec;
   const int ngllz = mesh.element_grid.ngllz;
   const int nglly = mesh.element_grid.nglly;
   const int ngllx = mesh.element_grid.ngllx;
-  const int ngnod = mesh.control_nodes.ngnod;
-
-  this->mesh = { nspec,
-                 ngnod,
-                 ngllz,
-                 nglly,
-                 ngllx,
-                 mesh.tags,
-                 mesh.adjacency_graph,
-                 mesh.control_nodes,
-                 quadratures,
-                 specfem::assembly::dim3_impl::reference_anchor_coordinates(
-                     mesh) };
 
   constexpr bool is_globe = ModelTag == specfem::simulation::model::Globe3D;
   if constexpr (is_globe) {
@@ -221,8 +191,7 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
 
 template specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::
     assembly(
-        const specfem::assembly::mesh_impl::quadrature<dimension_tag>
-            &quadratures,
+        const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
         const specfem::mesh::cartesian3d_mesh &mesh,
         std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
             &sources,
@@ -240,8 +209,7 @@ template specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::
 
 template specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::
     assembly(
-        const specfem::assembly::mesh_impl::quadrature<dimension_tag>
-            &quadratures,
+        const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
         const specfem::mesh::globe3d_mesh &mesh,
         std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
             &sources,

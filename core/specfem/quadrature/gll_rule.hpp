@@ -5,7 +5,11 @@
 
 namespace specfem::quadrature {
 
-template <typename Real> class GllRule;
+/// @brief Precisions provided by the compiled GLL factory.
+template <typename Real>
+concept GllReal = std::is_same_v<Real, float> || std::is_same_v<Real, double>;
+
+template <GllReal Real> class GllRule;
 
 /**
  * @brief Generate a one-dimensional GLL rule on [-1, 1] in host memory.
@@ -16,7 +20,7 @@ template <typename Real> class GllRule;
  * @throws std::out_of_range The count is outside the supported range.
  * @throws std::runtime_error The node iteration failed.
  */
-template <typename Real> GllRule<Real> make_gll(int count);
+template <GllReal Real> GllRule<Real> make_gll(int count);
 
 /**
  * @brief Read-only host data for a GLL rule.
@@ -25,9 +29,7 @@ template <typename Real> GllRule<Real> make_gll(int count);
  *
  * @tparam Real Storage precision, float or double.
  */
-template <typename Real> class GllRule {
-  static_assert(std::is_same_v<Real, float> || std::is_same_v<Real, double>);
-
+template <GllReal Real> class GllRule {
 public:
   using vector_type =
       Kokkos::View<const Real *, Kokkos::LayoutRight, Kokkos::HostSpace>;

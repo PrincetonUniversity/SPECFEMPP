@@ -27,7 +27,9 @@ template <> Assembly<specfem::element::dimension_tag::dim2>::Assembly() {
   parse_test_config<specfem::element::dimension_tag::dim2>(
       YAML::LoadFile(config_filename), Tests, "2D");
 
-  const auto quadrature = specfem::quadrature::make_gll<type_real>(5);
+  const specfem::quadrature::QuadratureRules<type_real> quadrature{
+    specfem::quadrature::make_gll<type_real>(5)
+  };
 
   for (auto &Test : Tests) {
     const auto [database_file, sources_file, stations_file] =
@@ -173,11 +175,12 @@ TEST(CartesianAssembly3D, CopiesGllRuleToAssemblyViews) {
   constexpr auto dimension = specfem::element::dimension_tag::dim3;
   const auto mesh = specfem::io::read_3d_mesh(
       "data/dim3/EightNodeElastic/database.bin", specfem::attenuation::Setup{});
-  const auto rule =
-      specfem::quadrature::make_gll<type_real>(mesh.element_grid.ngllx);
+  const specfem::quadrature::QuadratureRules<type_real> rules{
+    specfem::quadrature::make_gll<type_real>(mesh.element_grid.ngllx)
+  };
   std::vector<std::shared_ptr<specfem::sources::source<dimension>>> sources;
   const specfem::assembly::assembly<dimension> assembled(
-      mesh, rule, sources, {}, {}, 0.0, 0.001, 1, 1, 1,
+      mesh, rules, sources, {}, {}, 0.0, 0.001, 1, 1, 1,
       specfem::simulation::type::forward, false, nullptr);
   specfem::assembly_tests_impl::check_gll_transfer(assembled.mesh);
 }

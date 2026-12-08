@@ -13,6 +13,9 @@ matrix. Assembly owns the device storage and transfers.
 .. doxygenclass:: specfem::quadrature::GllRule
    :members:
 
+.. doxygenstruct:: specfem::quadrature::QuadratureRules
+   :members:
+
 ``specfem::quadrature::quadrature``
 -----------------------------------
 

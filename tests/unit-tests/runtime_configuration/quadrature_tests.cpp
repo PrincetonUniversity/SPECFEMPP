@@ -49,7 +49,7 @@ specfem::quadrature_tests_impl::setup_with_quadrature(
 TEST(MeshQuadratureConfiguration, DefaultsToFiveNodes) {
   const specfem::runtime_configuration::setup setup(
       specfem::quadrature_tests_impl::parameters());
-  EXPECT_EQ(setup.instantiate_quadrature().count(), 5);
+  EXPECT_EQ(setup.instantiate_quadrature().mesh.count(), 5);
 }
 
 TEST(MeshQuadratureConfiguration, AcceptsExistingPresets) {
@@ -57,14 +57,14 @@ TEST(MeshQuadratureConfiguration, AcceptsExistingPresets) {
       YAML::Load("{quadrature-type: GLL4}"));
   const auto eight = specfem::quadrature_tests_impl::setup_with_quadrature(
       YAML::Load("{quadrature-type: GLL7}"));
-  EXPECT_EQ(five.instantiate_quadrature().count(), 5);
-  EXPECT_EQ(eight.instantiate_quadrature().count(), 8);
+  EXPECT_EQ(five.instantiate_quadrature().mesh.count(), 5);
+  EXPECT_EQ(eight.instantiate_quadrature().mesh.count(), 8);
 }
 
 TEST(MeshQuadratureConfiguration, AcceptsExplicitZeroJacobiParameters) {
   const auto setup = specfem::quadrature_tests_impl::setup_with_quadrature(
       YAML::Load("{alpha: 0, beta: 0, ngll: 6}"));
-  EXPECT_EQ(setup.instantiate_quadrature().count(), 6);
+  EXPECT_EQ(setup.instantiate_quadrature().mesh.count(), 6);
 }
 
 TEST(MeshQuadratureConfiguration, RejectsEitherNonzeroJacobiParameter) {

@@ -203,7 +203,7 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
    * @param flux_scheme_config Flux scheme rules for nonconforming interfaces
    */
   assembly(const specfem::mesh::cartesian2d_mesh &mesh,
-           const specfem::quadrature::GllRule<type_real> &quadratures,
+           const specfem::quadrature::QuadratureRules<type_real> &quadratures,
            std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
                &sources,
            const std::vector<
@@ -218,8 +218,9 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
                    specfem::element_coupling::flux_scheme_configuration())
-      : assembly(specfem::assembly::mesh_impl::quadrature<dimension_tag>(
-                     quadratures),
+      : assembly(specfem::assembly::mesh<dimension_tag>(
+                     mesh.tags, mesh.control_nodes, quadratures.mesh,
+                     mesh.adjacency_graph),
                  mesh, sources, receivers, stypes, t0, dt, max_timesteps,
                  max_sig_step, nsteps_between_samples, simulation,
                  allocate_boundary_values, property_reader,
@@ -242,8 +243,9 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
                    specfem::element_coupling::flux_scheme_configuration())
-      : assembly(specfem::assembly::mesh_impl::quadrature<dimension_tag>(
-                     quadratures),
+      : assembly(specfem::assembly::mesh<dimension_tag>(
+                     mesh.tags, mesh.control_nodes, quadratures,
+                     mesh.adjacency_graph),
                  mesh, sources, receivers, stypes, t0, dt, max_timesteps,
                  max_sig_step, nsteps_between_samples, simulation,
                  allocate_boundary_values, property_reader,
@@ -302,8 +304,7 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
   void check_jacobian_matrix() const;
 
 private:
-  assembly(const specfem::assembly::mesh_impl::quadrature<dimension_tag>
-               &quadratures,
+  assembly(const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
            const specfem::mesh::cartesian2d_mesh &mesh,
            std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
                &sources,
