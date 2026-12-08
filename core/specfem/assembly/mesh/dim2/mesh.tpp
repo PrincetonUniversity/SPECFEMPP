@@ -113,11 +113,22 @@ specfem::assembly::mesh<specfem::element::dimension_tag::dim2>::mesh(
         &control_nodes_in,
     const specfem::quadrature::quadratures &quadratures,
     const specfem::mesh::adjacency_graph<specfem::element::dimension_tag::dim2>
+        &mesh_adjacency_graph)
+    : mesh(tags, control_nodes_in,
+           specfem::assembly::mesh_impl::quadrature<dimension_tag>(quadratures),
+           mesh_adjacency_graph) {}
+
+specfem::assembly::mesh<specfem::element::dimension_tag::dim2>::mesh(
+    const specfem::mesh::tags<specfem::element::dimension_tag::dim2> &tags,
+    const specfem::mesh::control_nodes<specfem::element::dimension_tag::dim2>
+        &control_nodes_in,
+    const specfem::assembly::mesh_impl::quadrature<dimension_tag> &quadratures,
+    const specfem::mesh::adjacency_graph<specfem::element::dimension_tag::dim2>
         &mesh_adjacency_graph) {
 
   // Get the number of GLL points
-  int ngllz = quadratures.gll.get_N();
-  int ngllx = quadratures.gll.get_N();
+  int ngllz = quadratures.N;
+  int ngllx = quadratures.N;
 
   // Get the number of spectral element from the tags
   nspec = tags.nspec;
@@ -147,13 +158,11 @@ specfem::assembly::mesh<specfem::element::dimension_tag::dim2>::mesh(
       specfem::element::dimension_tag::dim2>(tags);
   control_nodes = specfem::assembly::mesh_impl::control_nodes<
       specfem::element::dimension_tag::dim2>(mapping, control_nodes_in);
-  quadrature = specfem::assembly::mesh_impl::quadrature<
-      specfem::element::dimension_tag::dim2>(quadratures);
+  quadrature = quadratures;
 
   shape_functions = specfem::assembly::mesh_impl::shape_functions<
       specfem::element::dimension_tag::dim2>(
-      quadratures.gll.get_hxi(), quadratures.gll.get_hxi(),
-      quadratures.gll.get_N(), control_nodes_in.ngnod);
+      quadrature.h_xi, quadrature.h_xi, quadrature.N, control_nodes_in.ngnod);
 
   adjacency_graph =
       specfem::assembly::mesh_impl::build_assembly_adjacency_graph(

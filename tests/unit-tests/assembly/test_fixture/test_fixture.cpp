@@ -27,10 +27,7 @@ template <> Assembly<specfem::element::dimension_tag::dim2>::Assembly() {
   parse_test_config<specfem::element::dimension_tag::dim2>(
       YAML::LoadFile(config_filename), Tests, "2D");
 
-  const auto quadrature = []() {
-    specfem::quadrature::gll::gll gll{};
-    return specfem::quadrature::quadratures(gll);
-  }();
+  const auto quadrature = specfem::quadrature::make_gll<type_real>(5);
 
   for (auto &Test : Tests) {
     const auto [database_file, sources_file, stations_file] =
@@ -82,10 +79,7 @@ template <> Assembly<specfem::element::dimension_tag::dim3>::Assembly() {
   parse_test_config<specfem::element::dimension_tag::dim3>(
       YAML::LoadFile(config_filename), Tests, "3D");
 
-  const auto quadrature = []() {
-    specfem::quadrature::gll::gll gll{};
-    return specfem::quadrature::quadratures(gll);
-  }();
+  const auto quadrature = specfem::quadrature::make_gll<type_real>(5);
 
   for (auto &Test : Tests) {
     const auto [mesh_parameters_file, mesh_database_file, sources_file] =

@@ -176,6 +176,31 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
    */
   template <specfem::simulation::model ModelTag>
   assembly(const specfem::mesh::mesh<ModelTag> &mesh,
+           const specfem::quadrature::GllRule<type_real> &quadratures,
+           std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
+               &sources,
+           const std::vector<
+               std::shared_ptr<specfem::receivers::receiver<dimension_tag>>>
+               &receivers,
+           const std::vector<specfem::enums::wavefield> &stypes,
+           const type_real t0, const type_real dt, const int max_timesteps,
+           const int max_sig_step, const int nsteps_between_samples,
+           const specfem::simulation::type simulation,
+           const bool allocate_boundary_values,
+           const std::shared_ptr<specfem::io::reader> &property_reader,
+           const specfem::element_coupling::flux_scheme_configuration
+               &flux_scheme_config =
+                   specfem::element_coupling::flux_scheme_configuration())
+      : assembly(specfem::assembly::mesh_impl::quadrature<dimension_tag>(
+                     quadratures),
+                 mesh, sources, receivers, stypes, t0, dt, max_timesteps,
+                 max_sig_step, nsteps_between_samples, simulation,
+                 allocate_boundary_values, property_reader,
+                 flux_scheme_config) {}
+
+  // Compatibility for callers that still construct legacy rules.
+  template <specfem::simulation::model ModelTag>
+  assembly(const specfem::mesh::mesh<ModelTag> &mesh,
            const specfem::quadrature::quadratures &quadratures,
            std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
                &sources,
@@ -190,7 +215,13 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
            const std::shared_ptr<specfem::io::reader> &property_reader,
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
-                   specfem::element_coupling::flux_scheme_configuration());
+                   specfem::element_coupling::flux_scheme_configuration())
+      : assembly(specfem::assembly::mesh_impl::quadrature<dimension_tag>(
+                     quadratures),
+                 mesh, sources, receivers, stypes, t0, dt, max_timesteps,
+                 max_sig_step, nsteps_between_samples, simulation,
+                 allocate_boundary_values, property_reader,
+                 flux_scheme_config) {}
 
   assembly() = default;
 
@@ -241,6 +272,25 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
    * diagnostics include the region, radial shell, and radial-zone flag.
    */
   void check_jacobian_matrix() const;
+
+private:
+  template <specfem::simulation::model ModelTag>
+  assembly(const specfem::assembly::mesh_impl::quadrature<dimension_tag>
+               &quadratures,
+           const specfem::mesh::mesh<ModelTag> &mesh,
+           std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
+               &sources,
+           const std::vector<
+               std::shared_ptr<specfem::receivers::receiver<dimension_tag>>>
+               &receivers,
+           const std::vector<specfem::enums::wavefield> &stypes,
+           const type_real t0, const type_real dt, const int max_timesteps,
+           const int max_sig_step, const int nsteps_between_samples,
+           const specfem::simulation::type simulation,
+           const bool allocate_boundary_values,
+           const std::shared_ptr<specfem::io::reader> &property_reader,
+           const specfem::element_coupling::flux_scheme_configuration
+               &flux_scheme_config);
 };
 
 } // namespace specfem::assembly

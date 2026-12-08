@@ -15,6 +15,15 @@ specfem::runtime_configuration::quadrature::instantiate() {
   return specfem::quadrature::quadratures(gll);
 }
 
+specfem::quadrature::GllRule<type_real>
+specfem::runtime_configuration::quadrature::instantiate_gll() const {
+  if (alpha != 0 || beta != 0) {
+    throw std::runtime_error(
+        "Mesh quadrature supports only GLL (alpha and beta must be zero).");
+  }
+  return specfem::quadrature::make_gll<type_real>(ngll);
+}
+
 specfem::runtime_configuration::quadrature::quadrature(
     const std::string &quadrature) {
 

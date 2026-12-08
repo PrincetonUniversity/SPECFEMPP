@@ -16,8 +16,21 @@ specfem::assembly::mesh<specfem::element::dimension_tag::dim3>::mesh(
     const specfem::quadrature::quadratures &quadrature,
     const specfem::mesh::control_nodes<dimension_tag>::CoordinatesViewType
         &reference_anchor_coordinates)
+    : mesh(nspec, ngnod, ngllz, nglly, ngllx, tags, adjacency_graph,
+           control_nodes,
+           specfem::assembly::mesh_impl::quadrature<dimension_tag>(quadrature),
+           reference_anchor_coordinates) {}
+
+specfem::assembly::mesh<specfem::element::dimension_tag::dim3>::mesh(
+    const int nspec, const int ngnod, const int ngllz, const int nglly,
+    const int ngllx, const specfem::mesh::tags<dimension_tag> &tags,
+    const specfem::mesh::adjacency_graph<dimension_tag> &adjacency_graph,
+    const specfem::mesh::control_nodes<dimension_tag> &control_nodes,
+    const specfem::assembly::mesh_impl::quadrature<dimension_tag> &quadrature,
+    const specfem::mesh::control_nodes<dimension_tag>::CoordinatesViewType
+        &reference_anchor_coordinates)
     : nspec(nspec), element_grid(ngllz, nglly, ngllx), ngnod(ngnod) {
-  const int quadrature_ngll = quadrature.gll.get_N();
+  const int quadrature_ngll = quadrature.N;
   if (ngllz != quadrature_ngll || nglly != quadrature_ngll ||
       ngllx != quadrature_ngll) {
     throw std::runtime_error(
@@ -45,7 +58,7 @@ specfem::assembly::mesh<specfem::element::dimension_tag::dim3>::mesh(
     control_nodes
   };
   static_cast<specfem::assembly::mesh_impl::quadrature<dimension_tag> &>(
-      *this) = { quadrature };
+      *this) = quadrature;
   static_cast<specfem::assembly::mesh_impl::shape_functions<dimension_tag> &>(
       *this) = {
     ngllz,

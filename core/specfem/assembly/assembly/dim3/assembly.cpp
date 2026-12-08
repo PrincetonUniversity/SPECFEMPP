@@ -75,8 +75,8 @@ specfem::assembly::dim3_impl::reference_anchor_coordinates(
 
 template <specfem::simulation::model ModelTag>
 specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
+    const specfem::assembly::mesh_impl::quadrature<dimension_tag> &quadratures,
     const specfem::mesh::mesh<ModelTag> &mesh,
-    const specfem::quadrature::quadratures &quadratures,
     std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
         &sources,
     const std::vector<
@@ -221,8 +221,9 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
 
 template specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::
     assembly(
+        const specfem::assembly::mesh_impl::quadrature<dimension_tag>
+            &quadratures,
         const specfem::mesh::cartesian3d_mesh &mesh,
-        const specfem::quadrature::quadratures &quadratures,
         std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
             &sources,
         const std::vector<
@@ -239,8 +240,9 @@ template specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::
 
 template specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::
     assembly(
+        const specfem::assembly::mesh_impl::quadrature<dimension_tag>
+            &quadratures,
         const specfem::mesh::globe3d_mesh &mesh,
-        const specfem::quadrature::quadratures &quadratures,
         std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
             &sources,
         const std::vector<

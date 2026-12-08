@@ -47,6 +47,13 @@ public:
   specfem::quadrature::quadratures instantiate();
 
   /**
+   * @brief Generate the host GLL rule for mesh assembly.
+   * @return The rule selected by the mesh quadrature settings.
+   * @throws std::runtime_error A Jacobi parameter is nonzero.
+   */
+  specfem::quadrature::GllRule<type_real> instantiate_gll() const;
+
+  /**
    * @brief Returns the number of quadrature points.
    *
    * @return int number of quadrature points.

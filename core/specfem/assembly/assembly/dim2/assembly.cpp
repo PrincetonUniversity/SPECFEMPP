@@ -7,8 +7,8 @@
 #include "specfem/tag_dispatch.hpp"
 
 specfem::assembly::assembly<specfem::element::dimension_tag::dim2>::assembly(
+    const specfem::assembly::mesh_impl::quadrature<dimension_tag> &quadratures,
     const specfem::mesh::cartesian2d_mesh &mesh,
-    const specfem::quadrature::quadratures &quadratures,
     std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
         &sources,
     const std::vector<std::shared_ptr<
