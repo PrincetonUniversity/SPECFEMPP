@@ -8,6 +8,7 @@
 #include "specfem/assembly/element_types.hpp"
 #include "specfem/assembly/field_derivative_storage.hpp"
 #include "specfem/assembly/fields.hpp"
+#include "specfem/assembly/gravity.hpp"
 #include "specfem/assembly/info.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/kernels.hpp"
@@ -96,6 +97,12 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
    *
    */
   specfem::assembly::properties<dimension_tag> properties;
+
+  /**
+   * @brief Gravity container; empty and never enabled in 2D.
+   *
+   */
+  specfem::assembly::Gravity<dimension_tag> gravity;
 
   /**
    * @brief Misfit kernels (Frechet derivatives) computed at every quadrature

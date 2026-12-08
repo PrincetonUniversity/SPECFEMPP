@@ -41,6 +41,9 @@ specializations that carry data:
 Point formulas
 --------------
 
+The medium-specific formulas live in ``medium/dim3/elastic/gravity.hpp`` and
+``medium/dim3/acoustic/gravity.hpp``.
+
 .. doxygenfunction:: specfem::medium_physics::add_cowling_gravity_stress
 
 .. doxygenfunction:: specfem::medium_physics::add_cowling_gravity_gradient

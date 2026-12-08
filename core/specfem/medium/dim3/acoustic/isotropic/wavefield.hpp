@@ -9,7 +9,7 @@
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/execution.hpp"
-#include "specfem/medium_physics/compute_cowling_gravity.hpp"
+#include "specfem/medium/dim3/acoustic/gravity.hpp"
 #include "specfem/point.hpp"
 
 namespace specfem::medium_physics {
