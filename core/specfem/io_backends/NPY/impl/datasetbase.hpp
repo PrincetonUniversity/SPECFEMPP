@@ -2,6 +2,7 @@
 
 #include "npy_header.hpp"
 #include "specfem/io/operators.hpp"
+#include "specfem/io_backends/impl/element_count.hpp"
 #include <boost/filesystem.hpp>
 #include <fstream>
 #include <iostream>
@@ -44,10 +45,8 @@ protected:
       throw std::runtime_error(oss.str());
     }
 
-    int total_elements = 1;
-    for (int i = 0; i < dims.size(); ++i) {
-      total_elements *= dims[i];
-    }
+    const std::size_t total_elements =
+        specfem::io_backends::impl::element_count(dims);
 
     NPYString header = create_npy_header<value_type>(dims, fortran_order);
     file.write(&header[0], header.size());
@@ -55,6 +54,11 @@ protected:
                total_elements * sizeof(value_type));
 
     file.close();
+    if (!file) {
+      std::ostringstream oss;
+      oss << "ERROR : Could not write file " << data_path;
+      throw std::runtime_error(oss.str());
+    }
   }
 
   /**
@@ -128,12 +132,9 @@ protected:
       throw std::runtime_error(oss.str());
     }
 
-    // Count total elements
-    int total_elements = 1;
+    const std::size_t total_elements =
+        specfem::io_backends::impl::element_count(dims);
     int rank = dims.size();
-    for (int i = 0; i < rank; ++i) {
-      total_elements *= dims[i];
-    }
 
     const NPYHeader header = parse_npy_header<value_type>(file);
     const std::vector<size_t> &shape = header.shape;
@@ -152,8 +153,13 @@ protected:
     }
     check_fortran_order(header, fortran_order, data_path.string());
 
-    file.read(reinterpret_cast<char *>(data),
-              total_elements * sizeof(value_type));
+    const std::size_t total_bytes = total_elements * sizeof(value_type);
+    file.read(reinterpret_cast<char *>(data), total_bytes);
+    if (file.gcount() != static_cast<std::streamsize>(total_bytes)) {
+      std::ostringstream oss;
+      oss << "ERROR : Unexpected end of file " << data_path;
+      throw std::runtime_error(oss.str());
+    }
 
     file.close();
   }

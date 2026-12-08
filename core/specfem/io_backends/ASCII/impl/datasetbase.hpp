@@ -3,6 +3,7 @@
 #include "native_type.hpp"
 #include "native_type.tpp"
 #include "specfem/io/operators.hpp"
+#include "specfem/io_backends/impl/element_count.hpp"
 #include <boost/filesystem.hpp>
 #include <fstream>
 #include <iostream>
@@ -62,18 +63,20 @@ protected:
       throw std::runtime_error(oss.str());
     }
 
-    // Count total elements
-    int total_elements = 1;
-    for (int i = 0; i < rank; ++i) {
-      total_elements *= dims[i];
-    }
+    const std::size_t total_elements =
+        specfem::io_backends::impl::element_count(dims);
 
-    for (int i = 0; i < total_elements; ++i) {
+    for (std::size_t i = 0; i < total_elements; ++i) {
       specfem::io_backends::impl::ASCII::native_type<value_type>::write(
           file, data[i]);
     }
 
     file.close();
+    if (!file) {
+      std::ostringstream oss;
+      oss << "ERROR : Could not write file " << file_path;
+      throw std::runtime_error(oss.str());
+    }
   }
 
   void close() const {};
@@ -155,15 +158,17 @@ protected:
       throw std::runtime_error(oss.str());
     }
 
-    // Count total elements
-    int total_elements = 1;
-    for (int i = 0; i < rank; ++i) {
-      total_elements *= dims[i];
-    }
+    const std::size_t total_elements =
+        specfem::io_backends::impl::element_count(dims);
 
-    for (int i = 0; i < total_elements; ++i) {
+    for (std::size_t i = 0; i < total_elements; ++i) {
       specfem::io_backends::impl::ASCII::native_type<value_type>::read(file,
                                                                        data[i]);
+    }
+    if (!file) {
+      std::ostringstream oss;
+      oss << "ERROR : Unexpected end of file " << file_path;
+      throw std::runtime_error(oss.str());
     }
 
     file.close();
