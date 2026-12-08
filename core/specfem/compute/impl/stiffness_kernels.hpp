@@ -189,6 +189,9 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
+                point_property =
+                    specfem::medium_physics::effective_properties<GravityTag>(
+                        point_property);
 
                 PointDisplacementType point_displacement;
                 specfem::assembly::load_on_device(index, field,
@@ -198,8 +201,9 @@ public:
                 specfem::assembly::load_on_device(index, gravity,
                                                   point_gravity);
 
-                auto point_stress = specfem::medium_physics::compute_stress<
-                    GravityTag, PointTags>(point_property, grad_pack);
+                auto point_stress =
+                    specfem::medium_physics::compute_stress<PointTags>(
+                        point_property, grad_pack.template get_du<PointTags>());
 
                 specfem::medium_physics::compute_attenuation<PointTags>(
                     index, point_stress, grad_pack, attenuation);
@@ -230,6 +234,9 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
+                point_property =
+                    specfem::medium_physics::effective_properties<GravityTag>(
+                        point_property);
 
                 PointVelocityType velocity;
                 specfem::assembly::load_on_device(index, field, velocity);
@@ -461,6 +468,9 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
+                point_property =
+                    specfem::medium_physics::effective_properties<GravityTag>(
+                        point_property);
 
                 PointWeightsType point_weights;
                 specfem::assembly::load_on_device(index, mesh.weights,
@@ -474,8 +484,9 @@ public:
                 specfem::assembly::load_on_device(index, gravity,
                                                   point_gravity);
 
-                auto point_stress = specfem::medium_physics::compute_stress<
-                    GravityTag, PointTags>(point_property, grad_pack);
+                auto point_stress =
+                    specfem::medium_physics::compute_stress<PointTags>(
+                        point_property, grad_pack.template get_du<PointTags>());
 
                 specfem::medium_physics::compute_attenuation<PointTags>(
                     index, point_stress, grad_pack, attenuation);
@@ -541,6 +552,9 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
+                point_property =
+                    specfem::medium_physics::effective_properties<GravityTag>(
+                        point_property);
 
                 PointVelocityType velocity;
                 specfem::assembly::load_on_device(index, field, velocity);

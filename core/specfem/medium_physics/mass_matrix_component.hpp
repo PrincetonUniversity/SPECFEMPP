@@ -43,24 +43,5 @@ mass_matrix_component(const specfem::point::properties<Tags> &properties) {
   return impl_mass_matrix_component<Tags>(properties);
 }
 
-/**
- * @brief Compute mass matrix from material properties with compile-time
- * gravity dispatch.
- *
- * Under Cowling gravity, 3D acoustic elements solve for the potential
- * \f$ \chi_G \f$ whose mass integrand is \f$ \rho / \kappa \f$. All other
- * media or gravity-disabled runs forward directly to
- * `mass_matrix_component<Tags>(properties)`.
- */
-template <specfem::element::gravity_tag GravityTag, typename Tags>
-KOKKOS_INLINE_FUNCTION specfem::point::mass_inverse<Tags>
-mass_matrix_component(const specfem::point::properties<Tags> &properties) {
-  auto mass = impl_mass_matrix_component<Tags>(properties);
-  if constexpr (specfem::point::uses_cowling_potential<GravityTag, Tags>) {
-    mass *= properties.rho();
-  }
-  return mass;
-}
-
 } // namespace medium_physics
 } // namespace specfem

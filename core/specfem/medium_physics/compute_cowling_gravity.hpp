@@ -1,7 +1,6 @@
 #pragma once
 
 #include "specfem/element.hpp"
-#include "specfem/medium_physics/compute_stress.hpp"
 #include "specfem/point/gravity.hpp"
 #include "specfem/point/properties.hpp"
 #include "specfem/point/stress.hpp"
@@ -104,53 +103,44 @@ KOKKOS_FORCEINLINE_FUNCTION ValueType cowling_fluid_gravity(
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Point stress from the gradient pack; forwards to the constitutive
- * compute_stress unless the Cowling outer-core potential is in use.
+ * @brief Effective material properties for the stiffness, mass and
+ * boundary terms.
+ *
+ * With Cowling gravity the outer-core field is \f$ \chi_G \f$ with
+ * \f$ \mathbf{u} = \nabla\chi_G \f$ (SPECFEM3D_GLOBE), so its equation
+ * \f$ (\rho/\kappa)\,\ddot\chi_G = \nabla\cdot\nabla\chi_G \f$ is the
+ * default acoustic operator with \f$ \rho \to 1 \f$ and
+ * \f$ \kappa \to \kappa/\rho \f$. Passing these effective properties to
+ * the unchanged acoustic functions gives the stress \f$ \nabla\chi_G \f$,
+ * the mass \f$ \rho/\kappa \f$ and the Stacey coefficient \f$ 1/c \f$.
+ * Other media, and runs without gravity, get the properties unchanged.
+ *
+ * Use the physical properties for source injection and pressure recovery.
  *
  * @tparam GravityTag Gravity approximation of the kernel.
- * @tparam Tags Point tags.
- * @tparam GradientPackType Gradient pack providing @c get_du.
- * @param properties Point material properties.
- * @param grad_pack Field gradients at the point.
- * @return Physical point stress.
+ * @tparam PropertiesType Point properties type (provides @c dimension_tag
+ * and @c medium_tag).
+ * @param properties Physical point material properties.
+ * @return Properties for the stiffness, mass and boundary terms.
  */
-template <specfem::element::gravity_tag GravityTag, typename Tags,
-          typename GradientPackType>
-  requires(!specfem::point::uses_cowling_potential<GravityTag, Tags>)
-KOKKOS_INLINE_FUNCTION specfem::point::stress<Tags>
-compute_stress(const specfem::point::properties<Tags> &properties,
-               const GradientPackType &grad_pack) {
-  return specfem::medium_physics::compute_stress<Tags>(
-      properties, grad_pack.template get_du<Tags>());
-}
-
-/**
- * @brief Cowling outer-core stress \f$ \nabla\chi_G \f$ (no \f$ 1/\rho \f$).
- *
- * With gravity on, the outer-core potential follows SPECFEM3D_GLOBE,
- * \f$ \mathbf{u} = \nabla\chi_G \f$, instead of the default
- * \f$ \mathbf{u} = \rho^{-1}\nabla\chi \f$.
- *
- * @tparam GravityTag Gravity approximation of the kernel.
- * @tparam Tags Point tags of a 3D acoustic medium.
- * @tparam GradientPackType Gradient pack providing @c du.
- * @param properties Point material properties (unused).
- * @param grad_pack Field gradients at the point.
- * @return Physical point stress.
- */
-template <specfem::element::gravity_tag GravityTag, typename Tags,
-          typename GradientPackType>
-  requires(specfem::point::uses_cowling_potential<GravityTag, Tags>)
-KOKKOS_INLINE_FUNCTION specfem::point::stress<Tags>
-compute_stress(const specfem::point::properties<Tags> & /*properties*/,
-               const GradientPackType &grad_pack) {
-  return specfem::point::stress<Tags>(grad_pack.du);
+template <specfem::element::gravity_tag GravityTag, typename PropertiesType>
+KOKKOS_INLINE_FUNCTION PropertiesType
+effective_properties(const PropertiesType &properties) {
+  if constexpr (specfem::point::uses_cowling_potential<GravityTag,
+                                                       PropertiesType>) {
+    PropertiesType effective = properties;
+    effective.kappa() = properties.kappa() * properties.rho_inverse();
+    effective.rho_inverse() = static_cast<type_real>(1.0);
+    return effective;
+  } else {
+    return properties;
+  }
 }
 
 /**
  * @brief No-op gravity stress when the point carries no gravity data or the
- * medium has no gravity stress (the Cowling fluid stress is
- * \f$ \nabla\chi_G \f$, see compute_stress).
+ * medium has no gravity stress (the Cowling fluid stress
+ * \f$ \nabla\chi_G \f$ comes from effective_properties).
  *
  * @tparam Tags Point tags.
  * @tparam GravityTag Gravity approximation of the kernel.

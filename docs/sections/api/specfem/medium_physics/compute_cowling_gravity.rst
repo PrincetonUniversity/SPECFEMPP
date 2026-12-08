@@ -7,9 +7,12 @@ unconditionally. For media without gravity, or when gravity is disabled, the
 point type is empty and the hooks are no-ops.
 
 With Cowling gravity the outer-core potential is :math:`\chi_G`, with
-:math:`\mathbf{u} = \nabla\chi_G`; the ``compute_stress`` and
-``mass_matrix_component`` overloads taking a ``gravity_tag`` hide this from
-the kernels.
+:math:`\mathbf{u} = \nabla\chi_G`. Its equation is the default acoustic one
+with :math:`\rho \to 1` and :math:`\kappa \to \kappa/\rho`, so the kernels
+pass ``effective_properties`` to the unchanged acoustic stress, mass and
+Stacey terms: the stress is :math:`\nabla\chi_G`, the mass
+:math:`\rho/\kappa`, and the Stacey coefficient :math:`1/c`. Source injection
+and pressure recovery keep the physical properties.
 
 .. doxygenstruct:: specfem::point::gravity
 
@@ -32,6 +35,8 @@ specializations that carry data:
 .. doxygenfunction:: specfem::medium_physics::compute_gravity_force
 
 .. doxygenfunction:: specfem::medium_physics::compute_gravity_coupling
+
+.. doxygenfunction:: specfem::medium_physics::effective_properties
 
 Point formulas
 --------------

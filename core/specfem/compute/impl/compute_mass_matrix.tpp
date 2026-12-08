@@ -91,6 +91,9 @@ void specfem::compute::impl::compute_mass_matrix(
           const auto index = iterator_index.get_index();
           PointPropertyType point_property;
           specfem::assembly::load_on_device(index, properties, point_property);
+          point_property =
+              specfem::medium_physics::effective_properties<GravityTag>(
+                  point_property);
 
           PointJacobianMatrixType point_jacobian_matrix;
           specfem::assembly::load_on_device(index, jacobian_matrix,
@@ -100,8 +103,7 @@ void specfem::compute::impl::compute_mass_matrix(
           specfem::assembly::load_on_device(index, mesh.weights, point_weights);
 
           PointMassType mass_matrix =
-              specfem::medium_physics::mass_matrix_component<GravityTag,
-                                                             PointTags>(
+              specfem::medium_physics::mass_matrix_component<PointTags>(
                   point_property);
 
           mass_matrix *=
