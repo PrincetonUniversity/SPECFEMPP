@@ -1,4 +1,3 @@
-#include "../SPECFEM_Environment.hpp"
 #include "specfem/runtime_configuration/setup.hpp"
 #include <gtest/gtest.h>
 #include <stdexcept>
@@ -70,21 +69,16 @@ TEST(MeshQuadratureConfiguration, AcceptsExplicitZeroJacobiParameters) {
 
 TEST(MeshQuadratureConfiguration, RejectsEitherNonzeroJacobiParameter) {
   for (const auto *input :
-       { "{alpha: 0.5, beta: 0, ngll: 5}", "{alpha: 0, beta: 0.5, ngll: 5}" }) {
+       { "{alpha: 0.5, beta: 0, ngll: 5}", "{alpha: 0, beta: 0.5, ngll: 5}",
+         "{alpha: 1e-46, beta: 0, ngll: 5}",
+         "{quadrature-type: GLL4, alpha: 0.5}",
+         "{quadrature-type: GLL7, beta: 0.5}" }) {
     SCOPED_TRACE(input);
-    const auto setup = specfem::quadrature_tests_impl::setup_with_quadrature(
-        YAML::Load(input));
     try {
-      setup.instantiate_quadrature();
+      specfem::quadrature_tests_impl::setup_with_quadrature(YAML::Load(input));
       FAIL() << "Expected nonzero Jacobi parameters to be rejected";
     } catch (const std::runtime_error &error) {
       EXPECT_NE(std::string(error.what()).find("only GLL"), std::string::npos);
     }
   }
-}
-
-int main(int argc, char **argv) {
-  testing::InitGoogleTest(&argc, argv);
-  testing::AddGlobalTestEnvironment(new SPECFEMEnvironment);
-  return RUN_ALL_TESTS();
 }

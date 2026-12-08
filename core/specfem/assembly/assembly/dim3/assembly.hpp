@@ -157,6 +157,7 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
   /**
    * @brief Generate a finite element assembly
    *
+   * @tparam ModelTag Cartesian or globe mesh model.
    * @param mesh Finite element mesh as read from mesher
    * @param quadratures Quadrature points and weights
    * @param sources Source information
@@ -166,10 +167,10 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
    * @param dt Time step
    * @param max_timesteps Maximum number of time steps
    * @param max_sig_step Maximum number of seismogram time steps
-   * @param nstep_between_samples Number of time steps between output seismogram
-   * samples
+   * @param nsteps_between_samples Number of time steps between output
+   * seismogram samples
    * @param simulation Type of simulation (forward, adjoint, etc.)
-   * @param write_wavefield Whether to write wavefield
+   * @param allocate_boundary_values Whether to allocate boundary values
    * @param property_reader Reader for GLL model (skip material property
    * assignment if exists)
    * @param flux_scheme_config Flux scheme rules for nonconforming interfaces

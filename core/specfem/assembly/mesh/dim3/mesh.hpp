@@ -98,6 +98,7 @@ public:
        const specfem::mesh::control_nodes<dimension_tag>::CoordinatesViewType
            &reference_anchor_coordinates = {});
 
+  /** @overload */
   mesh(
       const int nspec, const int ngnod, const int ngllz, const int nglly,
       const int ngllx, const specfem::mesh::tags<dimension_tag> &tags,

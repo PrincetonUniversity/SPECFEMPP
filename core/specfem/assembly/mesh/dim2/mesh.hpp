@@ -74,6 +74,7 @@ public:
        const specfem::quadrature::quadratures &quadratures,
        const specfem::mesh::adjacency_graph<dimension_tag> &adjacency_graph);
 
+  /** @overload */
   mesh(const specfem::mesh::tags<dimension_tag> &tags,
        const specfem::mesh::control_nodes<dimension_tag> &control_nodes,
        const specfem::assembly::mesh_impl::quadrature<dimension_tag>

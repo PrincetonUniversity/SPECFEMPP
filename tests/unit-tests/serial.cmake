@@ -1029,7 +1029,8 @@ specfem_add_test(damping_assembler_tests
 )
 
 specfem_add_test(mesh_quadrature_configuration_tests
-  SOURCES   runtime_configuration/quadrature_tests.cpp
+  SOURCES   runtime_configuration/runner.cpp
+            runtime_configuration/quadrature_tests.cpp
   LIBRARIES specfem::runtime_configuration
             specfem_environment
             gtest_main

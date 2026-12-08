@@ -22,16 +22,16 @@ TYPED_TEST(GllRuleTests, IntegratesMonomialsAtEverySupportedCount) {
     ASSERT_EQ(rule.count(), count);
     ASSERT_EQ(nodes.extent_int(0), count);
     ASSERT_EQ(weights.extent_int(0), count);
-    EXPECT_EQ(nodes(0), Real(-1));
-    EXPECT_EQ(nodes(count - 1), Real(1));
+    EXPECT_NEAR(nodes(0), Real(-1), 0.0);
+    EXPECT_NEAR(nodes(count - 1), Real(1), 0.0);
     if (count % 2 == 1) {
-      EXPECT_EQ(nodes(count / 2), Real(0));
+      EXPECT_NEAR(nodes(count / 2), Real(0), 0.0);
     }
     for (int i = 0; i < count; ++i) {
       EXPECT_TRUE(std::isfinite(weights(i)));
       EXPECT_GT(weights(i), Real(0));
-      EXPECT_EQ(weights(i), weights(count - 1 - i));
-      EXPECT_EQ(nodes(i), -nodes(count - 1 - i));
+      EXPECT_NEAR(weights(i), weights(count - 1 - i), 0.0);
+      EXPECT_NEAR(nodes(i), -nodes(count - 1 - i), 0.0);
       if (i > 0) {
         EXPECT_GT(nodes(i), nodes(i - 1));
       }
@@ -87,10 +87,9 @@ TYPED_TEST(GllRuleTests, RejectsUnsupportedCounts) {
 }
 
 TYPED_TEST(GllRuleTests, CopiesAndAssignmentsShareAllViews) {
-  using specfem::quadrature::make_gll;
-  const auto rule = make_gll<TypeParam>(8);
+  const auto rule = specfem::quadrature::make_gll<TypeParam>(8);
   const auto copy = rule;
-  auto assigned = make_gll<TypeParam>(3);
+  auto assigned = specfem::quadrature::make_gll<TypeParam>(3);
   assigned = rule;
   for (const auto &other : { copy, assigned }) {
     EXPECT_EQ(other.count(), 8);

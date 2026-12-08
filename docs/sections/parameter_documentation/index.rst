@@ -144,8 +144,7 @@ Parameter definitions
                     quadrature:
                       alpha: 0.0
                       beta: 0.0
-                      ngllx: 5
-                      ngllz: 5
+                      ngll: 5
 
             .. dropdown:: ``quadrature-type`` [optional]
 
@@ -161,64 +160,21 @@ Parameter definitions
 
             .. dropdown:: ``alpha``
 
-                Alpha value of the Gauss-Jacobi quadrature. For GLL quadrature alpha
-                = 0.0
-
-                :default value: None
-
-                :possible values: [float, double]
-
-                .. code-block:: yaml
-                    :caption: Example
-
-                    quadrature:
-                      alpha: 0.0
-
+                Jacobi parameter for the explicit form. Mesh quadrature supports
+                GLL only, so this value must be ``0.0``.
 
             .. dropdown:: ``beta``
 
-                Beta value of the Gauss-Jacobi quadrature. For GLL quadrature beta =
-                0.0, and for GLJ quadrature beta = 1.0
+                Jacobi parameter for the explicit form. Mesh quadrature supports
+                GLL only, so this value must be ``0.0``.
 
-                :default value: None
+            .. dropdown:: ``ngll``
 
-                :possible values: [float, double]
+                Number of GLL points shared by all mesh axes. The quadrature
+                generator accepts 3 through 32 points. The count must also be
+                supported by the solver and match the mesh.
 
-                .. code-block:: yaml
-                    :caption: Example
-
-                    quadrature:
-                      beta: 0.0
-
-
-            .. dropdown:: ``ngllx``
-
-                Number of GLL points in ``X`` dimension.
-
-                :default value: None
-
-                :possible values: [int]
-
-                .. code-block:: yaml
-                    :caption: Example
-
-                    quadrature:
-                      ngllx: 5
-
-
-            .. dropdown:: ``ngllz``
-
-                Number of GLL points in ``X`` dimension.
-
-                :default value: None
-
-                :possible values: [int]
-
-                .. code-block:: yaml
-                    :caption: Example
-
-                    quadrature:
-                        ngllz: 5
+                :default value: 5 via ``GLL4``
 
         .. dropdown:: ``elastic-wave``
 

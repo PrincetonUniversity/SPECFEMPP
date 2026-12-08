@@ -31,6 +31,7 @@ template <specfem::element::dimension_tag DimensionTag> struct GLLQuadrature {
 
   /**
    * @brief Store the host rule in assembly-owned host and device views.
+   * @param rule Host nodes, weights, and nodal derivatives to transfer.
    */
   explicit GLLQuadrature(const specfem::quadrature::GllRule<type_real> &rule)
       : N(rule.count()), xi("assembly GLL nodes", N),

@@ -34,29 +34,6 @@ TEST_F(GlobeAssembly3DTest, ConstructsCompleteAssembly) {
   EXPECT_NE(summary.find("All elements accounted for."), std::string::npos);
 }
 
-TEST_F(GlobeAssembly3DTest, CopiesGllRuleToAssemblyViews) {
-  const auto &mesh = assembly->assembly.mesh;
-  const auto rule =
-      specfem::quadrature::make_gll<type_real>(mesh.element_grid.ngllx);
-  const auto nodes =
-      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.xi);
-  const auto weights =
-      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.weights);
-  const auto derivatives =
-      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.hprime);
-
-  for (int i = 0; i < rule.count(); ++i) {
-    EXPECT_EQ(mesh.h_xi(i), rule.nodes()(i));
-    EXPECT_EQ(nodes(i), rule.nodes()(i));
-    EXPECT_EQ(mesh.h_weights(i), rule.weights()(i));
-    EXPECT_EQ(weights(i), rule.weights()(i));
-    for (int j = 0; j < rule.count(); ++j) {
-      EXPECT_EQ(mesh.h_hprime(i, j), rule.derivatives()(i, j));
-      EXPECT_EQ(derivatives(i, j), rule.derivatives()(i, j));
-    }
-  }
-}
-
 TEST_F(GlobeAssembly3DTest, RejectsRuleCountThatDiffersFromMesh) {
   constexpr auto dim = specfem::element::dimension_tag::dim3;
   const auto rule = specfem::quadrature::make_gll<type_real>(

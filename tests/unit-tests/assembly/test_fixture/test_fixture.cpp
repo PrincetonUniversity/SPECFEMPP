@@ -130,3 +130,43 @@ template <> Assembly<specfem::element::dimension_tag::dim3>::Assembly() {
     std::cout << "Created assembly for " << Test.name << std::endl;
   }
 }
+
+namespace specfem::assembly_tests_impl {
+template <typename Mesh> static void check_gll_transfer(const Mesh &mesh);
+} // namespace specfem::assembly_tests_impl
+
+template <typename Mesh>
+void specfem::assembly_tests_impl::check_gll_transfer(const Mesh &mesh) {
+  const auto rule =
+      specfem::quadrature::make_gll<type_real>(mesh.element_grid.ngllx);
+  const auto expected_nodes = rule.nodes();
+  const auto expected_weights = rule.weights();
+  const auto expected_derivatives = rule.derivatives();
+  const auto nodes =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.xi);
+  const auto weights =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.weights);
+  const auto derivatives =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.hprime);
+
+  for (int i = 0; i < rule.count(); ++i) {
+    EXPECT_NEAR(mesh.h_xi(i), expected_nodes(i), 0.0);
+    EXPECT_NEAR(nodes(i), expected_nodes(i), 0.0);
+    EXPECT_NEAR(mesh.h_weights(i), expected_weights(i), 0.0);
+    EXPECT_NEAR(weights(i), expected_weights(i), 0.0);
+    for (int j = 0; j < rule.count(); ++j) {
+      EXPECT_NEAR(mesh.h_hprime(i, j), expected_derivatives(i, j), 0.0);
+      EXPECT_NEAR(derivatives(i, j), expected_derivatives(i, j), 0.0);
+    }
+  }
+}
+
+TEST_F(Assembly2D, CopiesGllRuleToAssemblyViews) {
+  ASSERT_FALSE(assemblies.empty());
+  specfem::assembly_tests_impl::check_gll_transfer(assemblies.front().mesh);
+}
+
+TEST_F(Assembly3D, CopiesGllRuleToAssemblyViews) {
+  ASSERT_FALSE(assemblies.empty());
+  specfem::assembly_tests_impl::check_gll_transfer(assemblies.front().mesh);
+}

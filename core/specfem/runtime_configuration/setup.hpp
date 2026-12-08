@@ -71,7 +71,7 @@ public:
    * @return The configured mesh quadrature rule.
    */
   specfem::quadrature::GllRule<type_real> instantiate_quadrature() const {
-    return this->quadrature->instantiate_gll();
+    return specfem::quadrature::make_gll<type_real>(quadrature->get_ngll());
   }
   /**
    * @brief Instantiate the Timescheme

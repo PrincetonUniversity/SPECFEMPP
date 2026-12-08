@@ -34,16 +34,28 @@ public:
   using matrix_type =
       Kokkos::View<const Real **, Kokkos::LayoutRight, Kokkos::HostSpace>;
 
-  /// @return The number of nodes in the rule.
+  /**
+   * @brief Get the node count.
+   * @return The number of nodes in the rule.
+   */
   int count() const { return nodes_.extent_int(0); }
 
-  /// @return The nodes in ascending order, including both endpoints.
+  /**
+   * @brief Get the reference nodes.
+   * @return The nodes in ascending order, including both endpoints.
+   */
   vector_type nodes() const { return nodes_; }
 
-  /// @return The integration weights in node order.
+  /**
+   * @brief Get the reference integration weights.
+   * @return The integration weights in node order.
+   */
   vector_type weights() const { return weights_; }
 
-  /// @return The derivative of basis function j at node i in entry (i, j).
+  /**
+   * @brief Get the nodal differentiation matrix.
+   * @return The derivative of basis function j at node i in entry (i, j).
+   */
   matrix_type derivatives() const { return derivatives_; }
 
 private:

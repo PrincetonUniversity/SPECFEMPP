@@ -4,7 +4,14 @@
 ``specfem::quadrature``
 =======================
 
-The ``quadrature`` class provides methods to compute the quadrature points and weights required to compute integrals and derivatives of functions within a spectral element.
+Mesh quadrature uses a one-dimensional Gauss–Lobatto–Legendre rule on
+``[-1, 1]``. The host rule groups the nodes, weights, and differentiation
+matrix. Assembly owns the device storage and transfers.
+
+.. doxygenfunction:: specfem::quadrature::make_gll
+
+.. doxygenclass:: specfem::quadrature::GllRule
+   :members:
 
 ``specfem::quadrature::quadrature``
 -----------------------------------
