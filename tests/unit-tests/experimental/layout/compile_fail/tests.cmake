@@ -89,6 +89,19 @@ set(_layout_diagnostics
     "constraints not satisfied|no instance of constructor|no matching"
     "constraints not satisfied|no instance of constructor|no matching"
     "constant coordinate outside logical bounds")
+# Physical operations reject const destinations, conversions, transforms,
+# raw-pointer storage, non-trivially copyable copies and descriptor values
+# that differ in the types.
+# Each case must fail overload resolution on the operation it targets, so a
+# broken setup line cannot pass. GCC and Clang report "no matching function
+# for call to"; NVCC reports "no instance of function template".
+foreach(_physical_operation IN ITEMS
+    fill deep_copy deep_copy create_mirror_view fill deep_copy deep_copy
+    create_mirror_view fill deep_copy deep_copy deep_copy create_mirror_view
+    create_mirror_view fill deep_copy deep_copy deep_copy deep_copy deep_copy)
+  list(APPEND _layout_diagnostics
+    "(no matching function for call to|no instance of function template)[^(]*${_physical_operation}")
+endforeach()
 foreach(_mode IN ITEMS debug release)
   set(_case 0)
   foreach(_diagnostic IN LISTS _layout_diagnostics)

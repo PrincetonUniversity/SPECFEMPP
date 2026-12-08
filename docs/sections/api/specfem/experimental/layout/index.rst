@@ -181,7 +181,7 @@ offsets must be relative to ``native.data()`` and its required span must fit
 ``native.span()``. This overload does not infer validity restrictions for a flat
 backing allocation. On a strided subview, ``native.span()`` includes parent
 elements outside the subview, so a mapping that fits the span can still reach
-them.
+them through element access. Physical storage operations reject such storage.
 
 Supported native layouts are ``LayoutLeft``, ``LayoutRight`` and ``LayoutStride``
 with ordinary element references. Atomic proxies and custom accessors/layouts
@@ -433,8 +433,8 @@ span.
 
 Every valid subview coordinate corresponds to exactly one valid parent
 coordinate with the same offset. ``valid`` checks the subview's envelope, then
-the range restrictions, then the parent's own ``valid`` at the corresponding
-coordinate. Holes, disabled domains and earlier range restrictions of the
+the range restrictions, then the restrictions of every earlier level at the
+corresponding coordinate. Holes, disabled domains and earlier range restrictions of the
 parent therefore carry over, including through ``permute``, ``group`` and
 ``ungroup`` in either order. ``offset`` adds no work beyond the subview's own
 descriptor in release builds.
@@ -515,9 +515,8 @@ smaller of its descriptor span and its parent's span. This permits views of
 exact-capacity storage even when a tile envelope extends beyond that storage.
 
 Offset queries use the flattened descriptor without walking parent mappings
-in release builds. Validity checks visit each operation in the chain. Each
-operation stores its parent by value. Views retain backing ownership and
-constness through the shared rebind operation.
+in release builds. Validity checks visit each operation in the chain. Views
+retain backing ownership and constness through the shared rebind operation.
 
 Type-detectable invalid requests fail compilation. Debug builds diagnose
 runtime zero sizes, nested non-divisors, arithmetic overflow, and invalid
@@ -526,6 +525,41 @@ release builds. Tile counts use checked ceiling division without adding the
 size to the extent.
 
 .. doxygenfunction:: specfem::experimental::layout::tile
+
+Mapping size
+------------
+
+Kernels capture views by value, so a derived mapping stores no copy of its
+parent. It stores one descriptor (shape, strides, displacement and enabled
+flag), at most one ``std::size_t`` span, and the data each earlier level needs
+to reject its holes:
+
+* ``permute``, ``group`` and ``ungroup`` store nothing.
+* ``tile`` stores the runtime leaves of its parent's shape, which identify the
+  overhang of a partial last tile. It stores no tile sizes.
+* ``subview`` stores the runtime leaves of its parent's shape and its runtime
+  selector values.
+* The first transformation of a root layout with logical bounds, such as a
+  domain layout, stores the bounds. A root layout without bounds adds nothing.
+  A named mapping that derives from a ``Layout`` and declares it as
+  ``layout_type``, such as ``specfem::datatype::DomainLayout``, counts as that
+  ``Layout``. Any other root mapping, including another type derived from
+  ``Layout``, is stored whole, because it can define its own ``valid``.
+
+The first tile or subview, or the first transformation of a root mapping that
+is not a ``Layout``, stores the required span. Later levels update it. Static
+leaves store nothing. ``extent<I>()`` walks the same stored data back to the
+root, so logical extents cost no storage.
+
+A chain of reorganizations of a root layout therefore has the size of that
+layout. After the first transformation of a root, a reorganization adds no
+stored state. Its ``sizeof`` can still change when it reorders runtime leaves
+of different widths, such as ``int`` and ``std::size_t``, because the
+descriptor's padding changes. For example, a ``(2, 3)`` layout with ``int``
+leaves is 20 bytes with GCC, and stays 20 bytes after ``permute``, ``group``
+and ``ungroup``. Tiling a ``(7, 3)`` layout by four, permuting, taking a
+subview and permuting again gives 72, 72, 112 and 112 bytes. Derived mappings
+are not default-constructible.
 
 Managed storage
 ---------------
@@ -569,7 +603,8 @@ alone does not make mutable elements const.
 Every public transformation removes physical-operation root eligibility, even
 an identity permutation or a full-range slice. Ordinary handle copies retain
 it. Physical mirror/copy/fill operations require a root describing its exact
-physical region and belong to the subsequent physical-storage-operations work.
+physical region. Include ``specfem/experimental/layout/physical.hpp`` for these
+operations.
 
 Statically invalid requests fail compilation. Debug builds diagnose runtime
 bounds, arithmetic, backing-capacity and memory-accessibility violations.
@@ -580,3 +615,84 @@ pointers and backing handles convert. Converting to const with the same memory
 traits shares ownership. Converting to a handle with the ``Unmanaged`` memory
 trait borrows, as with Kokkos, and the caller keeps an owner alive. ``flat_storage()`` preserves element
 constness, including when the converted view shares a mutable storage handle.
+
+Physical storage operations
+---------------------------
+
+``create_mirror_view(root)`` returns a mutable host view with the same mapping
+and full physical span. It uses the native Kokkos host-mirror memory space and
+shares storage when that space matches the source and the elements are
+mutable. Kokkos retains host-accessible spaces such as CUDA UVM. Other sources
+receive a separate managed allocation in their native host-mirror memory space
+without copying source values. This includes const-element host sources.
+Use ``decltype(create_mirror_view(root))`` to name the result type.
+A const handle to mutable elements remains writable.
+
+``fill(root, value)`` writes every physical element, including padding and holes.
+``deep_copy(destination, source)`` copies that full region. Copy operands must
+have equal logical extents, recursive shape and stride values, and full physical
+spans. Equal static and runtime encodings interoperate. Equivalent offsets with
+different hierarchies are insufficient. Copy requires the same underlying
+element type and mutable destination elements. Const sources are permitted.
+The element type must be trivially copyable. The copy moves raw bytes and never
+calls the element's copy assignment, so a type such as one that owns heap memory
+would end up shared between source and destination. ``fill`` has no such
+restriction because Kokkos assigns each element for non-trivial types.
+
+Every operand must be backed by a Kokkos view, managed or unmanaged, and be an
+untransformed root with ``storage_span_size()`` equal
+to ``required_span_size()``. Identity permutations and full-range slices also
+lose eligibility. Handle copies retain it. No operation restores eligibility.
+Runtime descriptor and span mismatches abort in debug builds and violate release
+preconditions. Unsupported element types, hierarchies and transformed operands
+fail compilation. So does a copy whose operands carry different compile-time
+values in their shape, strides, displacement or logical extents, such as
+logical extents ``c<7>`` and ``c<8>`` over the same padded tile. A pair with a
+runtime value on either side compiles and is checked at runtime in debug builds.
+
+Native storage must also have a contiguous span, so that every element in
+``[data(), data() + span())`` belongs to the native view. Each operation checks
+``native.span_is_contiguous()`` on every native operand, in every build type,
+and throws ``std::runtime_error`` when it is false. This rejects strided and
+sliced Kokkos subviews such as ``Kokkos::subview(parent, 1, Kokkos::ALL)`` on a
+``LayoutLeft`` parent, whose span covers parent elements the subview does not
+select. It also rejects ``AllowPadding`` allocations. Full native allocations
+of any rank and contiguous subviews remain eligible, and empty views pass.
+
+These operations run on the host and use default Kokkos transfer completion
+semantics. They do not manage dependencies between execution streams. Complete
+producer work before transfer and retain borrowed allocations until all related
+asynchronous work completes. A shared mirror of borrowed host storage remains
+borrowed. A larger allocation may supply an exact-span interior region; the
+operations leave storage outside that declared region untouched.
+
+Raw-pointer ``make_view(pointer, span, mapping)`` results carry no memory-space
+information, so physical operations reject them at compile time. Wrap the
+pointer in an unmanaged Kokkos view tagged with its actual memory space and use
+``make_view(native, mapping)``:
+
+.. code-block:: cpp
+
+   using Native = Kokkos::View<float *, Kokkos::HostSpace,
+                               Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+   const auto root = hl::make_view(Native(pointer, span), mapping);
+   hl::fill(root, 0.0f);
+
+.. code-block:: cpp
+
+   #include "specfem/datatype/domain_layout.hpp"
+   #include "specfem/experimental/layout/physical.hpp"
+
+   namespace hl = specfem::experimental::layout;
+   const auto mapping = specfem::datatype::make_domain_layout<32>(7, 2);
+   hl::ManagedView<float, decltype(mapping)> field("field", mapping);
+   auto host = hl::create_mirror_view(field);
+   hl::fill(host, 0.0f);
+   host(6, 1) = 4.0f;
+   hl::deep_copy(field, host);
+
+.. doxygenfunction:: specfem::experimental::layout::create_mirror_view
+
+.. doxygenfunction:: specfem::experimental::layout::fill
+
+.. doxygenfunction:: specfem::experimental::layout::deep_copy

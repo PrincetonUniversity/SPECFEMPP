@@ -72,6 +72,7 @@ template <typename T, typename Mapping,
 class View {
 public:
   using value_type = T;
+  using non_const_value_type = std::remove_const_t<T>;
   using mapping_type = Mapping;
   /// Whether this view describes its whole backing region. Any public
   /// transformation produces a derived mapping, which is not a root.
