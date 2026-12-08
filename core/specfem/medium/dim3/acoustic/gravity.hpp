@@ -27,6 +27,37 @@ KOKKOS_FORCEINLINE_FUNCTION ValueType cowling_fluid_gravity(
 }
 
 /**
+ * @brief Cowling outer-core pressure.
+ *
+ * \f$ p = -\rho\,\ddot\chi_G + \rho\,\mathbf{g}\cdot\mathbf{u}
+ *      = -\rho\,\ddot\chi_G + \kappa\,(\nabla\chi_G \cdot \mathbf{v}) \f$
+ * with \f$ \mathbf{v} = -\rho g/\kappa\,\hat{\mathbf{r}} \f$.
+ *
+ * @tparam PropertiesType 3D acoustic point properties type (physical values).
+ * @tparam ValueType Scalar or SIMD value type.
+ * @tparam GradientType 1-by-3 tensor of physical potential derivatives.
+ * @tparam Tags Point tags of a 3D acoustic medium.
+ * @param properties Physical point material properties.
+ * @param chi_ddot Second time derivative \f$ \ddot\chi_G \f$.
+ * @param gradient Physical gradient \f$ \nabla\chi_G \f$.
+ * @param gravity Point gravity coefficients.
+ * @return Pressure \f$ p \f$.
+ */
+template <typename PropertiesType, typename ValueType, typename GradientType,
+          typename Tags>
+  requires(Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&
+           Tags::medium_tag == specfem::element::medium_tag::acoustic)
+KOKKOS_INLINE_FUNCTION ValueType cowling_pressure(
+    const PropertiesType &properties, const ValueType &chi_ddot,
+    const GradientType &gradient,
+    const specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &gravity) {
+  return -properties.rho() * chi_ddot +
+         properties.kappa() *
+             cowling_fluid_gravity(gradient, gravity.fluid_gravity);
+}
+
+/**
  * @brief Effective properties of the Cowling outer-core potential.
  *
  * With \f$ \mathbf{u} = \nabla\chi_G \f$ the outer-core equation

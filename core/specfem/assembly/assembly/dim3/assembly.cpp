@@ -1,4 +1,5 @@
 #include "specfem/assembly/assembly.hpp"
+#include "globe_gravity.hpp"
 #include "globe_properties.hpp"
 #include "setup.hpp"
 #include "specfem/enums.hpp"
@@ -94,18 +95,7 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
 
   constexpr bool is_globe = ModelTag == specfem::simulation::model::Globe3D;
   if constexpr (is_globe) {
-    if (mesh.globe.full_gravity) {
-      throw std::runtime_error(
-          "Globe databases with FULL_GRAVITY enabled are not supported. "
-          "For forward Cowling simulations, regenerate the database with "
-          "GRAVITY enabled and FULL_GRAVITY disabled.");
-    }
-    if (mesh.globe.model_config.gravity &&
-        simulation != specfem::simulation::type::forward) {
-      throw std::runtime_error(
-          "Globe Cowling gravity is supported only for forward simulations. "
-          "Combined simulations require a database with GRAVITY disabled.");
-    }
+    specfem::assembly::dim3_impl::check_gravity_mode(mesh.globe, simulation);
   }
 
   this->t0 = t0;
@@ -214,15 +204,7 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
                                                           *evaluator);
     }
     if (globe.model_config.gravity) {
-      this->gravity = { *evaluator,
-                        *globe.planet_constants,
-                        globe.model_config.ellipticity,
-                        globe.full_gravity,
-                        this->mesh,
-                        this->element_types,
-                        this->fields.buffer };
-      this->conforming_interfaces.configure_gravity(
-          this->element_intersections, this->element_types, this->gravity);
+      specfem::assembly::dim3_impl::setup_gravity(globe, *evaluator, *this);
     }
   } else if (!property_reader) {
     specfem::assembly::dim3_impl::apply_material_attenuation(mesh, *this);

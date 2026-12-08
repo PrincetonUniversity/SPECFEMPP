@@ -9,7 +9,7 @@
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/execution.hpp"
-#include "specfem/medium/dim3/acoustic/gravity.hpp"
+#include "specfem/medium_physics/compute_gravity.hpp"
 #include "specfem/point.hpp"
 
 namespace specfem::medium_physics {
@@ -66,8 +66,7 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
                 -1.0 * active_field(ielement, index.iz, index.iy, index.ix, 0);
           });
     } else {
-      // Cowling acoustic pressure: p = -rho * ddot(chi_G) + rho * g . u
-      //   = -rho * ddot(chi_G) + kappa * (fluid_gravity_vector . grad(chi_G))
+      // The Cowling pressure needs the gradient and the physical properties.
       const auto &gravity = assembly.gravity;
       specfem::algorithms::gradient(
           chunk_index, assembly.jacobian_matrix, lagrange_derivative,
@@ -84,13 +83,11 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
                                     specfem::element::gravity_tag::cowling>
                 point_gravity;
             specfem::assembly::load_on_device(index, gravity, point_gravity);
-            const auto grad_dot_vec =
-                specfem::medium_physics::cowling_fluid_gravity(
-                    du, point_gravity.fluid_gravity);
             wavefield(ielement, index.iz, index.iy, index.ix, 0) =
-                -point_property.rho() *
-                    active_field(ielement, index.iz, index.iy, index.ix, 0) +
-                point_property.kappa() * grad_dot_vec;
+                specfem::medium_physics::cowling_pressure(
+                    point_property,
+                    active_field(ielement, index.iz, index.iy, index.ix, 0), du,
+                    point_gravity);
           });
     }
 
@@ -104,16 +101,16 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
           const typename FieldDerivativesType::value_type &du) {
         const auto index = iterator_index.get_index();
         const int ielement = iterator_index.get_local_index().ispec;
-        if (gravity_enabled) {
-          // Cowling outer-core potential: u = grad(chi_G).
-          wavefield(ielement, index.iz, index.iy, index.ix, 0) = du(0, 0);
-          wavefield(ielement, index.iz, index.iy, index.ix, 1) = du(0, 1);
-          wavefield(ielement, index.iz, index.iy, index.ix, 2) = du(0, 2);
-          return;
-        }
         PointPropertyType point_property;
 
         specfem::assembly::load_on_device(index, properties, point_property);
+        // With gravity the outer-core field is chi_G (u = grad(chi_G)); the
+        // effective properties make the default formula give that.
+        if (gravity_enabled) {
+          point_property =
+              effective_properties<specfem::element::gravity_tag::cowling>(
+                  point_property);
+        }
 
         FieldDerivativesType point_field_derivatives(du);
 
