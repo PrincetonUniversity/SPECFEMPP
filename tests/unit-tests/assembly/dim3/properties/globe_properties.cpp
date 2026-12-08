@@ -385,12 +385,20 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
           specfem::element_coupling::flux_scheme_tag::natural);
   (void)coupled_faces;
   ASSERT_GT(self_faces.N, 0);
-  const auto &container =
-      assembly.conforming_interfaces.get_interface_container<
-          specfem::element_coupling::interface_tag::elastic_acoustic,
-          specfem::element::boundary_tag::none,
-          specfem::element_connections::type::weakly_conforming>();
-  EXPECT_EQ(container.gravity_mode(), specfem::point::ConformingGravity::none);
+  for (int i = 0; i < self_faces.N; ++i) {
+    specfem::point::conforming_interface<
+        specfem::element::dimension_tag::dim3,
+        specfem::element_coupling::interface_tag::elastic_acoustic,
+        specfem::element::boundary_tag::none>
+        pt;
+    specfem::assembly::load_on_host(
+        specfem::point::face_index<specfem::element::dimension_tag::dim3>(
+            self_faces.element_index(i), i, 0, 0, 0, 0, 0,
+            self_faces.face_types(i)),
+        assembly.conforming_interfaces, pt);
+    EXPECT_NEAR(pt.pressure_density, 1.0, 0.0);
+    EXPECT_NEAR(pt.gravity_factor, 0.0, 0.0);
+  }
 }
 
 TEST(GlobePropertyReader, GravityRequiresModelConfig) {
@@ -858,16 +866,9 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   using PointInterface = specfem::point::conforming_interface<
       specfem::element::dimension_tag::dim3,
       specfem::element_coupling::interface_tag::elastic_acoustic,
-      specfem::element::boundary_tag::none,
-      specfem::point::ConformingGravity::cowling>;
+      specfem::element::boundary_tag::none>;
   Kokkos::View<type_real *[2]> d_iface_params("d_iface_params", self_faces.N);
   const auto &interfaces = assembly.conforming_interfaces;
-  const auto &container =
-      interfaces.get_interface_container<PointInterface::interface_tag,
-                                         PointInterface::boundary_tag,
-                                         PointInterface::connection_tag>();
-  ASSERT_EQ(container.gravity_mode(),
-            specfem::point::ConformingGravity::cowling);
   Kokkos::parallel_for(
       "check_iface_gravity_params", self_faces.N, KOKKOS_LAMBDA(const int i) {
         PointInterface pt;
@@ -917,10 +918,56 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   EXPECT_GT(cmb_faces, 0);
   EXPECT_GT(icb_faces, 0);
 
-  // Disabling gravity changes the launch policy without rebuilding interfaces.
+  // Disabling gravity resets the coefficients without rebuilding interfaces.
   assembly.conforming_interfaces.configure_gravity(
       assembly.element_intersections, assembly.element_types, {});
-  EXPECT_EQ(container.gravity_mode(), specfem::point::ConformingGravity::none);
+  for (int i = 0; i < self_faces.N; ++i) {
+    PointInterface pt;
+    specfem::assembly::load_on_host(
+        specfem::point::face_index<dim>(self_faces.element_index(i), i, 0, 0, 0,
+                                        0, 0, self_faces.face_types(i)),
+        assembly.conforming_interfaces, pt);
+    EXPECT_NEAR(pt.pressure_density, 1.0, 0.0);
+    EXPECT_NEAR(pt.gravity_factor, 0.0, 0.0);
+  }
+}
+
+// The fluid span is where make_gravity's fluid factor is not held at its end
+// values. Jumps at the solid/fluid boundaries are allowed; a jump strictly
+// inside the span is rejected.
+TEST(GlobeGravity, RejectsDensityJumpInsideOuterCore) {
+  using Tables = specfem::globe::ModelEvaluator::GravityTables;
+  Tables tables;
+  tables.range_max = 1.0;
+  // Samples 0-2: inner core, 3-8: outer core, 9-11: mantle.
+  tables.minus_rho_g_over_kappa_fluid = { -1.0, -1.0, -1.0, -1.0, -1.1, -1.2,
+                                          -1.3, -1.4, -1.5, -1.5, -1.5, -1.5 };
+  tables.density = { 13000.0, 13000.0, 13000.0, 12100.0, 12099.0, 12098.0,
+                     12097.0, 12096.0, 12095.0, 5500.0,  5500.0,  5500.0 };
+  const double planet_radius = 6.371e6;
+  EXPECT_NO_THROW(specfem::assembly::gravity_impl::check_smooth_fluid_density(
+      tables, planet_radius));
+
+  const auto expect_error = [&](const std::string &substring) {
+    try {
+      specfem::assembly::gravity_impl::check_smooth_fluid_density(
+          tables, planet_radius);
+      ADD_FAILURE() << "expected std::runtime_error containing '" << substring
+                    << "'";
+    } catch (const std::runtime_error &error) {
+      EXPECT_NE(std::string(error.what()).find(substring), std::string::npos)
+          << error.what();
+    }
+  };
+
+  tables.density[5] = 11000.0;
+  expect_error("density jumps");
+
+  // A table whose fluid factor never varies has no outer-core span.
+  tables.density[5] = 12098.0;
+  tables.minus_rho_g_over_kappa_fluid.assign(
+      tables.minus_rho_g_over_kappa_fluid.size(), -1.0);
+  expect_error("could not locate the outer core");
 }
 
 TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {

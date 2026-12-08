@@ -119,43 +119,30 @@ INSTANTIATE_TEST_SUITE_P(
 namespace cowling_coupling_test_impl {
 using dimension = specfem::element::dimension_tag;
 using medium = specfem::element::medium_tag;
-template <specfem::point::ConformingGravity Gravity>
-using interface = specfem::point::conforming_interface<
-    dimension::dim3, specfem::element_coupling::interface_tag::elastic_acoustic,
-    specfem::element::boundary_tag::none, Gravity>;
+template <specfem::element_coupling::interface_tag InterfaceTag>
+using interface =
+    specfem::point::conforming_interface<dimension::dim3, InterfaceTag,
+                                         specfem::element::boundary_tag::none>;
+using cowling_interface =
+    interface<specfem::element_coupling::interface_tag::elastic_acoustic>;
+using fluid_receiver_interface =
+    interface<specfem::element_coupling::interface_tag::acoustic_elastic>;
 using fluid = specfem::tags::Tags<dimension::dim3, medium::acoustic, false>;
 using solid = specfem::tags::Tags<dimension::dim3, medium::elastic, false>;
-using fluid_2d = specfem::tags::Tags<dimension::dim2, medium::acoustic, false>;
-using fluid_a = specfem::point::acceleration<fluid>;
 using solid_u = specfem::point::displacement<solid>;
 using solid_a = specfem::point::acceleration<solid>;
+using fluid_u = specfem::point::displacement<fluid>;
+using fluid_a = specfem::point::acceleration<fluid>;
 
-using cowling_interface = interface<specfem::point::ConformingGravity::cowling>;
-using geometry_interface = interface<specfem::point::ConformingGravity::none>;
+template <typename Interface, typename Displacement, typename Output>
+concept CanCoupleGravity =
+    requires(const Interface &face, const Displacement &u, Output &result) {
+      specfem::medium_physics::compute_gravity_coupling(face, u, result);
+    };
 
-template <typename Fluid, typename Displacement, typename Output,
-          typename Interface = cowling_interface>
-concept CanCouple = requires(const Interface &face, const Fluid &a,
-                             const Displacement &u, Output &result) {
-  specfem::medium_physics::compute_coupling(face, a, u, result);
-};
-
-static_assert(CanCouple<fluid_a, solid_u, solid_a>);
-static_assert(!CanCouple<fluid_a, solid_u, solid_a, geometry_interface>);
-static_assert(
-    !CanCouple<specfem::point::acceleration<fluid_2d>, solid_u, solid_a>);
-static_assert(!CanCouple<solid_a, solid_u, solid_a>);
-static_assert(
-    !CanCouple<specfem::point::displacement<fluid>, solid_u, solid_a>);
-static_assert(
-    !CanCouple<fluid_a, specfem::point::displacement<fluid>, solid_a>);
-static_assert(!CanCouple<fluid_a, solid_a, solid_a>);
-static_assert(!CanCouple<fluid_a, solid_u, fluid_a>);
-static_assert(!CanCouple<fluid_a, solid_u, solid_u>);
-using chunk_output =
-    specfem::chunk_element::acceleration<1, 5, dimension::dim3, medium::elastic,
-                                         false>;
-static_assert(!CanCouple<fluid_a, solid_u, chunk_output>);
+static_assert(CanCoupleGravity<cowling_interface, solid_u, solid_a>);
+// The fluid receiver resolves to the no-op overload.
+static_assert(CanCoupleGravity<fluid_receiver_interface, fluid_u, fluid_a>);
 } // namespace cowling_coupling_test_impl
 
 struct ElasticAcousticDim3CowlingTestParams {
@@ -211,7 +198,9 @@ TEST_P(ElasticAcousticDim3CowlingCouplingTest, CowlingCouplingCalculation) {
       self_field;
 
   specfem::medium_physics::compute_coupling(interface_data, coupled_field,
-                                            self_displacement, self_field);
+                                            self_field);
+  specfem::medium_physics::compute_gravity_coupling(
+      interface_data, self_displacement, self_field);
 
   EXPECT_TRUE(std::isfinite(self_field(0)));
   EXPECT_TRUE(std::isfinite(self_field(1)));
@@ -220,9 +209,14 @@ TEST_P(ElasticAcousticDim3CowlingCouplingTest, CowlingCouplingCalculation) {
   EXPECT_NEAR(self_field(1), params.expected_result[1], params.tolerance);
   EXPECT_NEAR(self_field(2), params.expected_result[2], params.tolerance);
 
-  // Even a configured interface must not change the legacy traction.
-  specfem::medium_physics::compute_coupling(interface_data, coupled_field,
+  // Default coefficients (gravity off) reproduce the legacy traction.
+  const cowling_coupling_test_impl::cowling_interface geometry_only(
+      params.face_factor,
+      { params.normal[0], params.normal[1], params.normal[2] });
+  specfem::medium_physics::compute_coupling(geometry_only, coupled_field,
                                             self_field);
+  specfem::medium_physics::compute_gravity_coupling(
+      geometry_only, self_displacement, self_field);
   for (int i = 0; i < 3; ++i) {
     EXPECT_NEAR(self_field(i),
                 params.face_factor * params.normal[i] *
@@ -236,7 +230,7 @@ INSTANTIATE_TEST_SUITE_P(
     ElasticAcousticDim3CowlingCouplingTest,
     ::testing::Values(
         // Non-gravity defaults (pressure_density=1, gravity_factor=0) must
-        // ignore solid displacement and match the 3-arg overload.
+        // ignore solid displacement and match the geometry-only traction.
         ElasticAcousticDim3CowlingTestParams{ 1.5,               // face_factor
                                               { 0.8, 0.6, 0.0 }, // normal
                                                                  // (unit)

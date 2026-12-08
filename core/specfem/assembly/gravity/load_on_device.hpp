@@ -2,7 +2,7 @@
 
 #include "specfem/assembly/gravity/dim3/gravity.hpp"
 #include "specfem/datatype/simd.hpp"
-#include "specfem/point/assembly_index.hpp"
+#include "specfem/point/gravity.hpp"
 #include "specfem/point/index.hpp"
 
 namespace specfem::assembly {
@@ -10,31 +10,34 @@ namespace specfem::assembly {
 namespace gravity_impl {
 
 template <specfem::element::medium_tag MediumTag, bool UseSIMD,
-          typename FieldType, typename ViewType, int NComp>
+          typename ViewType, int NComp>
 KOKKOS_FORCEINLINE_FUNCTION void load_point_components(
     const specfem::point::index<specfem::element::dimension_tag::dim3, UseSIMD>
         &index,
-    const FieldType &field, const ViewType &view,
+    const Gravity<specfem::element::dimension_tag::dim3> &gravity,
+    const ViewType &view,
     typename specfem::datatype::simd<type_real, UseSIMD>::datatype (
         &out)[NComp]) {
   using simd = specfem::datatype::simd<type_real, UseSIMD>;
   using value_type = typename simd::datatype;
   if constexpr (!UseSIMD) {
-    const int iglob = field.template get_iglob<true, MediumTag>(index);
+    const int point = gravity.template point_index<MediumTag>(
+        index.ispec, index.iz, index.iy, index.ix);
     for (int component = 0; component < NComp; ++component) {
-      out[component] = view(iglob, component);
+      out[component] = view(point, component);
     }
   } else {
     constexpr int simd_size = simd::size();
-    int iglob[simd_size];
+    int point[simd_size];
     for (int lane = 0; lane < simd_size; ++lane) {
-      iglob[lane] = index.mask(lane)
-                        ? field.template get_iglob<true, MediumTag>(index, lane)
+      point[lane] = index.mask(lane)
+                        ? gravity.template point_index<MediumTag>(
+                              index.ispec + lane, index.iz, index.iy, index.ix)
                         : 0;
     }
     for (int component = 0; component < NComp; ++component) {
       out[component] = value_type([&](std::size_t lane) {
-        return index.mask(lane) ? view(iglob[lane], component)
+        return index.mask(lane) ? view(point[lane], component)
                                 : static_cast<type_real>(0.0);
       });
     }
@@ -44,108 +47,70 @@ KOKKOS_FORCEINLINE_FUNCTION void load_point_components(
 } // namespace gravity_impl
 
 /**
- * @brief Load density-weighted solid gravity at a point index (scalar or SIMD).
- * @tparam UseSIMD Whether the point index is SIMD-vectorized.
- * @tparam FieldType Simulation field container supplying medium-local indices.
+ * @brief No-op load when the point carries no gravity data.
+ *
+ * Selected when gravity is disabled for the kernel or the medium has no
+ * gravity terms, so kernels can load gravity unconditionally.
+ *
+ * @tparam IndexType Point index type.
+ * @tparam ContainerType Any gravity container (or placeholder).
+ * @tparam Tags Point tags.
+ * @tparam GravityTag Gravity approximation of the kernel.
+ * @param index Point index (unused).
+ * @param gravity Gravity container (unused).
+ * @param point_gravity Empty point gravity (unused).
+ */
+template <typename IndexType, typename ContainerType, typename Tags,
+          specfem::element::gravity_tag GravityTag>
+  requires(!specfem::point::gravity<Tags, GravityTag>::is_enabled)
+KOKKOS_FORCEINLINE_FUNCTION void
+load_on_device(const IndexType & /*index*/, const ContainerType & /*gravity*/,
+               specfem::point::gravity<Tags, GravityTag> & /*point_gravity*/) {}
+
+/**
+ * @brief Load Cowling solid gravity coefficients at a point (scalar or SIMD).
+ *
+ * @tparam Tags Point tags of a 3D elastic medium.
  * @param index 3D point index.
- * @param field Simulation field container.
  * @param gravity Device gravity container.
- * @param vector Output Cartesian vector (rho * (-g) * r_hat).
+ * @param point_gravity Output \f$ \rho\mathbf{g} \f$ and
+ * \f$ \rho\nabla\mathbf{g} \f$.
  */
-template <bool UseSIMD, typename FieldType>
-KOKKOS_FORCEINLINE_FUNCTION void load_solid_gravity_on_device(
-    const specfem::point::index<specfem::element::dimension_tag::dim3, UseSIMD>
-        &index,
-    const FieldType &field,
+template <typename Tags>
+  requires(Tags::medium_tag == specfem::element::medium_tag::elastic)
+KOKKOS_FORCEINLINE_FUNCTION void load_on_device(
+    const specfem::point::index<specfem::element::dimension_tag::dim3,
+                                Tags::using_simd> &index,
     const Gravity<specfem::element::dimension_tag::dim3> &gravity,
-    typename specfem::datatype::simd<type_real, UseSIMD>::datatype (
-        &vector)[3]) {
-  gravity_impl::load_point_components<specfem::element::medium_tag::elastic,
-                                      UseSIMD>(
-      index, field, gravity.solid_density_gravity, vector);
+    specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &point_gravity) {
+  gravity_impl::load_point_components<specfem::element::medium_tag::elastic>(
+      index, gravity, gravity.solid_density_gravity,
+      point_gravity.density_gravity);
+  gravity_impl::load_point_components<specfem::element::medium_tag::elastic>(
+      index, gravity, gravity.solid_density_gravity_gradient,
+      point_gravity.density_gravity_gradient);
 }
 
 /**
- * @brief Load density-weighted solid gravity gradient at a point index.
- * @tparam UseSIMD Whether the point index is SIMD-vectorized.
- * @tparam FieldType Simulation field container supplying medium-local indices.
+ * @brief Load the Cowling fluid gravity vector at a point (scalar or SIMD).
+ *
+ * @tparam Tags Point tags of a 3D acoustic medium.
  * @param index 3D point index.
- * @param field Simulation field container.
  * @param gravity Device gravity container.
- * @param gradient Output tensor in xx, yy, zz, xy, xz, yz order.
+ * @param point_gravity Output \f$ -\rho g/\kappa\,\hat{\mathbf{r}} \f$.
  */
-template <bool UseSIMD, typename FieldType>
-KOKKOS_FORCEINLINE_FUNCTION void load_solid_gravity_gradient_on_device(
-    const specfem::point::index<specfem::element::dimension_tag::dim3, UseSIMD>
-        &index,
-    const FieldType &field,
+template <typename Tags>
+  requires(Tags::medium_tag == specfem::element::medium_tag::acoustic)
+KOKKOS_FORCEINLINE_FUNCTION void load_on_device(
+    const specfem::point::index<specfem::element::dimension_tag::dim3,
+                                Tags::using_simd> &index,
     const Gravity<specfem::element::dimension_tag::dim3> &gravity,
-    typename specfem::datatype::simd<type_real, UseSIMD>::datatype (
-        &gradient)[6]) {
-  gravity_impl::load_point_components<specfem::element::medium_tag::elastic,
-                                      UseSIMD>(
-      index, field, gravity.solid_density_gravity_gradient, gradient);
-}
-
-/**
- * @brief Load fluid gravity vector at a point index (scalar or SIMD).
- * @tparam UseSIMD Whether the point index is SIMD-vectorized.
- * @tparam FieldType Simulation field container supplying medium-local indices.
- * @param index 3D point index.
- * @param field Simulation field container.
- * @param gravity Device gravity container.
- * @param vector Output Cartesian vector (-rho*g/kappa * r_hat).
- */
-template <bool UseSIMD, typename FieldType>
-KOKKOS_FORCEINLINE_FUNCTION void load_fluid_gravity_on_device(
-    const specfem::point::index<specfem::element::dimension_tag::dim3, UseSIMD>
-        &index,
-    const FieldType &field,
-    const Gravity<specfem::element::dimension_tag::dim3> &gravity,
-    typename specfem::datatype::simd<type_real, UseSIMD>::datatype (
-        &vector)[3]) {
-  gravity_impl::load_point_components<specfem::element::medium_tag::acoustic,
-                                      UseSIMD>(
-      index, field, gravity.fluid_gravity_vector, vector);
-}
-
-/**
- * @brief Load density-weighted solid gravity and its density-weighted gradient.
- * @param index Elastic medium-local index from simulation_field::get_iglob.
- * @param gravity Device gravity container.
- * @param vector Output Cartesian vector.
- * @param gradient Output tensor in xx, yy, zz, xy, xz, yz order.
- */
-KOKKOS_INLINE_FUNCTION void
-load_on_device(const specfem::point::assembly_index<false> &index,
-               const Gravity<specfem::element::dimension_tag::dim3> &gravity,
-               type_real (&vector)[3], type_real (&gradient)[6]) {
-  for (int component = 0; component < 3; ++component) {
-    vector[component] = gravity.solid_density_gravity(index.iglob, component);
-  }
-  for (int component = 0; component < 6; ++component) {
-    gradient[component] =
-        gravity.solid_density_gravity_gradient(index.iglob, component);
-  }
-}
-
-/**
- * @brief Load fluid gravity and the full-gravity scalar when present.
- * @param index Acoustic medium-local index from simulation_field::get_iglob.
- * @param gravity Device gravity container.
- * @param vector Output Cartesian vector.
- * @param factor Scalar output (zero when full gravity is disabled).
- */
-KOKKOS_INLINE_FUNCTION void
-load_on_device(const specfem::point::assembly_index<false> &index,
-               const Gravity<specfem::element::dimension_tag::dim3> &gravity,
-               type_real (&vector)[3], type_real &factor) {
-  for (int component = 0; component < 3; ++component) {
-    vector[component] = gravity.fluid_gravity_vector(index.iglob, component);
-  }
-  factor = gravity.fluid_minus_rho_g_over_kappa.data()
-               ? gravity.fluid_minus_rho_g_over_kappa(index.iglob)
-               : 0;
+    specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &point_gravity) {
+  gravity_impl::load_point_components<specfem::element::medium_tag::acoustic>(
+      index, gravity, gravity.fluid_gravity_vector,
+      point_gravity.fluid_gravity);
 }
 
 } // namespace specfem::assembly

@@ -114,8 +114,7 @@ public:
 
   /**
    * @brief Configure Cowling boundary density and gravity factors on CMB/ICB
-   * elastic-acoustic faces. Disabling gravity releases these coefficients;
-   * load geometry-only points when the container's gravity mode is none.
+   * elastic-acoustic faces, or reset them to 1 and 0 when gravity is off.
    *
    * @param element_intersections Element intersection lookup.
    * @param element_types Compute-order region tags.

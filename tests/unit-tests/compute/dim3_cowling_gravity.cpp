@@ -914,8 +914,7 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
 
   using PointInterface = specfem::point::conforming_interface<
       dim3_tag, specfem::element_coupling::interface_tag::elastic_acoustic,
-      specfem::element::boundary_tag::none,
-      specfem::point::ConformingGravity::cowling>;
+      specfem::element::boundary_tag::none>;
 
   for (int iface = 0; iface < self_faces.N; ++iface) {
     const auto self_face = self_faces(iface);
@@ -978,18 +977,119 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
   ASSERT_GT(field_l2_norm(fluid_acc_gr), 0.0);
   EXPECT_LT(relative_l2_error(fluid_acc_gr, fluid_acc_no), tol);
 
-  // Reconfigure just the interfaces. Legacy traction must not use solid
-  // displacement, even though gravity is still enabled on the assembly.
+  // Reconfigure just the interfaces. With the coefficients reset to 1 and 0,
+  // the traction must not depend on solid displacement, even though gravity is
+  // still enabled on the assembly.
   grav->conforming_interfaces.configure_gravity(grav->element_intersections,
                                                 grav->element_types, {});
   fill_smooth_field<acoustic_tag>(*grav, false, true);
   zero_acceleration<elastic_tag>(*grav);
-  Kokkos::deep_copy(e_field_impl.get_field(),
-                    std::numeric_limits<type_real>::quiet_NaN());
+  Kokkos::deep_copy(e_field_impl.get_field(), static_cast<type_real>(1.0e6));
   specfem::compute::impl::compute_coupling<NGLL, ElasticCouplingTags>(*grav);
   EXPECT_LT(
       relative_l2_error(copy_acceleration<elastic_tag>(*grav), ref_solid_no),
       tol);
+}
+
+// With the Cowling potential the outer-core operator is the default acoustic
+// one with rho -> 1 and kappa -> kappa / rho. Check that the effective
+// properties give the Stacey coefficient 1/c (not 1/(rho c)) in the traction
+// and the Newmark mass term, the mass rho/kappa, and the stress grad(chi_G).
+TEST(Dim3CowlingGravity, EffectivePropertiesGiveCowlingAcousticTerms) {
+  using PointTags =
+      specfem::tags::Tags<dim3_tag, acoustic_tag,
+                          specfem::element::property_tag::isotropic,
+                          specfem::element::attenuation_tag::none, false>;
+  using gravity = specfem::element::gravity_tag;
+
+  constexpr type_real rho = 11000.0;
+  constexpr type_real kappa = 1.0e12;
+  const type_real c = std::sqrt(kappa / rho);
+
+  specfem::point::properties<PointTags> property;
+  property.rho_inverse() = 1.0 / rho;
+  property.kappa() = kappa;
+
+  specfem::point::boundary<specfem::element::boundary_tag::stacey, dim3_tag,
+                           false>
+      boundary;
+  boundary.tag += specfem::element::boundary_tag::stacey;
+  boundary.face_weight = 0.5;
+  boundary.face_normal(0) = 3.0;
+  boundary.face_normal(1) = 0.0;
+  boundary.face_normal(2) = 4.0; // |n| = 5
+  const type_real face = 0.5 * 5.0;
+
+  specfem::point::velocity<PointTags> velocity;
+  velocity(0) = 2.0;
+
+  const auto traction = [&](const auto &boundary_property) {
+    specfem::point::acceleration<PointTags> acceleration;
+    acceleration(0) = 0.0;
+    specfem::boundary_conditions::apply_boundary_conditions(
+        boundary, boundary_property, velocity, acceleration);
+    return static_cast<double>(acceleration(0));
+  };
+  const auto mass_term = [&](const auto &boundary_property) {
+    constexpr type_real dt = 0.1;
+    specfem::point::mass_inverse<PointTags> mass;
+    mass(0) = 0.0;
+    specfem::boundary_conditions::compute_mass_matrix_terms(
+        dt, boundary, boundary_property, mass);
+    return static_cast<double>(mass(0));
+  };
+
+  const auto none =
+      specfem::medium_physics::effective_properties<gravity::none>(property);
+  const auto cowling =
+      specfem::medium_physics::effective_properties<gravity::cowling>(property);
+
+  const double rel = std::is_same_v<type_real, double> ? 1e-12 : 1e-5;
+  const double expected_none = -face / (rho * c) * 2.0;
+  const double expected_cowling = -face / c * 2.0;
+  EXPECT_NEAR(traction(none), expected_none, rel * std::abs(expected_none));
+  EXPECT_NEAR(traction(cowling), expected_cowling,
+              rel * std::abs(expected_cowling));
+
+  // Mass term is face * coefficient * dt / 2.
+  const double mass_none = face / (rho * c) * 0.05;
+  const double mass_cowling = face / c * 0.05;
+  EXPECT_NEAR(mass_term(none), mass_none, rel * mass_none);
+  EXPECT_NEAR(mass_term(cowling), mass_cowling, rel * mass_cowling);
+
+  // The same effective properties give the Cowling mass rho/kappa and the
+  // stress grad(chi_G) (no 1/rho).
+  EXPECT_NEAR(
+      specfem::medium_physics::mass_matrix_component<PointTags>(cowling)(0),
+      rho / kappa, rel * rho / kappa);
+  EXPECT_NEAR(
+      specfem::medium_physics::mass_matrix_component<PointTags>(none)(0),
+      1.0 / kappa, rel / kappa);
+  specfem::point::field_derivatives<PointTags> du;
+  du.du(0, 0) = 1.0;
+  du.du(0, 1) = -2.0;
+  du.du(0, 2) = 3.0;
+  const auto stress_cowling =
+      specfem::medium_physics::compute_stress<PointTags>(cowling, du);
+  const auto stress_none =
+      specfem::medium_physics::compute_stress<PointTags>(none, du);
+  for (int j = 0; j < 3; ++j) {
+    EXPECT_NEAR(stress_cowling.T(0, j), du.du(0, j), rel);
+    EXPECT_NEAR(stress_none.T(0, j), du.du(0, j) / rho, rel / rho);
+  }
+
+  // Media without the Cowling potential keep their physical properties.
+  using ElasticTags =
+      specfem::tags::Tags<dim3_tag, elastic_tag,
+                          specfem::element::property_tag::isotropic,
+                          specfem::element::attenuation_tag::none, false>;
+  specfem::point::properties<ElasticTags> elastic;
+  elastic.rho() = rho;
+  elastic.kappa() = kappa;
+  elastic.mu() = 0.5 * kappa;
+  const auto elastic_cowling =
+      specfem::medium_physics::effective_properties<gravity::cowling>(elastic);
+  EXPECT_TRUE(elastic_cowling == elastic);
 }
 
 } // namespace specfem::compute::cowling_gravity_test_impl

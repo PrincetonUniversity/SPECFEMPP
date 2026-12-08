@@ -91,6 +91,9 @@ void specfem::compute::impl::compute_mass_matrix(
           const auto index = iterator_index.get_index();
           PointPropertyType point_property;
           specfem::assembly::load_on_device(index, properties, point_property);
+          point_property =
+              specfem::medium_physics::effective_properties<GravityTag>(
+                  point_property);
 
           PointJacobianMatrixType point_jacobian_matrix;
           specfem::assembly::load_on_device(index, jacobian_matrix,
@@ -100,8 +103,7 @@ void specfem::compute::impl::compute_mass_matrix(
           specfem::assembly::load_on_device(index, mesh.weights, point_weights);
 
           PointMassType mass_matrix =
-              specfem::medium_physics::mass_matrix_component<GravityTag,
-                                                             PointTags>(
+              specfem::medium_physics::mass_matrix_component<PointTags>(
                   point_property);
 
           mass_matrix *=
@@ -117,8 +119,9 @@ void specfem::compute::impl::compute_mass_matrix(
         });
   };
 
-  if constexpr (specfem::element::attributes<
-                    dimension_tag, medium_tag>::has_cowling_fluid_gravity) {
+  // Only the Cowling outer-core potential changes the mass matrix.
+  if constexpr (specfem::point::uses_cowling_potential<
+                    specfem::element::gravity_tag::cowling, PointTags>) {
     if (assembly.gravity.is_enabled()) {
       launch.template operator()<specfem::element::gravity_tag::cowling>();
       return;
