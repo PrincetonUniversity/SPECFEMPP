@@ -219,7 +219,7 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
                &flux_scheme_config =
                    specfem::element_coupling::flux_scheme_configuration())
       : assembly(specfem::assembly::mesh<dimension_tag>(
-                     mesh.tags, mesh.control_nodes, quadratures.mesh,
+                     mesh.tags, mesh.control_nodes, quadratures.gll,
                      mesh.adjacency_graph),
                  mesh, sources, receivers, stypes, t0, dt, max_timesteps,
                  max_sig_step, nsteps_between_samples, simulation,

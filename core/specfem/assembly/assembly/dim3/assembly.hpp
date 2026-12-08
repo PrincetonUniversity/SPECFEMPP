@@ -192,7 +192,7 @@ template <> struct assembly<specfem::element::dimension_tag::dim3> {
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
                    specfem::element_coupling::flux_scheme_configuration())
-      : assembly(make_assembled_mesh(mesh, quadratures.mesh), mesh, sources,
+      : assembly(make_assembled_mesh(mesh, quadratures.gll), mesh, sources,
                  receivers, stypes, t0, dt, max_timesteps, max_sig_step,
                  nsteps_between_samples, simulation, allocate_boundary_values,
                  property_reader, flux_scheme_config) {}

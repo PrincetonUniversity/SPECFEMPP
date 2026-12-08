@@ -94,7 +94,7 @@ void run_program_3d(
         << "- GLL\n"
         << "    alpha = 0\n"
         << "    beta = 0\n"
-        << "    Number of GLL points = " << quadrature.mesh.count() << "\n\n";
+        << "    Number of GLL points = " << quadrature.gll.count() << "\n\n";
   });
   // --------------------------------------------------------------
 

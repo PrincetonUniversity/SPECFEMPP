@@ -9,7 +9,7 @@ namespace specfem::quadrature {
  * @tparam Real Storage precision, float or double.
  */
 template <GllReal Real> struct QuadratureRules {
-  GllRule<Real> mesh; ///< Rule shared by the mesh axes.
+  GllRule<Real> gll; ///< Rule shared by the mesh axes.
 };
 
 } // namespace specfem::quadrature
