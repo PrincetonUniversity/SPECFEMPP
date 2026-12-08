@@ -6,23 +6,21 @@
 #include "specfem/mpi.hpp"
 #include "specfem/tag_dispatch.hpp"
 
-specfem::assembly::assembly<specfem::element::dimension_tag::dim2>::assembly(
-    const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
-    const specfem::mesh::cartesian2d_mesh &mesh,
-    std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
-        &sources,
-    const std::vector<std::shared_ptr<
-        specfem::receivers::receiver<specfem::element::dimension_tag::dim2>>>
-        &receivers,
-    const std::vector<specfem::enums::wavefield> &stypes, const type_real t0,
-    const type_real dt, const int max_timesteps, const int max_sig_step,
-    const int nsteps_between_samples,
-    const specfem::simulation::type simulation,
-    const bool allocate_boundary_values,
-    const std::shared_ptr<specfem::io::reader> &property_reader,
-    const specfem::element_coupling::flux_scheme_configuration
-        &flux_scheme_config)
-    : mesh(assembled_mesh) {
+void specfem::assembly::assembly<specfem::element::dimension_tag::dim2>::
+    initialize(
+        const specfem::mesh::cartesian2d_mesh &mesh,
+        std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
+            &sources,
+        const std::vector<std::shared_ptr<specfem::receivers::receiver<
+            specfem::element::dimension_tag::dim2>>> &receivers,
+        const std::vector<specfem::enums::wavefield> &stypes,
+        const type_real t0, const type_real dt, const int max_timesteps,
+        const int max_sig_step, const int nsteps_between_samples,
+        const specfem::simulation::type simulation,
+        const bool allocate_boundary_values,
+        const std::shared_ptr<specfem::io::reader> &property_reader,
+        const specfem::element_coupling::flux_scheme_configuration
+            &flux_scheme_config) {
   this->t0 = t0;
   this->dt = dt;
   this->element_types = { this->mesh.nspec, this->mesh.element_grid, this->mesh,

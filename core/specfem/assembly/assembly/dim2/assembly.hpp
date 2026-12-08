@@ -217,14 +217,13 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
            const std::shared_ptr<specfem::io::reader> &property_reader,
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
-                   specfem::element_coupling::flux_scheme_configuration())
-      : assembly(specfem::assembly::mesh<dimension_tag>(
-                     mesh.tags, mesh.control_nodes, quadratures.gll,
-                     mesh.adjacency_graph),
-                 mesh, sources, receivers, stypes, t0, dt, max_timesteps,
-                 max_sig_step, nsteps_between_samples, simulation,
-                 allocate_boundary_values, property_reader,
-                 flux_scheme_config) {}
+                   specfem::element_coupling::flux_scheme_configuration()) {
+    this->mesh = { mesh.tags, mesh.control_nodes, quadratures.gll,
+                   mesh.adjacency_graph };
+    initialize(mesh, sources, receivers, stypes, t0, dt, max_timesteps,
+               max_sig_step, nsteps_between_samples, simulation,
+               allocate_boundary_values, property_reader, flux_scheme_config);
+  }
 
   // Compatibility for callers that still construct legacy rules.
   assembly(const specfem::mesh::cartesian2d_mesh &mesh,
@@ -242,14 +241,13 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
            const std::shared_ptr<specfem::io::reader> &property_reader,
            const specfem::element_coupling::flux_scheme_configuration
                &flux_scheme_config =
-                   specfem::element_coupling::flux_scheme_configuration())
-      : assembly(specfem::assembly::mesh<dimension_tag>(
-                     mesh.tags, mesh.control_nodes, quadratures,
-                     mesh.adjacency_graph),
-                 mesh, sources, receivers, stypes, t0, dt, max_timesteps,
-                 max_sig_step, nsteps_between_samples, simulation,
-                 allocate_boundary_values, property_reader,
-                 flux_scheme_config) {}
+                   specfem::element_coupling::flux_scheme_configuration()) {
+    this->mesh = { mesh.tags, mesh.control_nodes, quadratures,
+                   mesh.adjacency_graph };
+    initialize(mesh, sources, receivers, stypes, t0, dt, max_timesteps,
+               max_sig_step, nsteps_between_samples, simulation,
+               allocate_boundary_values, property_reader, flux_scheme_config);
+  }
 
   /**
    * @brief Maps the component of wavefield on the entire spectral element grid
@@ -304,21 +302,21 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
   void check_jacobian_matrix() const;
 
 private:
-  assembly(const specfem::assembly::mesh<dimension_tag> &assembled_mesh,
-           const specfem::mesh::cartesian2d_mesh &mesh,
-           std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
-               &sources,
-           const std::vector<
-               std::shared_ptr<specfem::receivers::receiver<dimension_tag>>>
-               &receivers,
-           const std::vector<specfem::enums::wavefield> &stypes,
-           const type_real t0, const type_real dt, const int max_timesteps,
-           const int max_sig_step, const int nsteps_between_samples,
-           const specfem::simulation::type simulation,
-           const bool allocate_boundary_values,
-           const std::shared_ptr<specfem::io::reader> &property_reader,
-           const specfem::element_coupling::flux_scheme_configuration
-               &flux_scheme_config);
+  void initialize(
+      const specfem::mesh::cartesian2d_mesh &mesh,
+      std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
+          &sources,
+      const std::vector<
+          std::shared_ptr<specfem::receivers::receiver<dimension_tag>>>
+          &receivers,
+      const std::vector<specfem::enums::wavefield> &stypes, const type_real t0,
+      const type_real dt, const int max_timesteps, const int max_sig_step,
+      const int nsteps_between_samples,
+      const specfem::simulation::type simulation,
+      const bool allocate_boundary_values,
+      const std::shared_ptr<specfem::io::reader> &property_reader,
+      const specfem::element_coupling::flux_scheme_configuration
+          &flux_scheme_config);
 };
 
 } // namespace specfem::assembly
