@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 
 [[package]]
@@ -693,6 +693,14 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e8/94/05e654dd396d451071fc7fa3447d794d97b5f84c3a758c468a88216ad193/obspy-1.4.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:3f133ce01caa0910cc445f83c7cafa23881ae8c3dd536e0b8f07adb4cf2cc40d", size = 14142833, upload-time = "2024-05-03T07:57:01.304Z" },
     { url = "https://files.pythonhosted.org/packages/79/d4/4b87bf7336efe873cd97e16cfedb36b71d168e66307223333c56cb05505c/obspy-1.4.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:20fcbeb061d03f17b73235518f3372f400058245fe9a7ecfa325eb166d263076", size = 14522542, upload-time = "2024-05-03T07:57:03.837Z" },
     { url = "https://files.pythonhosted.org/packages/3c/a6/8de9a6194336d9910231c40d9a4d8c958000238bf1c73020ea60b916f879/obspy-1.4.1-cp312-cp312-win_amd64.whl", hash = "sha256:eeb01ffc7b15ffc028155128a060a8fdb191cb63e3ae3b7392ddc4b0951f134b", size = 14111780, upload-time = "2024-05-03T07:57:06.905Z" },
+]
+
+[[package]]
+name = "okada4py"
+version = "1.0.1"
+source = { git = "https://github.com/jolivetr/okada4py?rev=cc1381a40246bbdb3efff13400da0f3f7a52dc8a#cc1381a40246bbdb3efff13400da0f3f7a52dc8a" }
+dependencies = [
+    { name = "numpy" },
 ]
 
 [[package]]
@@ -1453,6 +1461,12 @@ nightly-benchmarks = [
     { name = "snakemake" },
     { name = "snakemake-executor-plugin-slurm" },
 ]
+okada = [
+    { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "okada4py" },
+    { name = "pyyaml" },
+]
 scripts = [
     { name = "gmsh" },
     { name = "matplotlib" },
@@ -1577,6 +1591,12 @@ nightly-benchmarks = [
     { name = "scipy", specifier = "==1.15.2" },
     { name = "snakemake", specifier = "==9.13.4" },
     { name = "snakemake-executor-plugin-slurm", specifier = "==0.10.2" },
+]
+okada = [
+    { name = "matplotlib", specifier = "==3.10.3" },
+    { name = "numpy", specifier = "==2.2.4" },
+    { name = "okada4py", git = "https://github.com/jolivetr/okada4py?rev=cc1381a40246bbdb3efff13400da0f3f7a52dc8a" },
+    { name = "pyyaml", specifier = "==6.0.2" },
 ]
 scripts = [
     { name = "gmsh", specifier = "==4.14.0" },

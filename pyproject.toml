@@ -86,6 +86,15 @@ scripts = [
   "rtree==1.4.1",
 ]
 
+# Okada (1992) reference solution for the static benchmark. Opt-in only:
+# okada4py is GPL-3 and is deliberately left out of the all and docker groups.
+okada = [
+  "okada4py @ git+https://github.com/jolivetr/okada4py@cc1381a40246bbdb3efff13400da0f3f7a52dc8a",
+  "numpy==2.2.4",
+  "matplotlib==3.10.3",
+  "PyYAML==6.0.2",
+]
+
 [tool.scikit-build]
 cmake.define.CMAKE_BUILD_TYPE = "Release"
 cmake.define.SPECFEM_BUILD_TESTS = "ON"
