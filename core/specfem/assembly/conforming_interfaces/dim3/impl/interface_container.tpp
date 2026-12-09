@@ -138,14 +138,16 @@ void specfem::assembly::conforming_interfaces_impl::interface_container<
       if (region == specfem::element::region_tag::crust_mantle) {
         // CMB: self-outward normal points along -r_hat (opposite n_top_oc).
         // Two minus signs cancel on (u_s . N_s) * N_s, so the factor is
-        // +rho_top_oc * minus_g_cmb.
-        h_pressure_density(i) = gravity.rho_top_oc;
+        // +rho_top_oc * minus_g_cmb. Under Option A, chi = rho * chi_G so
+        // pressure_density stays 1.
+        h_pressure_density(i) = static_cast<type_real>(1);
         h_gravity_factor(i) = gravity.rho_top_oc * gravity.minus_g_cmb;
       } else if (region == specfem::element::region_tag::inner_core) {
         // ICB: self-outward normal points along +r_hat (same as n_bottom_oc).
         // Globe subtracts the ICB pressure traction, so the gravity term gets
-        // -rho_bottom_oc * minus_g_icb.
-        h_pressure_density(i) = gravity.rho_bottom_oc;
+        // -rho_bottom_oc * minus_g_icb. Under Option A, pressure_density stays
+        // 1.
+        h_pressure_density(i) = static_cast<type_real>(1);
         h_gravity_factor(i) = -gravity.rho_bottom_oc * gravity.minus_g_icb;
       } else {
         throw std::runtime_error(

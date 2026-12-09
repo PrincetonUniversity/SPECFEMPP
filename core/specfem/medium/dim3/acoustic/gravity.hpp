@@ -89,6 +89,21 @@ impl_effective_properties(const PropertiesType &properties) {
  * @tparam DisplacementType Point displacement type.
  * @tparam StressType Point stress type.
  */
+template <typename PropertiesType, typename Tags, typename DisplacementType,
+          typename StressType>
+  requires(Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&
+           Tags::medium_tag == specfem::element::medium_tag::acoustic)
+KOKKOS_INLINE_FUNCTION void impl_compute_gravity_stress(
+    const PropertiesType &properties,
+    const specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &gravity,
+    const DisplacementType &displacement, StressType &stress) {
+  const auto factor = displacement(0) * properties.rho_inverse();
+  stress.T(0, 0) -= factor * gravity.fluid_gravity[0];
+  stress.T(0, 1) -= factor * gravity.fluid_gravity[1];
+  stress.T(0, 2) -= factor * gravity.fluid_gravity[2];
+}
+
 template <typename Tags, typename DisplacementType, typename StressType>
   requires(Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&
            Tags::medium_tag == specfem::element::medium_tag::acoustic)

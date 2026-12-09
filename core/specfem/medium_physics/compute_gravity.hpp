@@ -64,6 +64,19 @@ compute_gravity_stress(const specfem::point::gravity<Tags, GravityTag> &gravity,
   }
 }
 
+template <typename PropertiesType, typename Tags,
+          specfem::element::gravity_tag GravityTag, typename DisplacementType,
+          typename StressType>
+KOKKOS_INLINE_FUNCTION void
+compute_gravity_stress(const PropertiesType &properties,
+                       const specfem::point::gravity<Tags, GravityTag> &gravity,
+                       const DisplacementType &displacement,
+                       StressType &stress) {
+  if constexpr (specfem::point::gravity<Tags, GravityTag>::is_enabled) {
+    impl_compute_gravity_stress(properties, gravity, displacement, stress);
+  }
+}
+
 /**
  * @brief Add the gravity body force to a point acceleration.
  *

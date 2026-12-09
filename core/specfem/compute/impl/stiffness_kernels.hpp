@@ -182,7 +182,8 @@ public:
                     point_property, point_displacement, point_stress);
 
                 specfem::medium_physics::compute_gravity_stress(
-                    point_gravity, point_displacement, point_stress);
+                    point_property, point_gravity, point_displacement,
+                    point_stress);
 
                 stress_integrand.F(local_index) =
                     point_stress * point_jacobian_matrix;
@@ -452,7 +453,8 @@ public:
                     point_property, point_displacement, point_stress);
 
                 specfem::medium_physics::compute_gravity_stress(
-                    point_gravity, point_displacement, point_stress);
+                    point_property, point_gravity, point_displacement,
+                    point_stress);
 
                 const auto F = point_stress * point_jacobian_matrix;
 

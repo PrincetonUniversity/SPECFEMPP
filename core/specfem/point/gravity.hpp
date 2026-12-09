@@ -17,10 +17,7 @@ namespace specfem::point {
  * @tparam Tags Point tags.
  */
 template <specfem::element::gravity_tag GravityTag, typename Tags>
-inline constexpr bool uses_cowling_potential =
-    GravityTag == specfem::element::gravity_tag::cowling &&
-    Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&
-    Tags::medium_tag == specfem::element::medium_tag::acoustic;
+inline constexpr bool uses_cowling_potential = false;
 
 /**
  * @brief Background gravity coefficients at a quadrature point.

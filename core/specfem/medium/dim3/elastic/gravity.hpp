@@ -95,6 +95,18 @@ KOKKOS_INLINE_FUNCTION void impl_compute_gravity_stress(
   add_cowling_gravity_stress(displacement, gravity.density_gravity, stress);
 }
 
+template <typename PropertiesType, typename Tags, typename DisplacementType,
+          typename StressType>
+  requires(Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&
+           Tags::medium_tag == specfem::element::medium_tag::elastic)
+KOKKOS_INLINE_FUNCTION void impl_compute_gravity_stress(
+    const PropertiesType & /*properties*/,
+    const specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+        &gravity,
+    const DisplacementType &displacement, StressType &stress) {
+  add_cowling_gravity_stress(displacement, gravity.density_gravity, stress);
+}
+
 /**
  * @brief Cowling gravity-gradient body force
  * \f$ f\, \rho\nabla\mathbf{g}\, \mathbf{s} \f$ for a 3D solid point.
