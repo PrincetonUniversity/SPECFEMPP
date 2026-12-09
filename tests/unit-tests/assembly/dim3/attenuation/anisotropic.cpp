@@ -317,13 +317,13 @@ TEST(AnisotropicAttenuation, GlobeGllModelShiftAndPhysicalModelRecovery) {
 
   // Exercise the actual stress/memory update: the point type is shared with
   // isotropic media, but must load/store this anisotropic container's state.
-  Kokkos::deep_copy(att.memory_variable_Rxx, 1.0);
+  specfem::experimental::layout::fill(att.memory_variable_Rxx, 1.0);
   const auto h_result = test::run_anisotropic_attenuation_update(
       assembly.attenuation, att.element_range(0));
   EXPECT_NEAR(h_result(0), -specfem::constants::N_SLS, 0.);
   EXPECT_NEAR(h_result(1), specfem::constants::N_SLS, 0.);
-  specfem::datatype::deep_copy(att.h_memory_variable_Rxx,
-                               att.memory_variable_Rxx);
+  specfem::experimental::layout::deep_copy(att.h_memory_variable_Rxx,
+                                           att.memory_variable_Rxx);
   EXPECT_NEAR(att.h_memory_variable_Rxx(0, 0, 0, 0, 0),
               assembly.attenuation.alpha_rk(0), 1.e-6);
 }

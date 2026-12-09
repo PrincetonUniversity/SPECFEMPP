@@ -50,6 +50,12 @@ concept AllocatingStorage =
 
 struct ViewAccess;
 
+// Base of View that supplies its public host_mirror_type. It is empty here;
+// kokkos.hpp defines the member for roots over Kokkos-backed storage, the only
+// views with a memory space to mirror from.
+template <typename T, typename Mapping, typename Storage>
+struct HostMirrorMember {};
+
 } // namespace specfem::experimental::layout_impl
 /** @endcond */
 
@@ -63,13 +69,17 @@ namespace specfem::experimental::layout {
  * Callers retain responsibility for borrowed storage lifetime, memory-space
  * access and asynchronous completion. Const element types remain const;
  * constness of the view object alone does not make its elements const.
+ *
+ * Roots over managed Kokkos storage also have a public `host_mirror_type`,
+ * the type create_mirror_view returns. Borrowed and transformed views have
+ * none.
  * @tparam T Element type, possibly const.
  * @tparam Mapping Layout describing valid coordinates and element offsets.
  * @tparam Storage Internal backing handle, borrowed by default.
  */
 template <typename T, typename Mapping,
           typename Storage = layout_impl::BorrowedStorage<T>>
-class View {
+class View : public layout_impl::HostMirrorMember<T, Mapping, Storage> {
 public:
   using value_type = T;
   using non_const_value_type = std::remove_const_t<T>;
@@ -221,6 +231,28 @@ public:
     return offset(layout::make_tuple(indices...));
   }
 
+  /**
+   * @brief Access the element at a raw storage offset.
+   *
+   * Applies an offset computed once with offset() to this view or to another
+   * root with an exactly equal layout, without recomputing coordinates.
+   * Taking the address of the result gives the storage address used by
+   * contiguous SIMD loads and stores. Builds with checks abort when the offset
+   * is outside the required span; release builds perform no check.
+   * @param offset Storage offset below required_span_size().
+   * @return Storage reference preserving element constness.
+   */
+  [[nodiscard]] KOKKOS_INLINE_FUNCTION decltype(auto)
+  at_offset(std::size_t offset) const
+    requires is_physical_root
+  {
+#ifndef NDEBUG
+    layout_impl::require(offset < layout_.required_span_size(),
+                         "layout raw offset out of bounds");
+#endif
+    return storage_.access(offset);
+  }
+
   /** @brief Retain flat storage access.
    * @return Backing adapter preserving element constness. */
   KOKKOS_INLINE_FUNCTION auto flat_storage() const {
@@ -229,6 +261,16 @@ public:
     } else {
       return storage_;
     }
+  }
+  /** @brief Allocation label of managed storage.
+   *
+   * Exists only for storage that carries a label, such as managed Kokkos
+   * storage. Borrowed raw-pointer storage has none.
+   * @return Label given when the storage was allocated. */
+  [[nodiscard]] std::string label() const
+    requires requires(const Storage &storage) { storage.label(); }
+  {
+    return storage_.label();
   }
   /** @brief Declared backing region. @return Number of storage elements. */
   KOKKOS_INLINE_FUNCTION constexpr std::size_t storage_span_size() const {
