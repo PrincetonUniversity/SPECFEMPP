@@ -174,6 +174,7 @@ specfem_add_test(optimization_tests
 
 specfem_add_test(gll_tests
   SOURCES   gll/gll_tests.cpp
+            gll/gll_rule_tests.cpp
   LIBRARIES gtest_main
             specfem::quadrature
             specfem_environment
@@ -1035,6 +1036,14 @@ specfem_add_test(damping_assembler_tests
             ${BOOST_LIBS}
             -lpthread -lm
   LABELS    TRILINOS
+)
+
+specfem_add_test(mesh_quadrature_configuration_tests
+  SOURCES   runtime_configuration/runner.cpp
+            runtime_configuration/quadrature_tests.cpp
+  LIBRARIES specfem::runtime_configuration
+            specfem_environment
+            gtest_main
 )
 
 specfem_add_test(seismogram_sampling_tests

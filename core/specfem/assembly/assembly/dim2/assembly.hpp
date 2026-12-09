@@ -194,14 +194,32 @@ template <> struct assembly<specfem::element::dimension_tag::dim2> {
    * @param dt Time step
    * @param max_timesteps Maximum number of time steps
    * @param max_sig_step Maximum number of seismogram time steps
-   * @param nstep_between_samples Number of time steps between output seismogram
-   * samples
+   * @param nsteps_between_samples Number of time steps between output
+   * seismogram samples
    * @param simulation Type of simulation (forward, adjoint, etc.)
-   * @param write_wavefield Whether to write wavefield
+   * @param allocate_boundary_values Whether to allocate boundary values
    * @param property_reader Reader for GLL model (skip material property
    * assignment if exists)
    * @param flux_scheme_config Flux scheme rules for nonconforming interfaces
    */
+  assembly(const specfem::mesh::cartesian2d_mesh &mesh,
+           const specfem::quadrature::QuadratureRules<type_real> &quadratures,
+           std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>
+               &sources,
+           const std::vector<
+               std::shared_ptr<specfem::receivers::receiver<dimension_tag>>>
+               &receivers,
+           const std::vector<specfem::enums::wavefield> &stypes,
+           const type_real t0, const type_real dt, const int max_timesteps,
+           const int max_sig_step, const int nsteps_between_samples,
+           const specfem::simulation::type simulation,
+           const bool allocate_boundary_values,
+           const std::shared_ptr<specfem::io::reader> &property_reader,
+           const specfem::element_coupling::flux_scheme_configuration
+               &flux_scheme_config =
+                   specfem::element_coupling::flux_scheme_configuration());
+
+  // Compatibility for callers that still construct legacy rules.
   assembly(const specfem::mesh::cartesian2d_mesh &mesh,
            const specfem::quadrature::quadratures &quadratures,
            std::vector<std::shared_ptr<specfem::sources::source<dimension_tag>>>

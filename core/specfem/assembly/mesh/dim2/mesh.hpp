@@ -74,6 +74,12 @@ public:
        const specfem::quadrature::quadratures &quadratures,
        const specfem::mesh::adjacency_graph<dimension_tag> &adjacency_graph);
 
+  /** @overload */
+  mesh(const specfem::mesh::tags<dimension_tag> &tags,
+       const specfem::mesh::control_nodes<dimension_tag> &control_nodes,
+       const specfem::quadrature::GllRule<type_real> &quadratures,
+       const specfem::mesh::adjacency_graph<dimension_tag> &adjacency_graph);
+
   /**
    * @brief Assemble quadrature point coordinates.
    *
@@ -85,5 +91,12 @@ public:
                medium_tags);
 
   void compute_mesh_properties();
+
+private:
+  mesh(const specfem::mesh::tags<dimension_tag> &tags,
+       const specfem::mesh::control_nodes<dimension_tag> &control_nodes,
+       const specfem::assembly::mesh_impl::quadrature<dimension_tag>
+           &quadratures,
+       const specfem::mesh::adjacency_graph<dimension_tag> &adjacency_graph);
 };
 } // namespace specfem::assembly

@@ -27,10 +27,9 @@ template <> Assembly<specfem::element::dimension_tag::dim2>::Assembly() {
   parse_test_config<specfem::element::dimension_tag::dim2>(
       YAML::LoadFile(config_filename), Tests, "2D");
 
-  const auto quadrature = []() {
-    specfem::quadrature::gll::gll gll{};
-    return specfem::quadrature::quadratures(gll);
-  }();
+  const specfem::quadrature::QuadratureRules<type_real> quadrature{
+    specfem::quadrature::make_gll<type_real>(5)
+  };
 
   for (auto &Test : Tests) {
     const auto [database_file, sources_file, stations_file] =
@@ -135,4 +134,53 @@ template <> Assembly<specfem::element::dimension_tag::dim3>::Assembly() {
 
     std::cout << "Created assembly for " << Test.name << std::endl;
   }
+}
+
+namespace specfem::assembly_tests_impl {
+template <typename Mesh> static void check_gll_transfer(const Mesh &mesh);
+} // namespace specfem::assembly_tests_impl
+
+template <typename Mesh>
+void specfem::assembly_tests_impl::check_gll_transfer(const Mesh &mesh) {
+  const auto rule =
+      specfem::quadrature::make_gll<type_real>(mesh.element_grid.ngllx);
+  const auto expected_nodes = rule.nodes();
+  const auto expected_weights = rule.weights();
+  const auto expected_derivatives = rule.derivatives();
+  const auto nodes =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.xi);
+  const auto weights =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.weights);
+  const auto derivatives =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), mesh.hprime);
+
+  for (int i = 0; i < rule.count(); ++i) {
+    EXPECT_NEAR(mesh.h_xi(i), expected_nodes(i), 0.0);
+    EXPECT_NEAR(nodes(i), expected_nodes(i), 0.0);
+    EXPECT_NEAR(mesh.h_weights(i), expected_weights(i), 0.0);
+    EXPECT_NEAR(weights(i), expected_weights(i), 0.0);
+    for (int j = 0; j < rule.count(); ++j) {
+      EXPECT_NEAR(mesh.h_hprime(i, j), expected_derivatives(i, j), 0.0);
+      EXPECT_NEAR(derivatives(i, j), expected_derivatives(i, j), 0.0);
+    }
+  }
+}
+
+TEST_F(Assembly2D, CopiesGllRuleToAssemblyViews) {
+  ASSERT_FALSE(assemblies.empty());
+  specfem::assembly_tests_impl::check_gll_transfer(assemblies.front().mesh);
+}
+
+TEST(CartesianAssembly3D, CopiesGllRuleToAssemblyViews) {
+  constexpr auto dimension = specfem::element::dimension_tag::dim3;
+  const auto mesh = specfem::io::read_3d_mesh(
+      "data/dim3/EightNodeElastic/database.bin", specfem::attenuation::Setup{});
+  const specfem::quadrature::QuadratureRules<type_real> rules{
+    specfem::quadrature::make_gll<type_real>(mesh.element_grid.ngllx)
+  };
+  std::vector<std::shared_ptr<specfem::sources::source<dimension>>> sources;
+  const specfem::assembly::assembly<dimension> assembled(
+      mesh, rules, sources, {}, {}, 0.0, 0.001, 1, 1, 1,
+      specfem::simulation::type::forward, false, nullptr);
+  specfem::assembly_tests_impl::check_gll_transfer(assembled.mesh);
 }
