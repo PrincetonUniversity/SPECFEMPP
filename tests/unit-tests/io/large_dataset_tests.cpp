@@ -1,6 +1,6 @@
 #include "SPECFEM_Environment.hpp"
 #include "specfem/io.hpp"
-#include "specfem/io_backends/impl/element_count.hpp"
+#include "specfem/io_backends/impl/value_count.hpp"
 #include <Kokkos_Core.hpp>
 #include <boost/filesystem.hpp>
 #include <gtest/gtest.h>
@@ -38,21 +38,20 @@ static boost::filesystem::path find_file(const std::string &directory,
   throw std::runtime_error("no " + extension + " file in " + directory);
 }
 
-// Stacey boundary values that first exposed the 32-bit element count.
-TEST(ElementCountTest, CountsBeyondInt32) {
+// Stacey boundary values that first exposed the 32-bit value count.
+TEST(ValueCountTest, CountsBeyondInt32) {
   const std::vector<std::size_t> extents = { 5045, 5, 5, 5, 1300, 3 };
-  EXPECT_EQ(specfem::io_backends::impl::element_count(extents),
+  EXPECT_EQ(specfem::io_backends::impl::value_count(extents),
             std::size_t{ 2459437500 });
 
   const std::vector<int> int_extents = { 5045, 5, 5, 5, 1300, 3 };
-  EXPECT_EQ(specfem::io_backends::impl::element_count(int_extents),
+  EXPECT_EQ(specfem::io_backends::impl::value_count(int_extents),
             std::size_t{ 2459437500 });
 }
 
-TEST(ElementCountTest, RankZeroHasOneElement) {
-  EXPECT_EQ(
-      specfem::io_backends::impl::element_count(std::vector<std::size_t>{}),
-      std::size_t{ 1 });
+TEST(ValueCountTest, RankZeroHasOneValue) {
+  EXPECT_EQ(specfem::io_backends::impl::value_count(std::vector<std::size_t>{}),
+            std::size_t{ 1 });
 }
 
 TEST(TruncatedDatasetTest, NPYReadThrows) {

@@ -3,7 +3,7 @@
 #include "native_type.hpp"
 #include "native_type.tpp"
 #include "specfem/io/operators.hpp"
-#include "specfem/io_backends/impl/element_count.hpp"
+#include "specfem/io_backends/impl/value_count.hpp"
 #include <boost/filesystem.hpp>
 #include <fstream>
 #include <iostream>
@@ -63,10 +63,10 @@ protected:
       throw std::runtime_error(oss.str());
     }
 
-    const std::size_t total_elements =
-        specfem::io_backends::impl::element_count(dims);
+    const std::size_t total_values =
+        specfem::io_backends::impl::value_count(dims);
 
-    for (std::size_t i = 0; i < total_elements; ++i) {
+    for (std::size_t i = 0; i < total_values; ++i) {
       specfem::io_backends::impl::ASCII::native_type<value_type>::write(
           file, data[i]);
     }
@@ -158,10 +158,10 @@ protected:
       throw std::runtime_error(oss.str());
     }
 
-    const std::size_t total_elements =
-        specfem::io_backends::impl::element_count(dims);
+    const std::size_t total_values =
+        specfem::io_backends::impl::value_count(dims);
 
-    for (std::size_t i = 0; i < total_elements; ++i) {
+    for (std::size_t i = 0; i < total_values; ++i) {
       specfem::io_backends::impl::ASCII::native_type<value_type>::read(file,
                                                                        data[i]);
     }

@@ -13,7 +13,7 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::write>::write(
     throw std::runtime_error(oss.str());
   }
 
-  const size_t nels = specfem::io_backends::impl::element_count(dims);
+  const size_t nels = specfem::io_backends::impl::value_count(dims);
 
   stream.seekp(global_header_offset, std::ios::beg);
 
@@ -50,7 +50,8 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::write>::write(
     std::ostringstream oss;
     oss << "ERROR : Writing dataset " << path << " (" << nbytes
         << " bytes) would grow " << file_path
-        << " beyond the 4 GiB limit of the NPZ backend";
+        << " beyond the 4 GiB limit of the NPZ backend. Use the HDF5 or "
+           "ADIOS2 backend for larger outputs.";
     throw std::runtime_error(oss.str());
   }
 
@@ -131,8 +132,8 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::read>::read(
     throw std::runtime_error(oss.str());
   }
 
-  const size_t total_elements =
-      specfem::io_backends::impl::element_count(dims);
+  const size_t total_values =
+      specfem::io_backends::impl::value_count(dims);
   int rank = dims.size();
 
   // whether cursor has reached the bottom of the file
@@ -188,10 +189,10 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::read>::read(
         }
         specfem::io_backends::impl::NPY::check_fortran_order(
             header, fortran_order, file_path + "/" + path);
-        std::vector<char> records(total_elements * header.item_size);
+        std::vector<char> records(total_values * header.item_size);
         stream.read(records.data(), records.size());
         specfem::io_backends::impl::NPY::unpack_string_records(
-            records, total_elements, header.item_size, data);
+            records, total_values, header.item_size, data);
         break;
       }
 
@@ -214,7 +215,7 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::read>::read(
       specfem::io_backends::impl::NPY::check_fortran_order(
           header, fortran_order, file_path + "/" + path);
 
-      const size_t total_bytes = total_elements * sizeof(value_type);
+      const size_t total_bytes = total_values * sizeof(value_type);
       stream.read(reinterpret_cast<char *>(data), total_bytes);
       if (stream.gcount() != static_cast<std::streamsize>(total_bytes)) {
         std::ostringstream oss;
