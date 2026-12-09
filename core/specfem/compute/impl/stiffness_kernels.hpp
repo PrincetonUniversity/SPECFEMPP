@@ -4,6 +4,7 @@
 #include "specfem/assembly/assembly.hpp"
 #include "specfem/boundary_conditions.hpp"
 #include "specfem/chunk_element.hpp"
+#include "specfem/compute/impl/dispatch_physics.hpp"
 #include "specfem/compute/impl/stiffness_point_terms.hpp"
 #include "specfem/datatype.hpp"
 #include "specfem/element.hpp"
@@ -25,15 +26,13 @@ namespace specfem::compute::impl {
 // Uses more shared memory than scatter but avoids atomic operations.
 // ---------------------------------------------------------------------------
 
-template <int NGLL, typename Tags,
-          specfem::element::gravity_tag GravityTag =
-              specfem::element::gravity_tag::none>
-class gather_kernel {
+template <int NGLL, typename Tags> class gather_kernel {
 public:
   constexpr static auto medium_tag = Tags::medium_tag;
   constexpr static auto property_tag = Tags::property_tag;
   constexpr static auto boundary_tag = Tags::boundary_tag;
   constexpr static auto attenuation_tag = Tags::attenuation_tag;
+  constexpr static auto gravity_tag = gravity_tag_of<Tags>;
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 
@@ -92,7 +91,7 @@ public:
       specfem::element::attributes<dimension_tag,
                                    medium_tag>::has_cosserat_couple_stress;
 
-  using PointGravityType = specfem::point::gravity<PointTags, GravityTag>;
+  using PointGravityType = specfem::point::gravity<PointTags, gravity_tag>;
 
   using AssemblyType = specfem::assembly::assembly<Tags::dimension_tag>;
 
@@ -121,7 +120,7 @@ public:
     const auto &boundaries = assembly_.boundaries;
     const auto &attenuation = assembly_.attenuation;
     const auto &gravity =
-        specfem::assembly::kernel_gravity<GravityTag>(assembly_.gravity);
+        specfem::assembly::kernel_gravity<gravity_tag>(assembly_.gravity);
     const auto &field =
         assembly_.fields.template get_simulation_field<Tags::wavefield_tag>();
     const auto &boundary_values =
@@ -225,7 +224,7 @@ public:
                                                                PointTags>(
                     factor, point_property, velocity, acceleration);
 
-                add_gravity_force<GravityTag, PointTags>(
+                add_gravity_force<gravity_tag, PointTags>(
                     index, field, gravity, factor,
                     stress_integrand.F(local_index), point_jacobian_matrix,
                     acceleration);
@@ -280,15 +279,13 @@ private:
 // overhead.
 // ---------------------------------------------------------------------------
 
-template <int NGLL, typename Tags,
-          specfem::element::gravity_tag GravityTag =
-              specfem::element::gravity_tag::none>
-class scatter_kernel {
+template <int NGLL, typename Tags> class scatter_kernel {
 public:
   constexpr static auto medium_tag = Tags::medium_tag;
   constexpr static auto property_tag = Tags::property_tag;
   constexpr static auto boundary_tag = Tags::boundary_tag;
   constexpr static auto attenuation_tag = Tags::attenuation_tag;
+  constexpr static auto gravity_tag = gravity_tag_of<Tags>;
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 
@@ -345,7 +342,7 @@ public:
       specfem::element::attributes<dimension_tag,
                                    medium_tag>::has_cosserat_couple_stress;
 
-  using PointGravityType = specfem::point::gravity<PointTags, GravityTag>;
+  using PointGravityType = specfem::point::gravity<PointTags, gravity_tag>;
 
   using AssemblyType = specfem::assembly::assembly<Tags::dimension_tag>;
 
@@ -374,7 +371,7 @@ public:
     const auto &boundaries = assembly_.boundaries;
     const auto &attenuation = assembly_.attenuation;
     const auto &gravity =
-        specfem::assembly::kernel_gravity<GravityTag>(assembly_.gravity);
+        specfem::assembly::kernel_gravity<gravity_tag>(assembly_.gravity);
     const auto &field =
         assembly_.fields.template get_simulation_field<Tags::wavefield_tag>();
     const auto &boundary_values =
@@ -513,7 +510,7 @@ public:
                                                                PointTags>(
                     factor, point_property, velocity, acceleration);
 
-                add_gravity_force_without_stress<GravityTag, PointTags>(
+                add_gravity_force_without_stress<gravity_tag, PointTags>(
                     index, field, gravity, factor, acceleration);
 
                 specfem::boundary_conditions::apply_boundary_conditions(
