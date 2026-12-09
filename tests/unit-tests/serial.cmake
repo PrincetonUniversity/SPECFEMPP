@@ -724,8 +724,11 @@ specfem_add_test(compute_coupling_tests
             compute_coupling/dim3/elastic_acoustic.cpp
             compute_coupling/nonconforming/acoustic_elastic.cpp
             compute_coupling/nonconforming/elastic_acoustic.cpp
+            compute_coupling/adjoint_wiring.cpp
             compute_coupling/runner.cpp
   LIBRARIES point
+            specfem::compute
+            specfem::io
             gtest
             specfem_environment
             Kokkos::kokkos
