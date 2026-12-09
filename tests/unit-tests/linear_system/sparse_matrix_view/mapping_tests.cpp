@@ -11,6 +11,7 @@
 #include "specfem/tags.hpp"
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace sparse_matrix_view_mapping_test {
 
@@ -97,22 +98,33 @@ protected:
 AssemblyType *MappingNaturalBoundary3D::assembly_ = nullptr;
 std::unique_ptr<MappingType> MappingNaturalBoundary3D::mapping_;
 
-// The layout contract, asserted directly rather than against a second
-// implementation: gid must be the layout_left offset of (iglob, icomp), or a
-// solver vector stops aliasing field memory and copy_field_to_vector's flat
-// copy silently transposes.
-TEST_F(MappingNaturalBoundary3D, DofIdsAreComponentBlocked) {
-  const auto &map = mapping();
+// Protects the dof numbering of each ordering against the explicit formula,
+// and that every ordering is a bijection onto [0, num_global_dofs).
+TEST_F(MappingNaturalBoundary3D, DofIdsFollowTheOrdering) {
+  for (const auto ordering :
+       { specfem::linear_system::DofOrdering::by_component,
+         specfem::linear_system::DofOrdering::by_point }) {
+    const MappingType map(assembly(), ordering);
+    const bool by_point =
+        ordering == specfem::linear_system::DofOrdering::by_point;
 
-  ASSERT_EQ(map.num_global_dofs(),
-            static_cast<global_ordinal_type>(map.ncomp()) * map.nglob());
+    ASSERT_EQ(map.ordering(), ordering);
+    ASSERT_EQ(map.num_global_dofs(),
+              static_cast<global_ordinal_type>(map.ncomp()) * map.nglob());
 
-  for (int iglob = 0; iglob < map.nglob(); ++iglob) {
-    for (int icomp = 0; icomp < map.ncomp(); ++icomp) {
-      ASSERT_EQ(map(iglob, icomp),
-                static_cast<global_ordinal_type>(icomp) * map.nglob() + iglob)
-          << "dof id layout diverged at (iglob=" << iglob << ", icomp=" << icomp
-          << ")";
+    std::vector<bool> seen(map.num_global_dofs(), false);
+    for (int iglob = 0; iglob < map.nglob(); ++iglob) {
+      for (int icomp = 0; icomp < map.ncomp(); ++icomp) {
+        const global_ordinal_type expected =
+            by_point
+                ? static_cast<global_ordinal_type>(iglob) * map.ncomp() + icomp
+                : static_cast<global_ordinal_type>(icomp) * map.nglob() + iglob;
+        const global_ordinal_type id = map(iglob, icomp);
+        ASSERT_EQ(id, expected) << "dof id diverged at (iglob=" << iglob
+                                << ", icomp=" << icomp << ")";
+        ASSERT_FALSE(seen[id]) << "dof id " << id << " assigned twice";
+        seen[id] = true;
+      }
     }
   }
 }
