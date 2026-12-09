@@ -22,6 +22,7 @@ specfem_add_test(test_mesh_utilities_mapping_3d
 
 specfem_add_test(io_framework_tests
   SOURCES     io/io_framework_tests.cpp
+              datatype/domain_view_io_tests.cpp
   LIBRARIES   specfem::io
               ${BOOST_LIBS}
               gtest_main
@@ -245,8 +246,18 @@ specfem_add_test(datatype_operators_tests
 
 specfem_add_test(domain_view_tests
   SOURCES   datatype/domain_view_tests.cpp
-  LIBRARIES gtest_main
-            Kokkos::kokkos
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+# Forces checks on for require_same_layout, raw-offset bounds and overflow
+# aborts in release builds. Links only Kokkos, so no SPECFEM library holds a
+# second copy of the layout functions.
+specfem_add_test(domain_view_debug_tests
+  SOURCES   datatype/domain_view_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
 )
 
 include(experimental/layout/compile_fail/tests.cmake)

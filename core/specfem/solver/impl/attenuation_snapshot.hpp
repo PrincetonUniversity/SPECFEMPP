@@ -179,14 +179,14 @@ void for_each_attenuation_view(MediumType &medium, Visitor &&visit) {
 /**
  * @brief Allocate a same-sized, same-space copy of one attenuation view.
  *
- * @tparam ViewType A specfem::datatype::View over the attenuation domain
+ * @tparam ViewType A specfem::datatype::DomainView over the attenuation domain
  * @param view The view to copy
  * @return A freshly allocated view holding the same values
  */
 template <typename ViewType>
 ViewType clone_attenuation_view(const ViewType &view) {
   ViewType clone(std::string(view.label()) + "_snapshot", view.layout());
-  specfem::datatype::deep_copy(clone, view);
+  specfem::experimental::layout::deep_copy(clone, view);
   return clone;
 }
 
@@ -260,7 +260,7 @@ public:
           specfem::solver::impl::for_each_attenuation_view(
               medium, storage_.template get<TagsType>(),
               [](auto &live, const auto &saved) {
-                specfem::datatype::deep_copy(live, saved);
+                specfem::experimental::layout::deep_copy(live, saved);
               });
         });
   }
@@ -279,7 +279,7 @@ public:
           specfem::solver::impl::for_each_attenuation_view(
               medium, storage_.template get<TagsType>(),
               [](const auto &live, auto &saved) {
-                specfem::datatype::deep_copy(saved, live);
+                specfem::experimental::layout::deep_copy(saved, live);
               });
         });
   }
@@ -321,7 +321,8 @@ void reset_attenuation_state(
 
         specfem::solver::impl::for_each_attenuation_view(
             medium, [](auto &live) {
-              Kokkos::deep_copy(live, static_cast<type_real>(0));
+              specfem::experimental::layout::fill(live,
+                                                  static_cast<type_real>(0));
             });
         medium.copy_to_host();
       });

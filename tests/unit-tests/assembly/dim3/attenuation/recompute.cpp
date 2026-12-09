@@ -2,6 +2,7 @@
 #include "specfem/attenuation/compute_tau_sigma.hpp"
 #include "specfem/constants.hpp"
 #include "specfem/datatype/element_index_range.hpp"
+#include "specfem/solver/impl/attenuation_snapshot.hpp"
 #include "specfem/units.hpp"
 #include "specfem/utilities/band.hpp"
 #include "specfem/utilities/logarithmic_center.hpp"
@@ -104,11 +105,13 @@ Medium make_medium(const bool bulk_attenuation) {
   medium.kappa_relaxation_rate =
       Medium::view_type("kappa_rr", nspec, ngll, ngll, ngll, N_SLS);
   medium.h_kappa_relaxation_rate =
-      specfem::datatype::create_mirror_view(medium.kappa_relaxation_rate);
+      specfem::experimental::layout::create_mirror_view(
+          medium.kappa_relaxation_rate);
   medium.mu_relaxation_rate =
       Medium::view_type("mu_rr", nspec, ngll, ngll, ngll, N_SLS);
   medium.h_mu_relaxation_rate =
-      specfem::datatype::create_mirror_view(medium.mu_relaxation_rate);
+      specfem::experimental::layout::create_mirror_view(
+          medium.mu_relaxation_rate);
   for (int i = 0; i < nspec; ++i) {
     for (int iz = 0; iz < ngll; ++iz) {
       for (int iy = 0; iy < ngll; ++iy) {
@@ -192,6 +195,32 @@ TEST(AttenuationRecompute, WriterRecoversPhysicalModelUnderGllVaryingQ) {
         }
       }
     }
+  }
+}
+
+TEST(AttenuationSnapshot, CloneKeepsLabelAndPhysicalStorage) {
+  namespace test = attenuation_recompute_test_impl;
+  namespace hl = specfem::experimental::layout;
+  const auto medium = test::make_medium(true);
+  const auto &live = medium.kappa_relaxation_rate;
+  auto host = hl::create_mirror_view(live);
+  hl::fill(host, -1.0);
+  host(1, 2, 0, 1, 2) = 7.0;
+  hl::deep_copy(live, host);
+
+  const auto saved = specfem::solver::impl::clone_attenuation_view(live);
+  EXPECT_EQ(saved.label(), "kappa_rr_snapshot");
+  EXPECT_NE(saved.flat_storage().data(), live.flat_storage().data());
+
+  // Reset, then replay from the snapshot.
+  hl::fill(live, 0.0);
+  hl::deep_copy(live, saved);
+  auto check = hl::create_mirror_view(saved);
+  hl::deep_copy(check, live);
+  for (std::size_t offset = 0; offset < check.required_span_size(); ++offset) {
+    const type_real expected =
+        offset == check.offset(1, 2, 0, 1, 2) ? 7.0 : -1.0;
+    EXPECT_NEAR(check.at_offset(offset), expected, 0.0) << offset;
   }
 }
 

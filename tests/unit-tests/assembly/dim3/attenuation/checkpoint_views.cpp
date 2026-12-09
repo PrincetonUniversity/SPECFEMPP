@@ -32,11 +32,11 @@ constexpr int N_SLS = specfem::constants::N_SLS;
 /** @brief A container holding only the checkpointed host views. */
 Medium make_medium() {
   const auto vector_mirror = [](const std::string &name) {
-    return specfem::datatype::create_mirror_view(
+    return specfem::experimental::layout::create_mirror_view(
         Medium::view_type(name, nspec, ngll, ngll, ngll, N_SLS));
   };
   const auto scalar_mirror = [](const std::string &name) {
-    return specfem::datatype::create_mirror_view(
+    return specfem::experimental::layout::create_mirror_view(
         Medium::scalar_view_type(name, nspec, ngll, ngll, ngll));
   };
 

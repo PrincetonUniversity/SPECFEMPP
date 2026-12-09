@@ -91,9 +91,7 @@ StorageOrder require_contiguous_storage_order(const ViewType &view,
     throw std::invalid_argument(
         "dataset " + name +
         ": view storage is not a contiguous LayoutLeft or LayoutRight buffer; "
-        "pack tiled DomainView storage with "
-        "specfem::io::impl::extract_sub_block or write "
-        "specfem::datatype::storage_view()");
+        "copy it into a contiguous view first");
   }
   return *order;
 }
