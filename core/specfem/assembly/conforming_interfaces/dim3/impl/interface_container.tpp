@@ -93,15 +93,10 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
   Kokkos::deep_copy(face_normal, h_face_normal);
 
   if constexpr (has_gravity_coefficients) {
-    pressure_density = FaceScalarView(
-        "specfem::assembly::coupled_interfaces::pressure_density", N);
     gravity_factor = FaceScalarView(
         "specfem::assembly::coupled_interfaces::gravity_factor", N);
-    h_pressure_density = Kokkos::create_mirror_view(pressure_density);
     h_gravity_factor = Kokkos::create_mirror_view(gravity_factor);
-    Kokkos::deep_copy(h_pressure_density, static_cast<type_real>(1));
     Kokkos::deep_copy(h_gravity_factor, static_cast<type_real>(0));
-    Kokkos::deep_copy(pressure_density, h_pressure_density);
     Kokkos::deep_copy(gravity_factor, h_gravity_factor);
   }
 }
@@ -117,11 +112,9 @@ void specfem::assembly::conforming_interfaces_impl::interface_container<
         const specfem::assembly::element_types<dimension_tag> &element_types,
         const specfem::assembly::Gravity<dimension_tag> &gravity) {
   if constexpr (has_gravity_coefficients) {
-    const int N = pressure_density.extent(0);
+    const int N = gravity_factor.extent(0);
     if (!gravity.is_enabled()) {
-      Kokkos::deep_copy(h_pressure_density, static_cast<type_real>(1));
       Kokkos::deep_copy(h_gravity_factor, static_cast<type_real>(0));
-      Kokkos::deep_copy(pressure_density, h_pressure_density);
       Kokkos::deep_copy(gravity_factor, h_gravity_factor);
       return;
     }
@@ -138,16 +131,12 @@ void specfem::assembly::conforming_interfaces_impl::interface_container<
       if (region == specfem::element::region_tag::crust_mantle) {
         // CMB: self-outward normal points along -r_hat (opposite n_top_oc).
         // Two minus signs cancel on (u_s . N_s) * N_s, so the factor is
-        // +rho_top_oc * minus_g_cmb. Under Option A, chi = rho * chi_G so
-        // pressure_density stays 1.
-        h_pressure_density(i) = static_cast<type_real>(1);
+        // +rho_top_oc * minus_g_cmb.
         h_gravity_factor(i) = gravity.rho_top_oc * gravity.minus_g_cmb;
       } else if (region == specfem::element::region_tag::inner_core) {
         // ICB: self-outward normal points along +r_hat (same as n_bottom_oc).
         // Globe subtracts the ICB pressure traction, so the gravity term gets
-        // -rho_bottom_oc * minus_g_icb. Under Option A, pressure_density stays
-        // 1.
-        h_pressure_density(i) = static_cast<type_real>(1);
+        // -rho_bottom_oc * minus_g_icb.
         h_gravity_factor(i) = -gravity.rho_bottom_oc * gravity.minus_g_icb;
       } else {
         throw std::runtime_error(
@@ -156,7 +145,6 @@ void specfem::assembly::conforming_interfaces_impl::interface_container<
       }
     }
 
-    Kokkos::deep_copy(pressure_density, h_pressure_density);
     Kokkos::deep_copy(gravity_factor, h_gravity_factor);
   }
 }

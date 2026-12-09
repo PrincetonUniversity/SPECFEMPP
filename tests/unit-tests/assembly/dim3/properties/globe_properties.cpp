@@ -396,7 +396,6 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
             self_faces.element_index(i), i, 0, 0, 0, 0, 0,
             self_faces.face_types(i)),
         assembly.conforming_interfaces, pt);
-    EXPECT_NEAR(pt.pressure_density, 1.0, 0.0);
     EXPECT_NEAR(pt.gravity_factor, 0.0, 0.0);
   }
 }
@@ -867,7 +866,7 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
       specfem::element::dimension_tag::dim3,
       specfem::element_coupling::interface_tag::elastic_acoustic,
       specfem::element::boundary_tag::none>;
-  Kokkos::View<type_real *[2]> d_iface_params("d_iface_params", self_faces.N);
+  Kokkos::View<type_real *> d_iface_params("d_iface_params", self_faces.N);
   const auto &interfaces = assembly.conforming_interfaces;
   Kokkos::parallel_for(
       "check_iface_gravity_params", self_faces.N, KOKKOS_LAMBDA(const int i) {
@@ -876,8 +875,7 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
             specfem::point::face_index<dim>(
                 0, i, 0, 0, 0, 0, 0, specfem::mesh_entity::dim3::type::bottom),
             interfaces, pt);
-        d_iface_params(i, 0) = pt.pressure_density;
-        d_iface_params(i, 1) = pt.gravity_factor;
+        d_iface_params(i) = pt.gravity_factor;
       });
   const auto h_dev_params =
       Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), d_iface_params);
@@ -895,30 +893,25 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
         assembly.element_types.get_region_tag(self_faces.element_index(i));
     if (region == specfem::element::region_tag::crust_mantle) {
       ++cmb_faces;
-      const double expected_rho = assembly.gravity.rho_top_oc;
       const double expected_gf =
           assembly.gravity.rho_top_oc * assembly.gravity.minus_g_cmb;
-      EXPECT_NEAR(pt.pressure_density, expected_rho, rel_tol * expected_rho);
       EXPECT_NEAR(pt.gravity_factor, expected_gf,
                   rel_tol * std::abs(expected_gf));
     } else if (region == specfem::element::region_tag::inner_core) {
       ++icb_faces;
-      const double expected_rho = assembly.gravity.rho_bottom_oc;
       const double expected_gf =
           -assembly.gravity.rho_bottom_oc * assembly.gravity.minus_g_icb;
-      EXPECT_NEAR(pt.pressure_density, expected_rho, rel_tol * expected_rho);
       EXPECT_NEAR(pt.gravity_factor, expected_gf,
                   rel_tol * std::abs(expected_gf));
     } else {
       FAIL() << "Unexpected solid region on elastic_acoustic interface";
     }
-    EXPECT_DOUBLE_EQ(h_dev_params(i, 0), pt.pressure_density);
-    EXPECT_DOUBLE_EQ(h_dev_params(i, 1), pt.gravity_factor);
+    EXPECT_DOUBLE_EQ(h_dev_params(i), pt.gravity_factor);
   }
   EXPECT_GT(cmb_faces, 0);
   EXPECT_GT(icb_faces, 0);
 
-  // Disabling gravity resets the coefficients without rebuilding interfaces.
+  // Disabling gravity resets the coefficient without rebuilding interfaces.
   assembly.conforming_interfaces.configure_gravity(
       assembly.element_intersections, assembly.element_types, {});
   for (int i = 0; i < self_faces.N; ++i) {
@@ -927,7 +920,6 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
         specfem::point::face_index<dim>(self_faces.element_index(i), i, 0, 0, 0,
                                         0, 0, self_faces.face_types(i)),
         assembly.conforming_interfaces, pt);
-    EXPECT_NEAR(pt.pressure_density, 1.0, 0.0);
     EXPECT_NEAR(pt.gravity_factor, 0.0, 0.0);
   }
 }

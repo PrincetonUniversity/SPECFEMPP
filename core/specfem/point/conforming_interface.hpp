@@ -158,15 +158,6 @@ public:
   vector_type<type_real, 3> face_normal;
 
   /**
-   * @brief Fluid density converting the coupled potential to pressure.
-   *
-   * 1 unless Cowling gravity is on; then the outer-core potential is
-   * \f$ \chi_G \f$ and this is the boundary density. Used only by
-   * elastic-acoustic (solid receiver) interfaces.
-   */
-  type_real pressure_density = 1;
-
-  /**
    * @brief Signed boundary density times gravity for the Cowling traction
    * term (0 when gravity is off). Used only by elastic-acoustic interfaces.
    */
@@ -189,16 +180,14 @@ public:
    *
    * @param face_factor_ Scaling factor for the interface face.
    * @param face_normal_ Normal vector at the interface face.
-   * @param pressure_density_ Boundary fluid density multiplier.
    * @param gravity_factor_ Signed boundary gravity coupling factor.
    */
   KOKKOS_INLINE_FUNCTION
   conforming_interface(const scalar_type<type_real> &face_factor_,
                        const vector_type<type_real, 3> &face_normal_,
-                       const type_real pressure_density_,
                        const type_real gravity_factor_)
       : face_factor(face_factor_), face_normal(face_normal_),
-        pressure_density(pressure_density_), gravity_factor(gravity_factor_) {}
+        gravity_factor(gravity_factor_) {}
 
   /**
    * @brief Default constructor.

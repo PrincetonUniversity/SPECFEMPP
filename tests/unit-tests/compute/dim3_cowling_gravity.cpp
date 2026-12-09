@@ -226,7 +226,7 @@ HostField subtract_fields(const HostField &a, const HostField &b) {
   return out;
 }
 
-TEST(Dim3CowlingGravity, AcousticMassMatrixScaledByDensity) {
+TEST(Dim3CowlingGravity, MassMatrixUnchangedByGravity) {
   auto nograv = build_globe_assembly(false, false);
   auto grav = build_globe_assembly(true, false);
 
@@ -283,8 +283,7 @@ TEST(Dim3CowlingGravity, AcousticMassMatrixScaledByDensity) {
       Kokkos::HostSpace(), a_gr_c.get_mass_inverse());
   ASSERT_GT(h_a_gr.extent(0), 0);
 
-  std::vector<double> ref_nograv(h_a_gr.extent(0), 0.0);
-  std::vector<double> ref_grav(h_a_gr.extent(0), 0.0);
+  std::vector<double> ref_acoustic(h_a_gr.extent(0), 0.0);
 
   const auto &w = grav->mesh.h_weights;
 
@@ -309,20 +308,17 @@ TEST(Dim3CowlingGravity, AcousticMassMatrixScaledByDensity) {
               static_cast<double>(w(iz)) * static_cast<double>(J.jacobian());
           const int iglob =
               a_field.get_iglob<false, acoustic_tag>(ispec, iz, iy, ix);
-          ref_nograv[iglob] += wj / static_cast<double>(prop.kappa());
-          ref_grav[iglob] += wj * static_cast<double>(prop.rho()) /
-                             static_cast<double>(prop.kappa());
+          ref_acoustic[iglob] += wj / static_cast<double>(prop.kappa());
         }
       }
     }
   }
 
   const double tol = std::is_same_v<type_real, double> ? 1.e-12 : 1.e-5;
-  for (std::size_t i = 0; i < ref_grav.size(); ++i) {
-    ASSERT_GT(ref_nograv[i], 0.0);
-    ASSERT_GT(ref_grav[i], 1000.0 * ref_nograv[i]);
-    EXPECT_NEAR(h_a_no(i, 0), ref_nograv[i], tol * ref_nograv[i]);
-    EXPECT_NEAR(h_a_gr(i, 0), ref_grav[i], tol * ref_grav[i]);
+  for (std::size_t i = 0; i < ref_acoustic.size(); ++i) {
+    ASSERT_GT(ref_acoustic[i], 0.0);
+    EXPECT_DOUBLE_EQ(h_a_no(i, 0), h_a_gr(i, 0));
+    EXPECT_NEAR(h_a_gr(i, 0), ref_acoustic[i], tol * ref_acoustic[i]);
   }
 }
 
@@ -567,11 +563,12 @@ TEST(Dim3CowlingGravity, FluidStiffnessGatherScatterAndReference) {
 
   const double tol = std::is_same_v<type_real, double> ? 1.e-11 : 5.e-5;
   EXPECT_LT(relative_l2_error(acc_grav_gather, acc_grav_scatter), tol);
-  EXPECT_GT(relative_l2_error(acc_grav_gather, acc_nograv), 0.5);
+  EXPECT_GT(relative_l2_error(acc_grav_gather, acc_nograv), 1.e-4);
 
-  // Direct host reference for Cowling acoustic stiffness:
-  // F_a = -integral(grad(phi_a) . grad(chi)) + integral(phi_a * (grad(chi) .
-  // v))
+  // Direct host reference for Cowling acoustic stiffness with standard
+  // potential chi:
+  // u = (1/rho) grad(chi) - (chi/rho) v
+  // F_a = -integral(grad(phi_a) . u) + integral(phi_a * (u . v))
   const auto &field = grav->fields.template get_simulation_field<forward_tag>();
   const auto &field_impl = field.template get_field<acoustic_tag>();
   const auto h_chi = Kokkos::create_mirror_view_and_copy(
@@ -584,6 +581,10 @@ TEST(Dim3CowlingGravity, FluidStiffnessGatherScatterAndReference) {
 
   const auto &w = grav->mesh.h_weights;
   const auto &hprime = grav->mesh.h_hprime;
+
+  using PointProp = specfem::point::properties<
+      specfem::tags::Tags<dim3_tag, acoustic_tag,
+                          specfem::element::property_tag::isotropic, false>>;
 
   std::vector<int> element_ids;
   for (const auto mpi_t :
@@ -618,29 +619,36 @@ TEST(Dim3CowlingGravity, FluidStiffnessGatherScatterAndReference) {
               field.get_iglob<false, acoustic_tag>(ispec, iz, iy, ix);
           const auto grad =
               host_physical_gradient(*grav, ispec, iz, iy, ix, chi_elem);
+          const specfem::point::index<dim3_tag, false> idx(ispec, iz, iy, ix);
+          PointProp prop;
+          specfem::assembly::load_on_host(idx, grav->properties, prop);
+          const double rho_inv = static_cast<double>(prop.rho_inverse());
+          const double chi_val = chi_elem[iz][iy][ix];
+          const double vx = static_cast<double>(h_v(iglob, 0));
+          const double vy = static_cast<double>(h_v(iglob, 1));
+          const double vz = static_cast<double>(h_v(iglob, 2));
+          const double ux = rho_inv * (grad[0] - chi_val * vx);
+          const double uy = rho_inv * (grad[1] - chi_val * vy);
+          const double uz = rho_inv * (grad[2] - chi_val * vz);
+
           specfem::point::jacobian_matrix<dim3_tag, true, false> J;
-          specfem::assembly::load_on_host(
-              specfem::point::index<dim3_tag, false>(ispec, iz, iy, ix),
-              grav->jacobian_matrix, J);
+          specfem::assembly::load_on_host(idx, grav->jacobian_matrix, J);
           const double detJ = static_cast<double>(J.jacobian());
-          F[iz][iy][ix][0] = detJ * (grad[0] * static_cast<double>(J.xix()) +
-                                     grad[1] * static_cast<double>(J.xiy()) +
-                                     grad[2] * static_cast<double>(J.xiz()));
-          F[iz][iy][ix][1] = detJ * (grad[0] * static_cast<double>(J.etax()) +
-                                     grad[1] * static_cast<double>(J.etay()) +
-                                     grad[2] * static_cast<double>(J.etaz()));
-          F[iz][iy][ix][2] = detJ * (grad[0] * static_cast<double>(J.gammax()) +
-                                     grad[1] * static_cast<double>(J.gammay()) +
-                                     grad[2] * static_cast<double>(J.gammaz()));
+          F[iz][iy][ix][0] = detJ * (ux * static_cast<double>(J.xix()) +
+                                     uy * static_cast<double>(J.xiy()) +
+                                     uz * static_cast<double>(J.xiz()));
+          F[iz][iy][ix][1] = detJ * (ux * static_cast<double>(J.etax()) +
+                                     uy * static_cast<double>(J.etay()) +
+                                     uz * static_cast<double>(J.etaz()));
+          F[iz][iy][ix][2] = detJ * (ux * static_cast<double>(J.gammax()) +
+                                     uy * static_cast<double>(J.gammay()) +
+                                     uz * static_cast<double>(J.gammaz()));
 
           const double wj = static_cast<double>(w(ix)) *
                             static_cast<double>(w(iy)) *
                             static_cast<double>(w(iz)) * detJ;
-          const double grad_dot_v =
-              grad[0] * static_cast<double>(h_v(iglob, 0)) +
-              grad[1] * static_cast<double>(h_v(iglob, 1)) +
-              grad[2] * static_cast<double>(h_v(iglob, 2));
-          ref_acc(iglob, 0) += static_cast<type_real>(wj * grad_dot_v);
+          const double u_dot_v = ux * vx + uy * vy + uz * vz;
+          ref_acc(iglob, 0) += static_cast<type_real>(wj * u_dot_v);
         }
       }
     }
@@ -830,33 +838,51 @@ TEST(Dim3CowlingGravity, FluidWavefieldMatchesPhysicalGradientsAndPressure) {
               host_physical_gradient(*grav, ispec, iz, iy, ix, chi_elem);
           const int iglob =
               field.get_iglob<false, acoustic_tag>(ispec, iz, iy, ix);
+          const std::array<double, 3> v = { static_cast<double>(h_v(iglob, 0)),
+                                            static_cast<double>(h_v(iglob, 1)),
+                                            static_cast<double>(
+                                                h_v(iglob, 2)) };
 
           const auto check_vector = [&](const auto &cowling, const auto &legacy,
-                                        const auto &expected) {
-            const double tol =
-                rel_tol * std::max(1.e-6, std::hypot(expected[0], expected[1],
-                                                     expected[2]));
+                                        const auto &grad_val,
+                                        const double field_val) {
+            std::array<double, 3> expected_no;
+            std::array<double, 3> expected_gr;
             for (int c = 0; c < 3; ++c) {
-              EXPECT_NEAR(cowling(e, iz, iy, ix, c), expected[c], tol);
-              EXPECT_NEAR(legacy(e, iz, iy, ix, c), expected[c] / rho,
-                          tol / rho);
+              expected_no[c] = grad_val[c] / rho;
+              expected_gr[c] = (grad_val[c] - field_val * v[c]) / rho;
+            }
+            const double tol_no =
+                rel_tol *
+                std::max(1.e-6, std::hypot(expected_no[0], expected_no[1],
+                                           expected_no[2]));
+            const double tol_gr =
+                rel_tol *
+                std::max(1.e-6, std::hypot(expected_gr[0], expected_gr[1],
+                                           expected_gr[2]));
+            for (int c = 0; c < 3; ++c) {
+              EXPECT_NEAR(cowling(e, iz, iy, ix, c), expected_gr[c], tol_gr);
+              EXPECT_NEAR(legacy(e, iz, iy, ix, c), expected_no[c], tol_no);
             }
           };
-          check_vector(disp_gr, disp_no, grad);
+          check_vector(disp_gr, disp_no, grad, chi_elem[iz][iy][ix]);
           check_vector(
               vel_gr, vel_no,
-              host_physical_gradient(*grav, ispec, iz, iy, ix, vel_elem));
+              host_physical_gradient(*grav, ispec, iz, iy, ix, vel_elem),
+              vel_elem[iz][iy][ix]);
           check_vector(
               acc_gr, acc_no,
-              host_physical_gradient(*grav, ispec, iz, iy, ix, acc_elem));
+              host_physical_gradient(*grav, ispec, iz, iy, ix, acc_elem),
+              acc_elem[iz][iy][ix]);
 
           const double acc_val = static_cast<double>(h_acc(iglob, 0));
+          const double chi_val = chi_elem[iz][iy][ix];
           const double expected_p_no = -acc_val;
-          const double grad_dot_v =
-              grad[0] * static_cast<double>(h_v(iglob, 0)) +
-              grad[1] * static_cast<double>(h_v(iglob, 1)) +
-              grad[2] * static_cast<double>(h_v(iglob, 2));
-          const double expected_p_gr = -rho * acc_val + kappa * grad_dot_v;
+          const double u_dot_v = ((grad[0] - chi_val * v[0]) * v[0] +
+                                  (grad[1] - chi_val * v[1]) * v[1] +
+                                  (grad[2] - chi_val * v[2]) * v[2]) /
+                                 rho;
+          const double expected_p_gr = -acc_val + kappa * u_dot_v;
           EXPECT_NEAR(pres_no(e, iz, iy, ix, 0), expected_p_no,
                       rel_tol * std::max(1.0, std::abs(expected_p_no)));
           EXPECT_NEAR(pres_gr(e, iz, iy, ix, 0), expected_p_gr,
@@ -935,7 +961,6 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
         const double nx = static_cast<double>(pt.face_normal(0));
         const double ny = static_cast<double>(pt.face_normal(1));
         const double nz = static_cast<double>(pt.face_normal(2));
-        const double rho_oc = static_cast<double>(pt.pressure_density);
         const double g_factor = static_cast<double>(pt.gravity_factor);
         const double norm = std::hypot(nx, ny, nz);
         const double inv_norm = norm > 0.0 ? 1.0 / norm : 0.0;
@@ -945,8 +970,8 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
              static_cast<double>(h_u_solid(iglob_s, 2)) * nz) *
             inv_norm;
         const double scalar =
-            factor * (rho_oc * static_cast<double>(h_a_fluid(iglob_c, 0)) +
-                      g_factor * u_dot_n);
+            factor *
+            (static_cast<double>(h_a_fluid(iglob_c, 0)) + g_factor * u_dot_n);
         const double legacy = factor * h_a_fluid(iglob_c, 0);
         ref_solid_no(iglob_s, 0) += static_cast<type_real>(nx * legacy);
         ref_solid_no(iglob_s, 1) += static_cast<type_real>(ny * legacy);
@@ -989,107 +1014,6 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
   EXPECT_LT(
       relative_l2_error(copy_acceleration<elastic_tag>(*grav), ref_solid_no),
       tol);
-}
-
-// With the Cowling potential the outer-core operator is the default acoustic
-// one with rho -> 1 and kappa -> kappa / rho. Check that the effective
-// properties give the Stacey coefficient 1/c (not 1/(rho c)) in the traction
-// and the Newmark mass term, the mass rho/kappa, and the stress grad(chi_G).
-TEST(Dim3CowlingGravity, EffectivePropertiesGiveCowlingAcousticTerms) {
-  using PointTags =
-      specfem::tags::Tags<dim3_tag, acoustic_tag,
-                          specfem::element::property_tag::isotropic,
-                          specfem::element::attenuation_tag::none, false>;
-  using gravity = specfem::element::gravity_tag;
-
-  constexpr type_real rho = 11000.0;
-  constexpr type_real kappa = 1.0e12;
-  const type_real c = std::sqrt(kappa / rho);
-
-  specfem::point::properties<PointTags> property;
-  property.rho_inverse() = 1.0 / rho;
-  property.kappa() = kappa;
-
-  specfem::point::boundary<specfem::element::boundary_tag::stacey, dim3_tag,
-                           false>
-      boundary;
-  boundary.tag += specfem::element::boundary_tag::stacey;
-  boundary.face_weight = 0.5;
-  boundary.face_normal(0) = 3.0;
-  boundary.face_normal(1) = 0.0;
-  boundary.face_normal(2) = 4.0; // |n| = 5
-  const type_real face = 0.5 * 5.0;
-
-  specfem::point::velocity<PointTags> velocity;
-  velocity(0) = 2.0;
-
-  const auto traction = [&](const auto &boundary_property) {
-    specfem::point::acceleration<PointTags> acceleration;
-    acceleration(0) = 0.0;
-    specfem::boundary_conditions::apply_boundary_conditions(
-        boundary, boundary_property, velocity, acceleration);
-    return static_cast<double>(acceleration(0));
-  };
-  const auto mass_term = [&](const auto &boundary_property) {
-    constexpr type_real dt = 0.1;
-    specfem::point::mass_inverse<PointTags> mass;
-    mass(0) = 0.0;
-    specfem::boundary_conditions::compute_mass_matrix_terms(
-        dt, boundary, boundary_property, mass);
-    return static_cast<double>(mass(0));
-  };
-
-  const auto none =
-      specfem::medium_physics::effective_properties<gravity::none>(property);
-  const auto cowling =
-      specfem::medium_physics::effective_properties<gravity::cowling>(property);
-
-  const double rel = std::is_same_v<type_real, double> ? 1e-12 : 1e-5;
-  const double expected_none = -face / (rho * c) * 2.0;
-  const double expected_cowling = -face / c * 2.0;
-  EXPECT_NEAR(traction(none), expected_none, rel * std::abs(expected_none));
-  EXPECT_NEAR(traction(cowling), expected_cowling,
-              rel * std::abs(expected_cowling));
-
-  // Mass term is face * coefficient * dt / 2.
-  const double mass_none = face / (rho * c) * 0.05;
-  const double mass_cowling = face / c * 0.05;
-  EXPECT_NEAR(mass_term(none), mass_none, rel * mass_none);
-  EXPECT_NEAR(mass_term(cowling), mass_cowling, rel * mass_cowling);
-
-  // The same effective properties give the Cowling mass rho/kappa and the
-  // stress grad(chi_G) (no 1/rho).
-  EXPECT_NEAR(
-      specfem::medium_physics::mass_matrix_component<PointTags>(cowling)(0),
-      rho / kappa, rel * rho / kappa);
-  EXPECT_NEAR(
-      specfem::medium_physics::mass_matrix_component<PointTags>(none)(0),
-      1.0 / kappa, rel / kappa);
-  specfem::point::field_derivatives<PointTags> du;
-  du.du(0, 0) = 1.0;
-  du.du(0, 1) = -2.0;
-  du.du(0, 2) = 3.0;
-  const auto stress_cowling =
-      specfem::medium_physics::compute_stress<PointTags>(cowling, du);
-  const auto stress_none =
-      specfem::medium_physics::compute_stress<PointTags>(none, du);
-  for (int j = 0; j < 3; ++j) {
-    EXPECT_NEAR(stress_cowling.T(0, j), du.du(0, j), rel);
-    EXPECT_NEAR(stress_none.T(0, j), du.du(0, j) / rho, rel / rho);
-  }
-
-  // Media without the Cowling potential keep their physical properties.
-  using ElasticTags =
-      specfem::tags::Tags<dim3_tag, elastic_tag,
-                          specfem::element::property_tag::isotropic,
-                          specfem::element::attenuation_tag::none, false>;
-  specfem::point::properties<ElasticTags> elastic;
-  elastic.rho() = rho;
-  elastic.kappa() = kappa;
-  elastic.mu() = 0.5 * kappa;
-  const auto elastic_cowling =
-      specfem::medium_physics::effective_properties<gravity::cowling>(elastic);
-  EXPECT_TRUE(elastic_cowling == elastic);
 }
 
 } // namespace specfem::compute::cowling_gravity_test_impl

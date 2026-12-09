@@ -92,10 +92,10 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
             compute_gravity_stress(point_property, point_gravity, point_chi,
                                    point_stress);
             wavefield(ielement, index.iz, index.iy, index.ix, 0) =
-                -active_field(ielement, index.iz, index.iy, index.ix, 0) +
-                point_property.kappa() *
-                    specfem::medium_physics::cowling_fluid_gravity(
-                        point_stress.T, point_gravity.fluid_gravity);
+                specfem::medium_physics::cowling_pressure(
+                    point_property,
+                    active_field(ielement, index.iz, index.iy, index.ix, 0),
+                    point_stress, point_gravity);
           });
     }
 

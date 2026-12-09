@@ -9,17 +9,6 @@
 namespace specfem::point {
 
 /**
- * @brief Whether the field is the Cowling outer-core potential
- * \f$ \chi_G \f$ (\f$ \mathbf{u} = \nabla\chi_G \f$) instead of the default
- * acoustic potential (\f$ \mathbf{u} = \rho^{-1}\nabla\chi \f$).
- *
- * @tparam GravityTag Gravity approximation of the kernel.
- * @tparam Tags Point tags.
- */
-template <specfem::element::gravity_tag GravityTag, typename Tags>
-inline constexpr bool uses_cowling_potential = false;
-
-/**
  * @brief Background gravity coefficients at a quadrature point.
  *
  * The primary template carries no data: it is used when gravity is disabled
@@ -88,8 +77,8 @@ struct gravity<Tags, specfem::element::gravity_tag::cowling> {
 
   /// @brief Whether this point carries gravity data.
   static constexpr bool is_enabled = true;
-  /// @brief The fluid body force \f$ \nabla\chi_G \cdot \mathbf{v} \f$
-  /// needs the point stress.
+  /// @brief The fluid body force \f$ \mathbf{u} \cdot \mathbf{v} \f$
+  /// needs the point stress \f$ T = \mathbf{u} \f$.
   static constexpr bool force_uses_stress = true;
 
   /// @brief Fluid gravity vector

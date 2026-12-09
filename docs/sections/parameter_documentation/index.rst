@@ -925,14 +925,12 @@ Parameter definitions
               stepping. The solver does not compute perturbations to the
               gravitational potential.
 
-            With Cowling gravity the outer-core (acoustic) potential follows
-            SPECFEM3D_GLOBE: displacement is :math:`\mathbf{u} = \nabla\chi_G`
-            rather than :math:`\mathbf{u} = \rho^{-1}\nabla\chi`, so
-            :math:`\chi_G = \chi/\rho`. Raw outer-core potential output has
-            this meaning; derived displacement and pressure outputs account
-            for it. The formulation assumes a smooth, neutrally stratified
-            fluid, and setup rejects reference models with a density jump
-            inside the outer core.
+            With Cowling gravity the outer-core (acoustic) field keeps the
+            default potential :math:`\chi`, with fluid displacement
+            :math:`\mathbf{u} = \rho^{-1}\nabla\chi - (\chi/\kappa)\mathbf{g}`
+            under neutral stratification (:math:`N^2 = 0`). The mass matrix and
+            boundary pressure scaling remain unchanged, and setup rejects
+            reference models with a density jump inside the outer core.
 
             :default value: None
 

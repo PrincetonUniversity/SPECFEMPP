@@ -78,23 +78,15 @@ KOKKOS_FORCEINLINE_FUNCTION void add_cowling_gravity_gradient(
 /**
  * @brief Cowling gravity stress for a 3D solid point.
  *
+ * @tparam PropertiesType Point properties type (unused for solids).
  * @tparam Tags Point tags of a 3D elastic medium.
  * @tparam DisplacementType Point displacement type (3 components).
  * @tparam StressType Point stress type (3-by-3).
+ * @param properties Physical point material properties (unused).
  * @param gravity Point gravity coefficients.
  * @param displacement Solid displacement \f$ \mathbf{s} \f$.
  * @param[in,out] stress Stress to which the gravity term is added.
  */
-template <typename Tags, typename DisplacementType, typename StressType>
-  requires(Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&
-           Tags::medium_tag == specfem::element::medium_tag::elastic)
-KOKKOS_INLINE_FUNCTION void impl_compute_gravity_stress(
-    const specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
-        &gravity,
-    const DisplacementType &displacement, StressType &stress) {
-  add_cowling_gravity_stress(displacement, gravity.density_gravity, stress);
-}
-
 template <typename PropertiesType, typename Tags, typename DisplacementType,
           typename StressType>
   requires(Tags::dimension_tag == specfem::element::dimension_tag::dim3 &&

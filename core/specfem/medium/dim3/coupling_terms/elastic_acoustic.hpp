@@ -31,9 +31,7 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
   static_assert(specfem::data_access::is_acceleration<CoupledFieldType>::value,
                 "CoupledFieldType must be an acceleration type");
 
-  // pressure_density is 1 unless the Cowling outer-core potential is in use.
-  const auto scalar = interface_data.face_factor *
-                      interface_data.pressure_density * coupled_field(0);
+  const auto scalar = interface_data.face_factor * coupled_field(0);
   self_field(0) = scalar * interface_data.face_normal(0);
   self_field(1) = scalar * interface_data.face_normal(1);
   self_field(2) = scalar * interface_data.face_normal(2);

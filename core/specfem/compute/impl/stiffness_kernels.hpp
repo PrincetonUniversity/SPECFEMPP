@@ -159,9 +159,6 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
-                point_property =
-                    specfem::medium_physics::effective_properties<GravityTag>(
-                        point_property);
 
                 PointDisplacementType point_displacement;
                 specfem::assembly::load_on_device(index, field,
@@ -205,9 +202,6 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
-                point_property =
-                    specfem::medium_physics::effective_properties<GravityTag>(
-                        point_property);
 
                 PointVelocityType velocity;
                 specfem::assembly::load_on_device(index, field, velocity);
@@ -426,9 +420,6 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
-                point_property =
-                    specfem::medium_physics::effective_properties<GravityTag>(
-                        point_property);
 
                 PointWeightsType point_weights;
                 specfem::assembly::load_on_device(index, mesh.weights,
@@ -498,9 +489,6 @@ public:
                 PointPropertyType point_property;
                 specfem::assembly::load_on_device(index, properties,
                                                   point_property);
-                point_property =
-                    specfem::medium_physics::effective_properties<GravityTag>(
-                        point_property);
 
                 PointVelocityType velocity;
                 specfem::assembly::load_on_device(index, field, velocity);

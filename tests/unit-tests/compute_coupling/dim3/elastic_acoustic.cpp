@@ -148,7 +148,6 @@ static_assert(CanCoupleGravity<fluid_receiver_interface, fluid_u, fluid_a>);
 struct ElasticAcousticDim3CowlingTestParams {
   type_real face_factor;
   std::array<type_real, 3> normal;
-  type_real pressure_density;
   type_real gravity_factor;
   type_real fluid_acceleration;
   std::array<type_real, 3> solid_displacement;
@@ -176,7 +175,7 @@ TEST_P(ElasticAcousticDim3CowlingCouplingTest, CowlingCouplingCalculation) {
   cowling_coupling_test_impl::cowling_interface interface_data(
       params.face_factor,
       { params.normal[0], params.normal[1], params.normal[2] },
-      params.pressure_density, params.gravity_factor);
+      params.gravity_factor);
 
   specfem::point::acceleration<
       specfem::tags::Tags<specfem::element::dimension_tag::dim3,
@@ -229,12 +228,11 @@ INSTANTIATE_TEST_SUITE_P(
     ElasticAcousticDim3CowlingVariations,
     ElasticAcousticDim3CowlingCouplingTest,
     ::testing::Values(
-        // Non-gravity defaults (pressure_density=1, gravity_factor=0) must
-        // ignore solid displacement and match the geometry-only traction.
+        // Non-gravity default (gravity_factor=0) must ignore solid displacement
+        // and match the geometry-only traction.
         ElasticAcousticDim3CowlingTestParams{ 1.5,               // face_factor
                                               { 0.8, 0.6, 0.0 }, // normal
                                                                  // (unit)
-                                              1.0, // pressure_density
                                               0.0, // gravity_factor
                                               2.0, // fluid_acceleration
                                               { 7.0, -3.0, 5.0 },
@@ -243,30 +241,28 @@ INSTANTIATE_TEST_SUITE_P(
                                               "DefaultMatchesNonGravity" },
         // CMB with non-unit Jacobian-scaled normal: ||face_normal|| = 2.5,
         // unit_n = (0.6, -0.8, 0). u . unit_n = 0.6*2 - 0.8*(-1) = 2.0.
-        // scalar = 9900 * 3 + (-100000) * 2 = -170300.
-        // result = 0.5 * (1.5, -2.0, 0) * (-170300) = (-127725, 170300, 0).
+        // scalar = 3 + (-100000) * 2 = -199997.
+        // result = 0.5 * (1.5, -2.0, 0) * (-199997) = (-149997.75, 199997, 0).
         ElasticAcousticDim3CowlingTestParams{
             0.5,                // face_factor
             { 1.5, -2.0, 0.0 }, // J2D * unit_n (J2D = 2.5)
-            9900.0,             // rho_top_oc
             -100000.0,          // +rho_top_oc * minus_g_cmb (< 0)
             3.0,                // fluid_acceleration
             { 2.0, -1.0, 4.0 }, // solid_displacement
-            { -127725.0, 170300.0, 0.0 },
+            { -149997.75, 199997.0, 0.0 },
             1e-1,
             "CMBNormalizesFaceNormalForProjection" },
         // ICB with opposite gravity_factor sign (-rho_bottom_oc * minus_g_icb >
         // 0) and outward radial normal (0, 0, 2.0), unit_n = (0, 0, 1).
-        // u . unit_n = -1.5. scalar = 12000 * 0.5 + 50000 * (-1.5) = -69000.
-        // result = 1.0 * (0, 0, 2.0) * (-69000) = (0, 0, -138000).
+        // u . unit_n = -1.5. scalar = 0.5 + 50000 * (-1.5) = -74999.5.
+        // result = 1.0 * (0, 0, 2.0) * (-74999.5) = (0, 0, -149999).
         ElasticAcousticDim3CowlingTestParams{
             1.0,                // face_factor
             { 0.0, 0.0, 2.0 },  // J2D * unit_n (J2D = 2.0)
-            12000.0,            // rho_bottom_oc
             50000.0,            // -rho_bottom_oc * minus_g_icb (> 0)
             0.5,                // fluid_acceleration
             { 3.0, 4.0, -1.5 }, // solid_displacement
-            { 0.0, 0.0, -138000.0 },
+            { 0.0, 0.0, -149999.0 },
             1e-1,
             "ICBPositiveGravityFactor" },
         // Tangential solid displacement contributes zero gravity restoring
@@ -274,18 +270,16 @@ INSTANTIATE_TEST_SUITE_P(
         ElasticAcousticDim3CowlingTestParams{
             2.0,                // face_factor
             { 0.0, 0.0, -3.0 }, // J2D = 3.0
-            9900.0,             // rho_top_oc
             -100000.0,          // gravity_factor
             1.5,                // fluid_acceleration
             { 5.0, -7.0, 0.0 }, // tangential to (0, 0, -1)
-            { 0.0, 0.0, -89100.0 },
-            1e-1,
+            { 0.0, 0.0, -9.0 },
+            1e-5,
             "TangentialDisplacementZeroGravity" },
         // Zero face_normal must not divide by zero or produce NaN.
         ElasticAcousticDim3CowlingTestParams{
             1.0,               // face_factor
             { 0.0, 0.0, 0.0 }, // zero normal
-            9900.0,            // pressure_density
             -100000.0,         // gravity_factor
             2.0,               // fluid_acceleration
             { 1.0, 2.0, 3.0 }, // solid_displacement

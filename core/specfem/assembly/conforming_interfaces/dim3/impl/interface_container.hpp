@@ -80,9 +80,6 @@ private:
   FaceFactorView face_factor;
   /** @brief Device view for face normal vectors */
   FaceNormalView face_normal;
-  /** @brief Per-face fluid density for the pressure (1 without gravity).
-   * Allocated only for elastic-acoustic interfaces. */
-  FaceScalarView pressure_density;
   /** @brief Per-face signed density times gravity (0 without gravity).
    * Allocated only for elastic-acoustic interfaces. */
   FaceScalarView gravity_factor;
@@ -91,8 +88,6 @@ private:
   FaceFactorView::host_mirror_type h_face_factor;
   /** @brief Host mirror for face normal vectors */
   FaceNormalView::host_mirror_type h_face_normal;
-  /** @brief Host mirror for per-face pressure density */
-  FaceScalarView::host_mirror_type h_pressure_density;
   /** @brief Host mirror for per-face gravity factor */
   FaceScalarView::host_mirror_type h_gravity_factor;
 
@@ -118,11 +113,11 @@ public:
   interface_container() = default;
 
   /**
-   * @brief Configure per-face Cowling boundary density and gravity factors.
+   * @brief Configure per-face Cowling boundary gravity factors.
    *
-   * Populates @c pressure_density and @c gravity_factor on elastic-acoustic
-   * CMB/ICB faces from the precomputed Globe boundary gravity scalars, or
-   * resets them to 1 and 0 when gravity is disabled.
+   * Populates @c gravity_factor on elastic-acoustic CMB/ICB faces from the
+   * precomputed Globe boundary gravity scalars, or resets it to 0 when
+   * gravity is disabled.
    *
    * @param element_intersections Element intersections for face element lookup.
    * @param element_types Compute-order region tags (crust_mantle vs
@@ -177,7 +172,6 @@ public:
       point.face_normal(2) =
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
       if constexpr (has_gravity_coefficients) {
-        point.pressure_density = pressure_density(index.iface);
         point.gravity_factor = gravity_factor(index.iface);
       }
     } else {
@@ -190,7 +184,6 @@ public:
       point.face_normal(2) =
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
       if constexpr (has_gravity_coefficients) {
-        point.pressure_density = h_pressure_density(index.iface);
         point.gravity_factor = h_gravity_factor(index.iface);
       }
     }
