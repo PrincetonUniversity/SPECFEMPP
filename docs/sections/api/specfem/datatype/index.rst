@@ -11,6 +11,7 @@
     :maxdepth: 1
 
     accessor_type
+    domain_layout
     element_index_range
     simd
     register_array

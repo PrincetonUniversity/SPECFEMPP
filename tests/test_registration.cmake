@@ -19,8 +19,8 @@
 #   * Every test's WORKING_DIRECTORY is that one absolute directory, so a test
 #     resolves its data the same way no matter where ctest was invoked from.
 #
-#   * Test binaries stay in the build tree. gtest_discover_tests() already writes
-#     discovery files holding absolute paths to them, so nothing needs copying.
+#   * External runs and script-driven tests place their binaries in the test
+#     output directory. In-tree GoogleTest binaries stay in the build tree.
 # ==============================================================================
 
 # Launcher every multi-rank MPI test runs under, resolved once here at file scope so it
@@ -104,6 +104,7 @@ macro(specfem_init_tests)
 
     set_property(GLOBAL PROPERTY SPECFEM_TEST_TARGETS "")
     set_property(GLOBAL PROPERTY SPECFEM_TEST_FIXTURES "")
+    set_property(GLOBAL PROPERTY SPECFEM_SCRIPT_TEST_FILES "")
 
     message(STATUS "SPECFEM++ tests run in ${SPECFEM_TEST_OUTPUT_DIR} "
                    "(${SPECFEM_TEST_DATA_MODE} mode)")
@@ -482,6 +483,31 @@ function(specfem_add_test_data)
     endforeach()
 endfunction()
 
+# Run a CMake script with PROGRAM set to the path of a build-only test target.
+# Both CTest entry points include the same registration and use the staged files.
+function(specfem_add_script_test name target script timeout expected)
+    set(_script "${SPECFEM_TEST_OUTPUT_DIR}/${name}_runner.cmake")
+    set(_registration "${SPECFEM_TEST_OUTPUT_DIR}/${name}_test.cmake")
+    set(_program "${SPECFEM_TEST_OUTPUT_DIR}/$<TARGET_FILE_NAME:${target}>")
+    configure_file("${script}" "${_script}" COPYONLY)
+    # Link in the build tree so the CUDA compiler wrapper never sees the
+    # standalone directory in its linker arguments.
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:${target}>" "${_program}"
+        VERBATIM)
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${_registration}")
+
+    string(CONCAT _test_definition
+        "add_test([==[${name}]==] [==[${CMAKE_COMMAND}]==]\n"
+        "    [==[-DPROGRAM=${_program}]==] [==[-DEXPECTED=${expected}]==] -P [==[${_script}]==])\n"
+        "set_tests_properties([==[${name}]==] PROPERTIES\n"
+        "    WORKING_DIRECTORY [==[${SPECFEM_TEST_OUTPUT_DIR}]==] TIMEOUT ${timeout})\n")
+    file(GENERATE OUTPUT "${_registration}" CONTENT "${_test_definition}")
+    set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_registration}")
+    set_property(GLOBAL APPEND PROPERTY SPECFEM_SCRIPT_TEST_FILES "${_registration}")
+endfunction()
+
 # Finalize the test tree. Call once, from tests/CMakeLists.txt, after every suite
 # has been added. The CTestTestfile and the install target are per-output-directory,
 # not per-suite, so emitting them inside a suite would redefine them as soon as a
@@ -504,6 +530,10 @@ function(specfem_finalize_tests)
     foreach(_fixture IN LISTS _fixtures)
         string(APPEND _ctest_content
             "include(\"${SPECFEM_TEST_OUTPUT_DIR}/${_fixture}_fixture.cmake\")\n")
+    endforeach()
+    get_property(_script_tests GLOBAL PROPERTY SPECFEM_SCRIPT_TEST_FILES)
+    foreach(_script_test IN LISTS _script_tests)
+        string(APPEND _ctest_content "include(\"${_script_test}\")\n")
     endforeach()
     foreach(test_target IN LISTS _targets)
         string(APPEND _ctest_content

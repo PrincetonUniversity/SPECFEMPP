@@ -249,6 +249,124 @@ specfem_add_test(domain_view_tests
             Kokkos::kokkos
 )
 
+include(experimental/layout/compile_fail/tests.cmake)
+include(datatype/compile_fail/tests.cmake)
+
+specfem_add_test(hierarchical_layout_tests
+  SOURCES   experimental/layout/layout_tests.cpp
+  LIBRARIES gtest_main Kokkos::kokkos
+)
+
+# Keep NDEBUG overrides isolated from all other translation units.
+specfem_add_test(hierarchical_layout_diagnostic_tests
+  SOURCES   experimental/layout/diagnostic_tests.cpp
+  LIBRARIES gtest_main Kokkos::kokkos
+  NO_UNITY
+)
+
+# Certification checks run only without NDEBUG, which this suite forces.
+specfem_add_test(hierarchical_layout_certification_tests
+  SOURCES   experimental/layout/certification_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_kokkos_tests
+  SOURCES   experimental/layout/kokkos_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_kokkos_diagnostic_tests
+  SOURCES   experimental/layout/kokkos_tests.cpp
+            experimental/layout/kokkos_diagnostic_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_transform_tests
+  SOURCES experimental/layout/transform_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_transform_debug_tests
+  SOURCES experimental/layout/transform_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_transform_device_abort
+  SOURCES experimental/layout/transform_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(TransformDeviceDebug.InvalidCoordinate
+  hierarchical_layout_transform_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout transformed coordinate out of bounds")
+
+specfem_add_test(hierarchical_layout_derived_mapping_tests
+  SOURCES experimental/layout/derived_mapping_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_derived_mapping_debug_tests
+  SOURCES experimental/layout/derived_mapping_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_subview_tests
+  SOURCES experimental/layout/subview_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_subview_debug_tests
+  SOURCES experimental/layout/subview_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_subview_device_abort
+  SOURCES experimental/layout/subview_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(SubviewDeviceDebug.InvalidSelection
+  hierarchical_layout_subview_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout subview coordinate out of bounds")
+
+specfem_add_test(hierarchical_layout_tile_tests
+  SOURCES experimental/layout/tile_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_tile_debug_tests
+  SOURCES experimental/layout/tile_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_tile_device_abort
+  SOURCES experimental/layout/tile_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(TileDeviceDebug.InvalidCoordinate
+  hierarchical_layout_tile_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout tile coordinate out of bounds")
+
 specfem_add_test(collapse_failures_tests
   SOURCES   collapse_failures_tests.cpp
   LIBRARIES gtest_main
@@ -1058,4 +1176,42 @@ specfem_add_test(globe_properties_tests
 specfem_add_test(tag_dispatch_tests
   SOURCES tag_dispatch/is_valid_tests.cpp
   LIBRARIES specfem::element gtest_main
+)
+
+specfem_add_test(domain_layout_tests
+  SOURCES datatype/domain_layout_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+specfem_add_test(domain_layout_debug_tests
+  SOURCES datatype/domain_layout_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+specfem_add_test(domain_layout_device_abort
+  SOURCES datatype/domain_layout_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+add_test(NAME DomainLayoutDeviceDebug.InvalidCoordinate
+  COMMAND ${CMAKE_COMMAND}
+    "-DPROGRAM=$<TARGET_FILE:domain_layout_device_abort>"
+    "-DEXPECTED=layout coordinate out of bounds"
+    -P "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake")
+set_tests_properties(DomainLayoutDeviceDebug.InvalidCoordinate PROPERTIES TIMEOUT 120)
+
+specfem_add_test(hierarchical_layout_physical_tests
+  SOURCES experimental/layout/physical_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_physical_debug_tests
+  SOURCES experimental/layout/physical_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
 )
