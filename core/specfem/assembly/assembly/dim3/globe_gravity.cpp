@@ -30,4 +30,6 @@ void specfem::assembly::dim3_impl::setup_gravity(
                        assembly.mesh,
                        assembly.element_types,
                        assembly.fields.buffer };
+  assembly.conforming_interfaces.configure_gravity(
+      assembly.element_intersections, assembly.element_types, assembly.gravity);
 }

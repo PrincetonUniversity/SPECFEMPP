@@ -10,6 +10,7 @@
 #include "specfem/medium/dim2/coupling_terms/elastic_acoustic.hpp"
 #include "specfem/medium/dim3/coupling_terms/acoustic_elastic.hpp"
 #include "specfem/medium/dim3/coupling_terms/elastic_acoustic.hpp"
+#include "specfem/point/conforming_interface.hpp"
 #include <Kokkos_Core.hpp>
 #include <type_traits>
 
@@ -87,6 +88,79 @@ compute_coupling(const CoupledInterfaceType &interface_data,
   impl::compute_coupling(dimension_dispatch(), connection_dispatch(),
                          interface_dispatch(), interface_data, coupled_field,
                          self_field);
+}
+
+/**
+ * @brief Adds the boundary-gravity traction on a weakly conforming interface.
+ *
+ * Only 3D elastic-acoustic (solid receiver) interfaces have a term,
+ * \f$ f\, \gamma\, (\mathbf{u} \cdot \hat{\mathbf{n}})\, \mathbf{n} \f$
+ * with \f$ \gamma \f$ the interface @c gravity_factor (0 when gravity is
+ * off); for all other interfaces this is a no-op. Call after compute_coupling.
+ *
+ * @tparam CoupledInterfaceType Interface data type (coupled interface)
+ * @tparam SelfDisplacementType Displacement type from self medium
+ * @tparam SelfFieldType Field type from self medium (modified)
+ *
+ * @param interface_data Interface geometry and gravity coefficients
+ * @param self_displacement Self-medium displacement at the interface point
+ * @param self_field Traction from compute_coupling (output)
+ *
+ * @code{.cpp}
+ * specfem::medium_physics::compute_coupling(interface, coupled_field,
+ *                                           self_field);
+ * specfem::medium_physics::compute_gravity_coupling(
+ *     interface, self_displacement, self_field);
+ * @endcode
+ */
+template <
+    typename CoupledInterfaceType, typename SelfDisplacementType,
+    typename SelfFieldType,
+    std::enable_if_t<CoupledInterfaceType::connection_tag ==
+                         specfem::element_connections::type::weakly_conforming,
+                     int> = 0>
+KOKKOS_INLINE_FUNCTION void
+compute_gravity_coupling(const CoupledInterfaceType &interface_data,
+                         const SelfDisplacementType &self_displacement,
+                         SelfFieldType &self_field) {
+
+  static_assert(specfem::data_access::is_conforming_interface<
+                    CoupledInterfaceType>::value,
+                "interface_data is not a conforming interface type");
+  constexpr auto dimension_tag = CoupledInterfaceType::dimension_tag;
+  constexpr auto interface_tag = CoupledInterfaceType::interface_tag;
+  constexpr auto connection_tag = CoupledInterfaceType::connection_tag;
+
+  static_assert(
+      specfem::data_access::is_displacement<SelfDisplacementType>::value &&
+          specfem::data_access::is_acceleration<SelfFieldType>::value,
+      "self_displacement and self_field must be displacement and "
+      "acceleration types");
+
+  constexpr auto self_medium_tag = SelfFieldType::medium_tag;
+  static_assert(
+      specfem::element_coupling::attributes<dimension_tag,
+                                            interface_tag>::self_medium() ==
+              self_medium_tag &&
+          SelfDisplacementType::medium_tag == self_medium_tag,
+      "Inconsistent self medium tag between interface and self fields");
+
+  if constexpr (dimension_tag == specfem::element::dimension_tag::dim3 &&
+                interface_tag == specfem::element_coupling::interface_tag::
+                                     elastic_acoustic) {
+    using dimension_dispatch =
+        std::integral_constant<specfem::element::dimension_tag, dimension_tag>;
+    using connection_dispatch =
+        std::integral_constant<specfem::element_connections::type,
+                               connection_tag>;
+    using interface_dispatch =
+        std::integral_constant<specfem::element_coupling::interface_tag,
+                               interface_tag>;
+
+    impl::compute_gravity_coupling(dimension_dispatch(), connection_dispatch(),
+                                   interface_dispatch(), interface_data,
+                                   self_displacement, self_field);
+  }
 }
 
 namespace impl {

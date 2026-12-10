@@ -2,11 +2,14 @@
 #pragma once
 
 #include "specfem/assembly/element_intersections.hpp"
+#include "specfem/assembly/element_types.hpp"
+#include "specfem/assembly/gravity/dim3/gravity.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/data_access.hpp"
 #include "specfem/element_coupling.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/point/conforming_interface.hpp"
 
 namespace specfem::assembly::conforming_interfaces_impl {
 
@@ -64,16 +67,29 @@ private:
    */
   using FaceNormalView = typename base_type::tensor_type<
       type_real, Kokkos::DefaultExecutionSpace::memory_space>;
+  /** @brief View type for per-face gravity coefficients: (nfaces) */
+  using FaceScalarView =
+      Kokkos::View<type_real *, Kokkos::DefaultExecutionSpace::memory_space>;
+
+  /** @brief Whether points load the gravity coefficients (solid receiver). */
+  constexpr static bool has_gravity_coefficients =
+      InterfaceTag ==
+      specfem::element_coupling::interface_tag::elastic_acoustic;
 
   /** @brief Device view for face scaling factors */
   FaceFactorView face_factor;
   /** @brief Device view for face normal vectors */
   FaceNormalView face_normal;
+  /** @brief Per-face signed density times gravity (0 without gravity).
+   * Allocated only for elastic-acoustic interfaces. */
+  FaceScalarView gravity_factor;
 
   /** @brief Host mirror for face scaling factors */
   FaceFactorView::host_mirror_type h_face_factor;
   /** @brief Host mirror for face normal vectors */
   FaceNormalView::host_mirror_type h_face_normal;
+  /** @brief Host mirror for per-face gravity factor */
+  FaceScalarView::host_mirror_type h_gravity_factor;
 
 public:
   /**
@@ -95,6 +111,24 @@ public:
 
   /** @brief Default constructor */
   interface_container() = default;
+
+  /**
+   * @brief Configure per-face Cowling boundary gravity factors.
+   *
+   * Populates @c gravity_factor on elastic-acoustic CMB/ICB faces from the
+   * precomputed Globe boundary gravity scalars, or resets it to 0 when
+   * gravity is disabled.
+   *
+   * @param element_intersections Element intersections for face element lookup.
+   * @param element_types Compute-order region tags (crust_mantle vs
+   * inner_core).
+   * @param gravity Precomputed 3D Globe gravity data.
+   */
+  void configure_gravity(
+      const specfem::assembly::element_intersections<dimension_tag>
+          &element_intersections,
+      const specfem::assembly::element_types<dimension_tag> &element_types,
+      const specfem::assembly::Gravity<dimension_tag> &gravity);
 
   /**
    * @brief Loads interface data at specified index into point
@@ -137,6 +171,9 @@ public:
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
+      if constexpr (has_gravity_coefficients) {
+        point.gravity_factor = gravity_factor(index.iface);
+      }
     } else {
       point.face_factor =
           h_face_factor(index.iface, index.ipoint_i, index.ipoint_j);
@@ -146,6 +183,9 @@ public:
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
+      if constexpr (has_gravity_coefficients) {
+        point.gravity_factor = h_gravity_factor(index.iface);
+      }
     }
     return;
   }

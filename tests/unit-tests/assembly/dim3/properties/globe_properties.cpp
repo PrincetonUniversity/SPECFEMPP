@@ -376,6 +376,28 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
   EXPECT_DOUBLE_EQ(assembly.gravity.minus_g_icb, 0.0);
   EXPECT_DOUBLE_EQ(assembly.gravity.rho_top_oc, 0.0);
   EXPECT_DOUBLE_EQ(assembly.gravity.rho_bottom_oc, 0.0);
+
+  const auto [self_faces, coupled_faces] =
+      assembly.element_intersections.get_intersections_on_host(
+          specfem::element_connections::type::weakly_conforming,
+          specfem::element_coupling::interface_tag::elastic_acoustic,
+          specfem::element::boundary_tag::none,
+          specfem::element_coupling::flux_scheme_tag::natural);
+  (void)coupled_faces;
+  ASSERT_GT(self_faces.N, 0);
+  for (int i = 0; i < self_faces.N; ++i) {
+    specfem::point::conforming_interface<
+        specfem::element::dimension_tag::dim3,
+        specfem::element_coupling::interface_tag::elastic_acoustic,
+        specfem::element::boundary_tag::none>
+        pt;
+    specfem::assembly::load_on_host(
+        specfem::point::face_index<specfem::element::dimension_tag::dim3>(
+            self_faces.element_index(i), i, 0, 0, 0, 0, 0,
+            self_faces.face_types(i)),
+        assembly.conforming_interfaces, pt);
+    EXPECT_NEAR(pt.gravity_factor, 0.0, 0.0);
+  }
 }
 
 TEST(GlobePropertyReader, GravityRequiresModelConfig) {
@@ -815,8 +837,8 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   const specfem::quadrature::quadratures quadrature(
       specfem::quadrature::gll::gll{});
   std::vector<std::shared_ptr<specfem::sources::source<dim>>> sources;
-  const Assembly assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
-                          specfem::simulation::type::forward, false, nullptr);
+  Assembly assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
+                    specfem::simulation::type::forward, false, nullptr);
   EXPECT_EQ(assembly.mesh.h_spherical_coord.data(), nullptr);
 
   EXPECT_TRUE(assembly.gravity.is_enabled());
@@ -829,6 +851,77 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   EXPECT_NEAR(assembly.gravity.minus_g_icb, -4.400, 0.02);
   EXPECT_NEAR(assembly.gravity.rho_top_oc, 9903.49, 1.0);
   EXPECT_NEAR(assembly.gravity.rho_bottom_oc, 12166.34, 1.0);
+
+  // Check CMB and ICB conforming-interface Cowling boundary parameters.
+  const auto [self_faces, coupled_faces] =
+      assembly.element_intersections.get_intersections_on_host(
+          specfem::element_connections::type::weakly_conforming,
+          specfem::element_coupling::interface_tag::elastic_acoustic,
+          specfem::element::boundary_tag::none,
+          specfem::element_coupling::flux_scheme_tag::natural);
+  (void)coupled_faces;
+  ASSERT_GT(self_faces.N, 0);
+
+  using PointInterface = specfem::point::conforming_interface<
+      specfem::element::dimension_tag::dim3,
+      specfem::element_coupling::interface_tag::elastic_acoustic,
+      specfem::element::boundary_tag::none>;
+  Kokkos::View<type_real *> d_iface_params("d_iface_params", self_faces.N);
+  const auto &interfaces = assembly.conforming_interfaces;
+  Kokkos::parallel_for(
+      "check_iface_gravity_params", self_faces.N, KOKKOS_LAMBDA(const int i) {
+        PointInterface pt;
+        specfem::assembly::load_on_device(
+            specfem::point::face_index<dim>(
+                0, i, 0, 0, 0, 0, 0, specfem::mesh_entity::dim3::type::bottom),
+            interfaces, pt);
+        d_iface_params(i) = pt.gravity_factor;
+      });
+  const auto h_dev_params =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), d_iface_params);
+
+  int cmb_faces = 0;
+  int icb_faces = 0;
+  const double rel_tol = 8.0 * std::numeric_limits<type_real>::epsilon();
+  for (int i = 0; i < self_faces.N; ++i) {
+    PointInterface pt;
+    specfem::assembly::load_on_host(
+        specfem::point::face_index<dim>(self_faces.element_index(i), i, 0, 0, 0,
+                                        0, 0, self_faces.face_types(i)),
+        assembly.conforming_interfaces, pt);
+    const auto region =
+        assembly.element_types.get_region_tag(self_faces.element_index(i));
+    if (region == specfem::element::region_tag::crust_mantle) {
+      ++cmb_faces;
+      const double expected_gf =
+          assembly.gravity.rho_top_oc * assembly.gravity.minus_g_cmb;
+      EXPECT_NEAR(pt.gravity_factor, expected_gf,
+                  rel_tol * std::abs(expected_gf));
+    } else if (region == specfem::element::region_tag::inner_core) {
+      ++icb_faces;
+      const double expected_gf =
+          -assembly.gravity.rho_bottom_oc * assembly.gravity.minus_g_icb;
+      EXPECT_NEAR(pt.gravity_factor, expected_gf,
+                  rel_tol * std::abs(expected_gf));
+    } else {
+      FAIL() << "Unexpected solid region on elastic_acoustic interface";
+    }
+    EXPECT_DOUBLE_EQ(h_dev_params(i), pt.gravity_factor);
+  }
+  EXPECT_GT(cmb_faces, 0);
+  EXPECT_GT(icb_faces, 0);
+
+  // Disabling gravity resets the coefficient without rebuilding interfaces.
+  assembly.conforming_interfaces.configure_gravity(
+      assembly.element_intersections, assembly.element_types, {});
+  for (int i = 0; i < self_faces.N; ++i) {
+    PointInterface pt;
+    specfem::assembly::load_on_host(
+        specfem::point::face_index<dim>(self_faces.element_index(i), i, 0, 0, 0,
+                                        0, 0, self_faces.face_types(i)),
+        assembly.conforming_interfaces, pt);
+    EXPECT_NEAR(pt.gravity_factor, 0.0, 0.0);
+  }
 }
 
 // The fluid span is where make_gravity's fluid factor is not held at its end
