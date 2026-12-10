@@ -26,7 +26,9 @@ namespace linear_system {
  * (@ref is_damping_point).
  *
  * The global dof id comes from @ref dof_index under the mapping's
- * @ref DofOrdering; `by_component` is the order in which a field is stored.
+ * @ref DofOrdering. The default is `by_point`, which keeps the components of a
+ * mesh point adjacent; `by_component` is the order in which a field is
+ * stored.
  * One instance describes one medium. Names no linear-algebra library type;
  * the maps and sparsity graphs built from it live in @ref FEAssembly.
  *
@@ -65,10 +67,11 @@ public:
    * at construction.
    *
    * @param assembly Assembly with constructed fields
-   * @param ordering How the degrees of freedom are numbered
+   * @param ordering How the degrees of freedom are numbered; `by_point` by
+   *        default, `by_component` is the order a field is stored in
    */
   explicit Mapping(const AssemblyType &assembly,
-                   const DofOrdering ordering = DofOrdering::by_component)
+                   const DofOrdering ordering = DofOrdering::by_point)
       : elements_(assembly.element_types.get_elements_on_host(medium_tag)),
         ngllz_(assembly.element_types.element_grid.ngllz),
         nglly_(assembly.element_types.element_grid.nglly),

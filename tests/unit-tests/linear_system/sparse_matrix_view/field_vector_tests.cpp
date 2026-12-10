@@ -77,6 +77,7 @@ class FieldVector3D : public ::testing::Test {
 protected:
   static void TearDownTestSuite() {
     fe_.reset();
+    fe_by_component_.reset();
     delete assembly_;
     assembly_ = nullptr;
   }
@@ -96,6 +97,15 @@ protected:
     return *fe_;
   }
 
+  /// The same assembly numbered `by_component`, the order a field is stored in
+  static FEAssemblyType &fe_by_component() {
+    if (!fe_by_component_) {
+      fe_by_component_ = std::make_unique<FEAssemblyType>(MappingType(
+          assembly(), specfem::linear_system::DofOrdering::by_component));
+    }
+    return *fe_by_component_;
+  }
+
   /// A field filled with @ref field_value
   static FieldType make_field() {
     const auto &mapping = fe().mapping();
@@ -110,13 +120,16 @@ protected:
 
   static AssemblyType *assembly_;
   static std::unique_ptr<FEAssemblyType> fe_;
+  static std::unique_ptr<FEAssemblyType> fe_by_component_;
 };
 
 AssemblyType *FieldVector3D::assembly_ = nullptr;
 std::unique_ptr<FEAssemblyType> FieldVector3D::fe_;
+std::unique_ptr<FEAssemblyType> FieldVector3D::fe_by_component_;
 
-// The contract the copy exists to exploit: entry gid(iglob, icomp) of the
-// vector is the field's (iglob, icomp), whichever path the copy took.
+// The contract of the copy: entry gid(iglob, icomp) of the vector is the
+// field's (iglob, icomp). The default `by_point` mapping takes the indexed
+// loop.
 TEST_F(FieldVector3D, VectorEntryAtGidHoldsTheFieldValue) {
   const auto &mapping = fe().mapping();
   const auto field = make_field();
@@ -152,12 +165,14 @@ TEST_F(FieldVector3D, RoundTripIsTheIdentity) {
   }
 }
 
-// The fast path is an optimization, not a second definition. A field view that
-// is not contiguous -- rows sliced out of a taller allocation, so the stride
-// between components is not nglob -- forces the indexed fallback, which must
-// produce exactly the same vector.
+// The flat copy is an optimization, not a second definition. Under a
+// `by_component` mapping a contiguous field takes it; a field view that is not
+// contiguous -- rows sliced out of a taller allocation, so the stride between
+// components is not nglob -- takes the indexed loop, which must produce
+// exactly the same vector.
 TEST_F(FieldVector3D, FallbackAgreesWithFastPath) {
-  const auto &mapping = fe().mapping();
+  auto &by_component = fe_by_component();
+  const auto &mapping = by_component.mapping();
   const int nglob = mapping.nglob();
   const int ncomp = mapping.ncomp();
 
@@ -174,8 +189,18 @@ TEST_F(FieldVector3D, FallbackAgreesWithFastPath) {
   ASSERT_FALSE(strided.span_is_contiguous())
       << "the fallback is not being exercised: this view is contiguous";
 
-  VectorType from_contiguous(fe().owned_map());
-  VectorType from_strided(fe().owned_map());
+  VectorType from_contiguous(by_component.owned_map());
+  VectorType from_strided(by_component.owned_map());
+
+  {
+    const auto local =
+        from_contiguous.getLocalViewHost(Tpetra::Access::OverwriteAll);
+    ASSERT_TRUE(specfem::linear_system_impl::field_matches_vector_layout(
+        mapping, contiguous, local));
+    ASSERT_FALSE(specfem::linear_system_impl::field_matches_vector_layout(
+        mapping, strided, local));
+  }
+
   specfem::linear_system::copy_field_to_vector(mapping, contiguous,
                                                from_contiguous);
   specfem::linear_system::copy_field_to_vector(mapping, strided, from_strided);
@@ -185,6 +210,21 @@ TEST_F(FieldVector3D, FallbackAgreesWithFastPath) {
   for (std::size_t dof = 0; dof < fast.extent(0); ++dof) {
     ASSERT_EQ(fast(dof, 0), slow(dof, 0)) << "at dof " << dof;
   }
+}
+
+// The default mapping is `by_point`, which is not the order a field is stored
+// in, so even a contiguous field is copied by the indexed loop.
+TEST_F(FieldVector3D, DefaultMappingDoesNotMatchTheFieldLayout) {
+  const auto &mapping = fe().mapping();
+  ASSERT_EQ(mapping.ordering(), specfem::linear_system::DofOrdering::by_point);
+
+  const auto field = make_field();
+  ASSERT_TRUE(field.span_is_contiguous());
+
+  VectorType vector(fe().owned_map());
+  const auto local = vector.getLocalViewHost(Tpetra::Access::OverwriteAll);
+  EXPECT_FALSE(specfem::linear_system_impl::field_matches_vector_layout(
+      mapping, field, local));
 }
 
 TEST_F(FieldVector3D, MismatchedExtentsThrow) {

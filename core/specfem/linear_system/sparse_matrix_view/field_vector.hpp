@@ -18,7 +18,8 @@ namespace linear_system_impl {
  * order, so that the copy between them is one `deep_copy`.
  *
  * Both must be contiguous, and the mapping is probed -- not assumed -- to be
- * component-blocked with unit stride in `iglob`.
+ * `by_component` with unit stride in `iglob`. Under the default `by_point`
+ * ordering this is false.
  *
  * @tparam MappingType Dof numbering
  * @tparam FieldView Rank-2 host field view, `(nglob, ncomp)`
@@ -44,8 +45,8 @@ bool field_matches_vector_layout(const MappingType &mapping,
     return false;
   }
 
-  // Component-blocked with unit stride in iglob, asked of the mapping rather
-  // than assumed.
+  // by_component with unit stride in iglob, asked of the mapping rather than
+  // assumed.
   if (mapping(0, 0) != 0 || mapping(1, 0) != 1) {
     return false;
   }
@@ -90,10 +91,11 @@ namespace linear_system {
 /**
  * @brief Copy a SPECFEM++ field into a solver vector.
  *
- * specfem::linear_system::Mapping numbers dofs so that `gid(iglob, icomp)` is
- * the `Kokkos::LayoutLeft` offset of `(iglob, icomp)`, which is how a field is
- * stored, so the copy is a single `deep_copy`. Falls back to an indexed loop
- * when that layout cannot be confirmed at run time.
+ * Under a `by_component` mapping, `gid(iglob, icomp)` is the
+ * `Kokkos::LayoutLeft` offset of `(iglob, icomp)`, which is how a field is
+ * stored, so for contiguous views the copy is a single `deep_copy`. Under the
+ * default `by_point` mapping, or when the views are not contiguous, an indexed
+ * loop runs.
  *
  * @tparam MappingType Dof numbering; see specfem::linear_system::Mapping
  * @tparam FieldView Rank-2 host field view, `(nglob, ncomp)`
@@ -139,8 +141,8 @@ void copy_field_to_vector(const MappingType &mapping, const FieldView &field,
 /**
  * @brief Copy a solver vector back into a SPECFEM++ field.
  *
- * The inverse of @ref copy_field_to_vector, with the same fast path and
- * fallback.
+ * The inverse of @ref copy_field_to_vector, with the same flat copy and
+ * indexed loop.
  *
  * @tparam MappingType Dof numbering; see specfem::linear_system::Mapping
  * @tparam FieldView Rank-2 host field view, `(nglob, ncomp)`

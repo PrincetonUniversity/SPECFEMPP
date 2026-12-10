@@ -23,9 +23,10 @@ separately.
 
 When SPECFEM++ is built with Trilinos (``SPECFEM_ENABLE_TRILINOS=ON``), the
 module additionally provides ``DofMap`` -- the per-medium mapping from
-SPECFEM++ ``(iglob, icomp)`` degrees of freedom to solver global ids, with
-component-blocked layout ``gid = icomp * nglob + iglob`` matching field
-storage.
+SPECFEM++ ``(iglob, icomp)`` degrees of freedom to solver global ids. The
+numbering is chosen by ``DofOrdering``: ``by_point`` (the default) keeps the
+components of a mesh point adjacent, and ``by_component`` is the order in
+which a field is stored.
 
 ``DofMap`` is a composition of two independent halves
 (``BasicDofMap<Numbering, Connections>``), split so the linear system is not
