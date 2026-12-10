@@ -605,6 +605,8 @@ template <typename Shape, typename Strides,
           typename Displacement = layout_impl::static_zero,
           typename LogicalBounds = void>
 class Layout {
+  enum class State : unsigned char { enabled, empty, disabled };
+
   static_assert(layout_impl::TupleTraits<Shape>::is_tuple &&
                     layout_impl::TupleTraits<Strides>::is_tuple,
                 "layout shape and strides must be tuples");
@@ -635,6 +637,9 @@ public:
                !layout_impl::has_zero(logical)) {
     static_assert(layout_impl::TupleTraits<Bounds>::rank == rank(),
                   "layout logical bound rank must match shape");
+    if (state_ == State::disabled) {
+      state_ = State::empty;
+    }
     logical_ = logical;
     layout_impl::validate_leaves(logical_);
     layout_impl::check_logical_bounds(shape_, logical_);
@@ -756,7 +761,12 @@ public:
   /** @brief Whether the logical domain is empty. @return True if no access is
    * valid. */
   [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr bool empty() const {
-    return !enabled_ || layout_impl::has_zero(shape_);
+    return state_ != State::enabled || layout_impl::has_zero(shape_);
+  }
+
+  /** @brief Return whether the mapping was enabled, including empty roots. */
+  [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr bool enabled() const {
+    return state_ != State::disabled;
   }
 
   /**
@@ -844,7 +854,7 @@ private:
                                           Strides strides, bool enabled,
                                           Displacement displacement = {})
       : shape_(shape), strides_(strides), displacement_(displacement),
-        enabled_(enabled) {
+        state_(enabled ? State::enabled : State::disabled) {
     static_assert(layout_impl::is_displacement_v<Displacement>,
                   "layout displacement must be std::size_t or a constant");
     layout_impl::validate_leaves(shape_);
@@ -893,7 +903,7 @@ private:
   Shape shape_{};
   Strides strides_{};
   [[no_unique_address]] Displacement displacement_{};
-  bool enabled_ = true;
+  State state_ = State::enabled;
 };
 
 /**
@@ -995,6 +1005,31 @@ concept Mapping = requires(const M &mapping) {
   { mapping.empty() } -> std::same_as<bool>;
   { mapping.required_span_size() } -> std::convertible_to<std::size_t>;
 };
+
+template <typename T> inline constexpr bool is_exact_layout_v = false;
+template <typename Shape, typename Strides, typename Displacement,
+          typename Bounds>
+inline constexpr bool
+    is_exact_layout_v<layout::Layout<Shape, Strides, Displacement, Bounds>> =
+        true;
+
+// A layout root is an exact Layout specialization or a named mapping that
+// derives from one and declares it as layout_type. The named mapping promises
+// to preserve its base's state, validity, offsets and span.
+template <typename T> KOKKOS_INLINE_FUNCTION constexpr bool layout_root() {
+  if constexpr (is_exact_layout_v<T>) {
+    return true;
+  } else if constexpr (requires { typename T::layout_type; }) {
+    return is_exact_layout_v<typename T::layout_type> &&
+           std::is_base_of_v<typename T::layout_type, T> &&
+           sizeof(T) == sizeof(typename T::layout_type);
+  } else {
+    return false;
+  }
+}
+
+template <typename T>
+inline constexpr bool is_layout_v = layout_root<std::remove_cv_t<T>>();
 
 } // namespace specfem::experimental::layout_impl
 /** @endcond */

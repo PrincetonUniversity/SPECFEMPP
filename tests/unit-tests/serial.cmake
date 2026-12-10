@@ -1205,12 +1205,14 @@ set_tests_properties(DomainLayoutDeviceDebug.InvalidCoordinate PROPERTIES TIMEOU
 
 specfem_add_test(hierarchical_layout_physical_tests
   SOURCES experimental/layout/physical_tests.cpp
+          experimental/layout/descriptor_tests.cpp
   LIBRARIES gtest Kokkos::kokkos
   NO_UNITY
 )
 
 specfem_add_test(hierarchical_layout_physical_debug_tests
   SOURCES experimental/layout/physical_tests.cpp
+          experimental/layout/descriptor_tests.cpp
   LIBRARIES gtest Kokkos::kokkos
   DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
   NO_UNITY
