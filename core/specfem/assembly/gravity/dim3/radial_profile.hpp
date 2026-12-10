@@ -106,4 +106,18 @@ inline void fill_fluid_point(const RadialProfile &profile, int point,
   }
 }
 
+/**
+ * @brief Throw if the reference density jumps inside the outer core.
+ *
+ * The fluid Cowling terms assume a smooth, neutrally stratified fluid.
+ *
+ * @param radial Gravity tables in SI units.
+ * @param planet_radius Planet radius in m (for the error message).
+ * @throws std::runtime_error if adjacent fluid samples differ by more than
+ * 0.1%, or if the table has no outer-core span.
+ */
+void check_smooth_fluid_density(
+    const specfem::globe::ModelEvaluator::GravityTables &radial,
+    double planet_radius);
+
 } // namespace specfem::assembly::gravity_impl

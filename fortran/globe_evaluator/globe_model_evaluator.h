@@ -107,9 +107,16 @@ int globe_evaluator_reference_density(double r, double *rho);
 /* Gravity-enabled radial tables in catalog units. Buffers have gravity_size entries. */
 void globe_evaluator_gravity_size(int *size_out);
 int globe_evaluator_gravity_tables(int capacity, double *range_max,
-                                    double *minus_gravity,
-                                    double *minus_deriv_gravity, double *density,
-                                    double *minus_rho_g_over_kappa_fluid);
+                                   double *minus_gravity,
+                                   double *minus_deriv_gravity, double *density,
+                                   double *minus_rho_g_over_kappa_fluid);
+
+/* Same tables, plus boundary accelerations and outer-core densities in catalog units. */
+int globe_evaluator_gravity_tables_extended(
+    int capacity, double *range_max, double *minus_g_cmb, double *minus_g_icb,
+    double *rho_top_oc, double *rho_bottom_oc, double *minus_gravity,
+    double *minus_deriv_gravity, double *density,
+    double *minus_rho_g_over_kappa_fluid);
 
 /*
  * Constructs the mesher's non-dimensional ellipticity spline. Arrays must have

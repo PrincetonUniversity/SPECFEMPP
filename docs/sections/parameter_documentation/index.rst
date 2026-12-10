@@ -914,6 +914,23 @@ Parameter definitions
 
             A SPECFEM3D_GLOBE thin database (written by ``xmeshfem3D_globe``
             with ``SPECFEMPP_DATABASE = .true.``) is run with ``specfem globe``.
+            The mesher's ``Par_file`` determines the gravity mode:
+
+            * For a forward run with Cowling gravity (fixed background gravity),
+              set ``GRAVITY = .true.`` and ``FULL_GRAVITY = .false.``.
+            * For combined runs, including those with attenuation undo, both
+              flags must be ``.false.``. This also runs forward simulations
+              without gravity.
+            * Databases with ``FULL_GRAVITY = .true.`` are rejected before time
+              stepping. The solver does not compute perturbations to the
+              gravitational potential.
+
+            With Cowling gravity the outer-core (acoustic) field keeps the
+            default potential :math:`\chi`, with fluid displacement
+            :math:`\mathbf{u} = \rho^{-1}\nabla\chi - (\chi/\kappa)\mathbf{g}`
+            under neutral stratification (:math:`N^2 = 0`). The mass matrix and
+            boundary pressure scaling remain unchanged, and setup rejects
+            reference models with a density jump inside the outer core.
 
             :default value: None
 

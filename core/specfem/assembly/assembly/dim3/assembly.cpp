@@ -1,4 +1,5 @@
 #include "specfem/assembly/assembly.hpp"
+#include "globe_gravity.hpp"
 #include "globe_properties.hpp"
 #include "setup.hpp"
 #include "specfem/enums.hpp"
@@ -9,6 +10,7 @@
 #include "specfem/tag_dispatch/for_each.hpp"
 
 #include <optional>
+#include <stdexcept>
 
 void specfem::assembly::dim3_impl::apply_material_attenuation(
     const specfem::mesh::cartesian3d_mesh &mesh,
@@ -91,6 +93,11 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
     const specfem::element_coupling::flux_scheme_configuration
         &flux_scheme_config) {
 
+  constexpr bool is_globe = ModelTag == specfem::simulation::model::Globe3D;
+  if constexpr (is_globe) {
+    specfem::assembly::dim3_impl::check_gravity_mode(mesh.globe, simulation);
+  }
+
   this->t0 = t0;
   this->dt = dt;
   const int nspec = mesh.nspec;
@@ -111,7 +118,6 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
                  specfem::assembly::dim3_impl::reference_anchor_coordinates(
                      mesh) };
 
-  constexpr bool is_globe = ModelTag == specfem::simulation::model::Globe3D;
   if constexpr (is_globe) {
     this->mesh.compute_spherical_coordinates();
   }
@@ -198,13 +204,7 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
                                                           *evaluator);
     }
     if (globe.model_config.gravity) {
-      this->gravity = { *evaluator,
-                        *globe.planet_constants,
-                        globe.model_config.ellipticity,
-                        globe.full_gravity,
-                        this->mesh,
-                        this->element_types,
-                        this->fields.buffer };
+      specfem::assembly::dim3_impl::setup_gravity(globe, *evaluator, *this);
     }
   } else if (!property_reader) {
     specfem::assembly::dim3_impl::apply_material_attenuation(mesh, *this);

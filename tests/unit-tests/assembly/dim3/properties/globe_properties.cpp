@@ -14,6 +14,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -259,12 +260,13 @@ struct ReaderAssemblySetup {
       specfem::attenuation::Setup{});
   std::shared_ptr<RecordingReader> reader = std::make_shared<RecordingReader>();
 
-  Assembly construct() const {
+  Assembly construct(specfem::simulation::type simulation =
+                         specfem::simulation::type::forward) const {
     const specfem::quadrature::quadratures quadrature(
         specfem::quadrature::gll::gll{});
     std::vector<std::shared_ptr<specfem::sources::source<dimension>>> sources;
     return Assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
-                    specfem::simulation::type::forward, false, reader);
+                    simulation, false, reader);
   }
 };
 
@@ -365,10 +367,15 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
   const auto assembly = setup.construct();
   EXPECT_TRUE(setup.reader->called);
   EXPECT_FALSE(specfem::globe::ModelEvaluator::is_active());
+  EXPECT_FALSE(assembly.gravity.is_enabled());
   EXPECT_EQ(assembly.gravity.solid_density_gravity.data(), nullptr);
   EXPECT_EQ(assembly.gravity.solid_density_gravity_gradient.data(), nullptr);
   EXPECT_EQ(assembly.gravity.fluid_gravity_vector.data(), nullptr);
   EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
+  EXPECT_DOUBLE_EQ(assembly.gravity.minus_g_cmb, 0.0);
+  EXPECT_DOUBLE_EQ(assembly.gravity.minus_g_icb, 0.0);
+  EXPECT_DOUBLE_EQ(assembly.gravity.rho_top_oc, 0.0);
+  EXPECT_DOUBLE_EQ(assembly.gravity.rho_bottom_oc, 0.0);
 }
 
 TEST(GlobePropertyReader, GravityRequiresModelConfig) {
@@ -385,6 +392,44 @@ TEST(GlobePropertyReader, GravityRequiresModelConfig) {
     EXPECT_NE(std::string(error.what()).find("model verification disagrees"),
               std::string::npos)
         << error.what();
+  }
+}
+
+TEST(GlobeGravity, RejectsFullGravityDatabase) {
+  specfem::assembly::globe_properties_test_impl::ReaderAssemblySetup setup;
+  setup.mesh.globe.full_gravity = true;
+  for (const bool gravity : { true, false }) {
+    SCOPED_TRACE(gravity);
+    setup.mesh.globe.model_config.gravity = gravity;
+    try {
+      setup.construct();
+      FAIL() << "Accepted a FULL_GRAVITY database";
+    } catch (const std::runtime_error &error) {
+      EXPECT_NE(std::string(error.what()).find("FULL_GRAVITY"),
+                std::string::npos)
+          << error.what();
+    }
+    EXPECT_FALSE(setup.reader->called);
+  }
+}
+
+TEST(GlobeGravity, RejectsCowlingInCombinedModes) {
+  using Simulation = specfem::simulation::type;
+  specfem::assembly::globe_properties_test_impl::ReaderAssemblySetup setup;
+  setup.mesh.globe.model_config.gravity = true;
+  setup.mesh.globe.full_gravity = false;
+  for (const auto simulation :
+       { Simulation::combined, Simulation::combined_undoatt }) {
+    SCOPED_TRACE(::testing::PrintToString(simulation));
+    try {
+      setup.construct(simulation);
+      FAIL() << "Accepted combined simulation with Cowling gravity";
+    } catch (const std::runtime_error &error) {
+      EXPECT_NE(std::string(error.what()).find("only for forward"),
+                std::string::npos)
+          << error.what();
+    }
+    EXPECT_FALSE(setup.reader->called);
   }
 }
 
@@ -774,9 +819,54 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
                           specfem::simulation::type::forward, false, nullptr);
   EXPECT_EQ(assembly.mesh.h_spherical_coord.data(), nullptr);
 
+  EXPECT_TRUE(assembly.gravity.is_enabled());
   EXPECT_GT(assembly.gravity.solid_density_gravity.extent(0), 0);
   EXPECT_GT(assembly.gravity.fluid_gravity_vector.extent(0), 0);
   EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
+  // PREM at the CMB (3480 km) and ICB (1221.5 km): inward acceleration
+  // in m/s^2 and density on the fluid side in kg/m^3.
+  EXPECT_NEAR(assembly.gravity.minus_g_cmb, -10.682, 0.02);
+  EXPECT_NEAR(assembly.gravity.minus_g_icb, -4.400, 0.02);
+  EXPECT_NEAR(assembly.gravity.rho_top_oc, 9903.49, 1.0);
+  EXPECT_NEAR(assembly.gravity.rho_bottom_oc, 12166.34, 1.0);
+}
+
+// The fluid span is where make_gravity's fluid factor is not held at its end
+// values. Jumps at the solid/fluid boundaries are allowed; a jump strictly
+// inside the span is rejected.
+TEST(GlobeGravity, RejectsDensityJumpInsideOuterCore) {
+  using Tables = specfem::globe::ModelEvaluator::GravityTables;
+  Tables tables;
+  tables.range_max = 1.0;
+  // Samples 0-2: inner core, 3-8: outer core, 9-11: mantle.
+  tables.minus_rho_g_over_kappa_fluid = { -1.0, -1.0, -1.0, -1.0, -1.1, -1.2,
+                                          -1.3, -1.4, -1.5, -1.5, -1.5, -1.5 };
+  tables.density = { 13000.0, 13000.0, 13000.0, 12100.0, 12099.0, 12098.0,
+                     12097.0, 12096.0, 12095.0, 5500.0,  5500.0,  5500.0 };
+  const double planet_radius = 6.371e6;
+  EXPECT_NO_THROW(specfem::assembly::gravity_impl::check_smooth_fluid_density(
+      tables, planet_radius));
+
+  const auto expect_error = [&](const std::string &substring) {
+    try {
+      specfem::assembly::gravity_impl::check_smooth_fluid_density(
+          tables, planet_radius);
+      ADD_FAILURE() << "expected std::runtime_error containing '" << substring
+                    << "'";
+    } catch (const std::runtime_error &error) {
+      EXPECT_NE(std::string(error.what()).find(substring), std::string::npos)
+          << error.what();
+    }
+  };
+
+  tables.density[5] = 11000.0;
+  expect_error("density jumps");
+
+  // A table whose fluid factor never varies has no outer-core span.
+  tables.density[5] = 12098.0;
+  tables.minus_rho_g_over_kappa_fluid.assign(
+      tables.minus_rho_g_over_kappa_fluid.size(), -1.0);
+  expect_error("could not locate the outer core");
 }
 
 TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {
@@ -790,6 +880,7 @@ TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {
   const Assembly assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
                           specfem::simulation::type::forward, false, nullptr);
 
+  EXPECT_FALSE(assembly.gravity.is_enabled());
   EXPECT_EQ(assembly.gravity.solid_density_gravity.data(), nullptr);
   EXPECT_EQ(assembly.gravity.solid_density_gravity_gradient.data(), nullptr);
   EXPECT_EQ(assembly.gravity.fluid_gravity_vector.data(), nullptr);
