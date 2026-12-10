@@ -80,11 +80,11 @@ std::unique_ptr<AssemblyType> build_assembly_3d(const std::string &test_name) {
 
 // Launch Kernel on the elements carrying MpiTag, reserving and building all
 // scratch on `scratch_level`. Mirrors compute_stiffness_interaction_core.
-template <template <int, typename> class Kernel,
+template <template <int, typename, specfem::element::gravity_tag> class Kernel,
           specfem::element::mpi_tag MpiTag>
 int launch_on_level(const AssemblyType &assembly, const int scratch_level) {
   using Tags = KernelTags<MpiTag>;
-  using KernelType = Kernel<NGLL, Tags>;
+  using KernelType = Kernel<NGLL, Tags, specfem::element::gravity_tag::none>;
 
   const auto elements = assembly.element_types.get_elements_on_device(
       Tags::medium_tag, Tags::property_tag, Tags::attenuation_tag,
@@ -123,7 +123,8 @@ protected:
   // Fill displacement and velocity with a fixed-seed random field, zero the
   // acceleration, run Kernel on `scratch_level` over all elements and return
   // a host copy of the resulting acceleration.
-  template <template <int, typename> class Kernel>
+  template <
+      template <int, typename, specfem::element::gravity_tag> class Kernel>
   static HostField acceleration_on_level(const int scratch_level) {
     auto &field = assembly_->fields.get_simulation_field<forward_tag>();
     auto &field_impl = field.get_field<elastic_tag>();

@@ -9,6 +9,7 @@
 .. toctree::
     :maxdepth: 1
 
+    compute_gravity
     compute_damping/index
     compute_frechet_derivatives/index
     compute_mass_matrix/index

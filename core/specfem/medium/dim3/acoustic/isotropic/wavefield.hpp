@@ -9,6 +9,7 @@
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/execution.hpp"
+#include "specfem/medium_physics/compute_gravity.hpp"
 #include "specfem/point.hpp"
 
 namespace specfem::medium_physics {
@@ -37,6 +38,7 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
   using PointPropertyType = specfem::point::properties<Tags>;
 
   const auto &properties = assembly.properties;
+  const bool gravity_enabled = assembly.gravity.is_enabled();
   const auto &active_field = [&]() {
     if (wavefield_type == specfem::enums::wavefield::displacement) {
       return displacement.get_data();
@@ -53,19 +55,54 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
   }();
 
   if (wavefield_type == specfem::enums::wavefield::pressure) {
-    specfem::execution::for_each_level(
-        chunk_index.get_iterator(),
-        [&](const typename ChunkIndexType::iterator_type::index_type
-                &iterator_index) {
-          const auto index = iterator_index.get_index();
-          const int ielement = iterator_index.get_local_index().ispec;
-          wavefield(ielement, index.iz, index.iy, index.ix, 0) =
-              -1.0 * active_field(ielement, index.iz, index.iy, index.ix, 0);
-        });
+    if (!gravity_enabled) {
+      specfem::execution::for_each_level(
+          chunk_index.get_iterator(),
+          [&](const typename ChunkIndexType::iterator_type::index_type
+                  &iterator_index) {
+            const auto index = iterator_index.get_index();
+            const int ielement = iterator_index.get_local_index().ispec;
+            wavefield(ielement, index.iz, index.iy, index.ix, 0) =
+                -1.0 * active_field(ielement, index.iz, index.iy, index.ix, 0);
+          });
+    } else {
+      // The Cowling pressure needs the gradient and the physical properties.
+      const auto &gravity = assembly.gravity;
+      specfem::algorithms::gradient(
+          chunk_index, assembly.jacobian_matrix, lagrange_derivative,
+          displacement.get_data(),
+          [&](const typename ChunkIndexType::iterator_type::index_type
+                  &iterator_index,
+              const typename FieldDerivativesType::value_type &du) {
+            const auto index = iterator_index.get_index();
+            const int ielement = iterator_index.get_local_index().ispec;
+            PointPropertyType point_property;
+            specfem::assembly::load_on_device(index, properties,
+                                              point_property);
+            specfem::point::gravity<Tags,
+                                    specfem::element::gravity_tag::cowling>
+                point_gravity;
+            specfem::assembly::load_on_device(index, gravity, point_gravity);
+            FieldDerivativesType point_field_derivatives(du);
+            auto point_stress =
+                compute_stress<Tags>(point_property, point_field_derivatives);
+            specfem::point::displacement<Tags> point_chi;
+            point_chi(0) = displacement.get_data()(ielement, index.iz, index.iy,
+                                                   index.ix, 0);
+            compute_gravity_stress(point_property, point_gravity, point_chi,
+                                   point_stress);
+            wavefield(ielement, index.iz, index.iy, index.ix, 0) =
+                specfem::medium_physics::cowling_pressure(
+                    point_property,
+                    active_field(ielement, index.iz, index.iy, index.ix, 0),
+                    point_stress, point_gravity);
+          });
+    }
 
     return;
   }
 
+  const auto &gravity = assembly.gravity;
   specfem::algorithms::gradient(
       chunk_index, assembly.jacobian_matrix, lagrange_derivative, active_field,
       [&](const typename ChunkIndexType::iterator_type::index_type
@@ -79,8 +116,19 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
 
         FieldDerivativesType point_field_derivatives(du);
 
-        const auto point_stress =
+        auto point_stress =
             compute_stress<Tags>(point_property, point_field_derivatives);
+
+        if (gravity_enabled) {
+          specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
+              point_gravity;
+          specfem::assembly::load_on_device(index, gravity, point_gravity);
+          specfem::point::displacement<Tags> point_chi;
+          point_chi(0) =
+              active_field(ielement, index.iz, index.iy, index.ix, 0);
+          compute_gravity_stress(point_property, point_gravity, point_chi,
+                                 point_stress);
+        }
 
         wavefield(ielement, index.iz, index.iy, index.ix, 0) =
             point_stress.T(0, 0);
