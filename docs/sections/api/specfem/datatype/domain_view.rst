@@ -47,14 +47,7 @@ stage values through ``specfem::io::impl::extract_sub_block`` and
 ``insert_sub_block``, which keep the logical row-major file order on every
 backend.
 
-Raw attenuation checkpoints use two interim helpers, ``storage_view`` and
-``storage_tile_width``, which accept only roots over a ``DomainLayout``. The
-tile width comes from the view's own layout, so stamps in existing CPU, CUDA
-and HIP checkpoint files stay unchanged. They are removed once each checkpoint
-stores its layout.
+Attenuation checkpoints store the full physical span of each host view
+along with its layout descriptor.
 
 .. doxygentypedef:: specfem::datatype::DomainView
-
-.. doxygenfunction:: specfem::datatype::storage_view
-
-.. doxygenfunction:: specfem::datatype::storage_tile_width

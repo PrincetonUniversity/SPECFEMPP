@@ -1,6 +1,7 @@
 #pragma once
 
 #include "specfem/assembly.hpp"
+#include "specfem/io/impl/layout_view.hpp"
 #include "specfem/io/wavefield/reader.hpp"
 #include "specfem/mpi.hpp"
 #include "specfem/parallel_configuration/chunk_config.hpp"
@@ -194,28 +195,9 @@ void specfem::io::wavefield_reader<IOLibrary>::run(
         typename IOLibrary::Group att_group =
             med_group.openGroup("Attenuation");
 
-        // The attenuation views are raw rank-1 storage; they are only
-        // meaningful for the element tile width they were written with.
-        Kokkos::View<int *, Kokkos::HostSpace> tile_width_view(
-            "storage_tile_width", 1);
-        att_group.openDataset("storage_tile_width", tile_width_view).read();
-
         medium.for_each_checkpoint_view(
             [&](const std::string &name, const auto &view) {
-              const auto tile_width =
-                  specfem::datatype::storage_tile_width(view);
-              if (static_cast<std::size_t>(tile_width_view(0)) != tile_width) {
-                throw std::runtime_error(
-                    "Wavefield checkpoint dataset " + name +
-                    " was written with storage_tile_width = " +
-                    std::to_string(tile_width_view(0)) +
-                    " but this build stores it with tile width " +
-                    std::to_string(tile_width) +
-                    ". The checkpoint was written by a build with a different "
-                    "backend or storage chunk size and cannot be read.");
-              }
-              att_group.openDataset(name, specfem::datatype::storage_view(view))
-                  .read();
+              specfem::io::impl::read_layout_view(att_group, name, view);
             });
       });
 

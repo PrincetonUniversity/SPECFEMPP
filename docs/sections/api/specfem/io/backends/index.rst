@@ -52,12 +52,11 @@ index of each row of ``mapping``, and ``mapping``, which is row-major with shape
 ``(n_elements, ngllz[, nglly], ngllx)`` and gives the global point index of each
 GLL point.
 
-**Attenuation checkpoints.** The ``Attenuation`` group of a wavefield step holds
-each memory variable's raw rank-1 storage, not a logical array, so restarts read
-straight into the solver's views. That storage is LayoutLeft on CPU builds and
-tiled over the element axis on GPU builds. Both are tiled layouts, LayoutLeft
-being a single tile spanning every element, so the group's ``storage_tile_width``
-dataset records the element tile width, and the reader rejects a file whose value
-differs from the current build. Every view in a group must give the same width,
-and the writer throws otherwise. Checkpoints therefore do not move between CPU and
-GPU builds, or between GPU builds with different storage chunk sizes.
+**Attenuation checkpoints.** The ``Attenuation`` group in each wavefield step
+stores the rank-one physical span of each view, including padding. The reader
+checks the view's saved layout before restoring that span. Older checkpoints
+without layout descriptors require a new forward run.
+
+.. doxygenfunction:: specfem::io::impl::write_layout_view
+
+.. doxygenfunction:: specfem::io::impl::read_layout_view

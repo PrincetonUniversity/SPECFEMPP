@@ -13,10 +13,30 @@
 #include "specfem/experimental/layout/physical.hpp"
 #include "specfem/experimental/layout/subview.hpp"
 #include "specfem/experimental/layout/transform.hpp"
+#include "specfem/io/impl/layout_view.hpp"
 #include <limits>
 
 namespace hl = specfem::experimental::layout;
 namespace sd = specfem::datatype;
+
+namespace domain_layout_compile_impl {
+struct Dataset {
+  void write() {}
+  void read() {}
+};
+
+struct Group {
+  template <typename ViewType>
+  Dataset createDataset(const std::string &, const ViewType &) {
+    return {};
+  }
+
+  template <typename ViewType>
+  Dataset openDataset(const std::string &, const ViewType &) {
+    return {};
+  }
+};
+} // namespace domain_layout_compile_impl
 
 void construct_domain_layout() {
 #if DOMAIN_COMPILE_CASE == 1
@@ -84,18 +104,32 @@ void construct_domain_layout() {
   // Raw offsets apply only to roots.
   [[maybe_unused]] const int x = hl::subview(v, hl::all, 1).at_offset(0);
 #elif DOMAIN_COMPILE_CASE == 18
-  // The interim checkpoint stamp accepts only domain roots.
-  (void)sd::storage_tile_width(hl::subview(v, hl::all, hl::all));
+  domain_layout_compile_impl::Group file;
+  specfem::io::impl::write_layout_view(file, "state",
+                                       hl::subview(v, hl::all, hl::all));
 #elif DOMAIN_COMPILE_CASE == 19
   int buffer[14]{};
-  (void)sd::storage_view(hl::make_view(buffer, 14, v.layout()));
+  domain_layout_compile_impl::Group file;
+  specfem::io::impl::write_layout_view(file, "state",
+                                       hl::make_view(buffer, 14, v.layout()));
+#elif DOMAIN_COMPILE_CASE == 20
+  const Kokkos::View<const int *, Kokkos::HostSpace> native =
+      v.flat_storage().native;
+  const auto readonly = hl::make_view(native, v.layout());
+  domain_layout_compile_impl::Group file;
+  specfem::io::impl::read_layout_view(file, "state", readonly);
+#elif DOMAIN_COMPILE_CASE == 21
+  const sd::DomainView<int, 2, Kokkos::DefaultExecutionSpace::memory_space>
+      device("device", 7, 2);
+  domain_layout_compile_impl::Group file;
+  specfem::io::impl::write_layout_view(file, "state", device);
 #endif
 #else
   using M = sd::DomainLayout<Kokkos::dextents<std::size_t, 2>, 32>;
   hl::ManagedView<int, M> v("control", 7, 2);
   [[maybe_unused]] const auto made =
       sd::make_domain_view<int, 32>("made", 7, hl::c<2>);
-  // Each setup line of cases 8 to 19 compiles on a valid input.
+  // Each setup line of the physical-view cases compiles on a valid input.
   using V = sd::DomainView<int, 2, Kokkos::HostSpace>;
   const V field("domain", 7, 2);
   const V clone("clone", field.layout());
@@ -105,8 +139,9 @@ void construct_domain_layout() {
   hl::deep_copy(clone, field);
   hl::require_same_layout(field, mirror);
   [[maybe_unused]] const int x = field.at_offset(field.offset(6, 1));
-  (void)sd::storage_tile_width(field);
-  (void)sd::storage_view(field);
+  domain_layout_compile_impl::Group file;
+  specfem::io::impl::write_layout_view(file, "state", field);
+  specfem::io::impl::read_layout_view(file, "state", field);
   int buffer[14]{};
   [[maybe_unused]] const auto borrowed =
       hl::make_view(buffer, 14, field.layout());

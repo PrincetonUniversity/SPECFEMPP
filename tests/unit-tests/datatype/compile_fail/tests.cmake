@@ -12,10 +12,8 @@ set(_domain_diagnostics
     "nonnegative"
     "tile size must be positive"
     "positive rank")
-# DomainView rejections. Physical operations, require_same_layout and the
-# interim stamp must fail overload resolution on the call they target. GCC
-# and Clang report "no matching function for call to"; NVCC reports "no
-# instance of function template".
+# Physical operations fail overload resolution on invalid view types. The
+# checkpoint helpers report their failed view requirements explicitly.
 set(_no_match "(no matching function for call to|no instance of function template)[^(]*")
 list(APPEND _domain_diagnostics
     "${_no_match}fill"
@@ -28,8 +26,12 @@ list(APPEND _domain_diagnostics
     "${_no_match}deep_copy"
     "${_no_match}require_same_layout"
     "at_offset"
-    "${_no_match}storage_tile_width"
-    "${_no_match}storage_view")
+    "pass the host mirror of the physical root"
+    "pass the host mirror of the physical root"
+    "read_layout_view requires mutable elements")
+if(Kokkos_ENABLE_CUDA OR Kokkos_ENABLE_HIP OR Kokkos_ENABLE_SYCL)
+  list(APPEND _domain_diagnostics "pass the host mirror of the physical root")
+endif()
 foreach(_mode IN ITEMS debug release)
   set(_case 0)
   foreach(_diagnostic IN LISTS _domain_diagnostics)

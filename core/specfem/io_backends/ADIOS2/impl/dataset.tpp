@@ -23,15 +23,16 @@ specfem::io_backends::impl::ADIOS2::Dataset<ViewType, OpType>::Dataset(
     std::shared_ptr<adios2::IO> &io, std::shared_ptr<adios2::Engine> &engine,
     const std::string &name, const ViewType data,
     std::enable_if_t<std::is_same_v<T, specfem::io::write>, int>)
-    : data(data), DatasetBase<OpType>(io, engine, name) {
-
-  auto [shape, start, count] = this->convert_dimensions(data, name);
-
-  // Define variable for writing
-  using native_type = specfem::io_backends::impl::ADIOS2::native_type<value_type>;
-  variable =
-      this->io_ptr->template DefineVariable<decltype(native_type::type())>(
-          name, shape, start, count);
+    : DatasetBase<OpType>(io, engine, name), data(data) {
+  if constexpr (is_string) {
+    static_assert(rank == 1 && std::is_same_v<MemSpace, Kokkos::HostSpace>,
+                  "ADIOS2 string datasets require a rank-one host view");
+    specfem::io_backends::impl::require_contiguous_storage_order(data, name);
+  } else {
+    const auto [shape, start, count] = this->convert_dimensions(data, name);
+    variable = this->io_ptr->template DefineVariable<storage_type>(
+        name, shape, start, count);
+  }
 }
 
 // Constructor implementation for read operations
@@ -41,29 +42,24 @@ specfem::io_backends::impl::ADIOS2::Dataset<ViewType, OpType>::Dataset(
     std::shared_ptr<adios2::IO> &io, std::shared_ptr<adios2::Engine> &engine,
     const std::string &name, const ViewType data,
     std::enable_if_t<std::is_same_v<T, specfem::io::read>, int>)
-    : data(data), DatasetBase<OpType>(io, engine, name) {
+    : DatasetBase<OpType>(io, engine, name), data(data) {
+  const auto [shape, start, count] = this->convert_dimensions(data, name);
+  variable = this->io_ptr->template InquireVariable<storage_type>(name);
+  if (!variable)
+    throw std::runtime_error("Variable not found or has the wrong type: " +
+                             name);
 
-  auto [shape, start, count] = this->convert_dimensions(data, name);
-
-  // Inquire variable for reading
-  using native_type = specfem::io_backends::impl::ADIOS2::native_type<value_type>;
-  variable =
-      this->io_ptr->template InquireVariable<decltype(native_type::type())>(
-          name);
-  if (!variable) {
-    throw std::runtime_error("Variable not found: " + name);
-  }
-
-  // Check dimensions match
-  auto var_shape = variable.Shape();
-  if (var_shape.size() != static_cast<size_t>(rank)) {
-    throw std::runtime_error("Rank mismatch for variable: " + name);
-  }
-
-  for (int i = 0; i < rank; ++i) {
-    if (var_shape[i] != shape[i]) {
+  const auto stored_shape = variable.Shape();
+  if constexpr (is_string) {
+    static_assert(rank == 1 && std::is_same_v<MemSpace, Kokkos::HostSpace>,
+                  "ADIOS2 string datasets require a rank-one host view");
+    if (stored_shape.size() != 1 || stored_shape[0] < 1 + sizeof(std::uint64_t))
+      throw std::runtime_error("Invalid string dataset shape: " + name);
+  } else {
+    if (stored_shape.size() != shape.size())
+      throw std::runtime_error("Rank mismatch for variable: " + name);
+    if (stored_shape != shape)
       throw std::runtime_error("Dimension mismatch for variable: " + name);
-    }
   }
 }
 
@@ -74,9 +70,24 @@ std::enable_if_t<std::is_same_v<T, specfem::io::write>, void>
 specfem::io_backends::impl::ADIOS2::Dataset<ViewType, OpType>::write() {
 
   using native_t = specfem::io_backends::impl::ADIOS2::native_type<value_type>;
-  using storage_type = decltype(native_t::type());
 
-  if constexpr (std::is_same_v<value_type, storage_type>) {
+  if constexpr (is_string) {
+    // ADIOS2 supports scalar strings. Store a versioned byte array for the
+    // rank-one string dataset, including a count and a length per string.
+    std::vector<std::uint8_t> bytes{ 1 };
+    append_string_size(bytes, data.extent(0));
+    for (std::size_t i = 0; i < data.extent(0); ++i) {
+      const auto &value = data(i);
+      append_string_size(bytes, value.size());
+      bytes.insert(bytes.end(), value.begin(), value.end());
+    }
+    variable = this->io_ptr->template DefineVariable<storage_type>(
+        this->dataset_name, { bytes.size() }, { 0 }, { bytes.size() });
+    this->engine_ptr->Put(variable, bytes.data(), adios2::Mode::Sync);
+  } else if (data.size() == 0) {
+    const storage_type placeholder{};
+    this->engine_ptr->Put(variable, &placeholder, adios2::Mode::Sync);
+  } else if constexpr (std::is_same_v<value_type, storage_type>) {
     // Direct write - no conversion needed
     if (std::is_same_v<MemSpace, Kokkos::HostSpace>) {
       DatasetBase<specfem::io::write>::write(data.data(), variable);
@@ -118,10 +129,36 @@ template <typename T>
 std::enable_if_t<std::is_same_v<T, specfem::io::read>, void>
 specfem::io_backends::impl::ADIOS2::Dataset<ViewType, OpType>::read() {
 
-  using native_t = specfem::io_backends::impl::ADIOS2::native_type<value_type>;
-  using storage_type = decltype(native_t::type());
+  if constexpr (is_string) {
+    const auto &name = this->dataset_name;
+    std::vector<std::uint8_t> bytes(variable.Shape()[0]);
+    this->engine_ptr->Get(variable, bytes.data(), adios2::Mode::Sync);
+    if (bytes.front() != 1)
+      throw std::runtime_error("Unsupported string dataset version: " + name);
 
-  if constexpr (std::is_same_v<value_type, storage_type>) {
+    auto remaining = std::span<const std::uint8_t>(bytes).subspan(1);
+    if (take_string_size(remaining, name) != data.extent(0))
+      throw std::runtime_error("String count does not match dataset: " + name);
+
+    std::vector<std::string> strings;
+    strings.reserve(data.extent(0));
+    for (std::size_t i = 0; i < data.extent(0); ++i) {
+      const auto length = take_string_size(remaining, name);
+      if (length > remaining.size())
+        throw std::runtime_error("Truncated string dataset: " + name);
+      strings.emplace_back(reinterpret_cast<const char *>(remaining.data()),
+                           length);
+      remaining = remaining.subspan(length);
+    }
+    if (!remaining.empty())
+      throw std::runtime_error("Trailing bytes in string dataset: " + name);
+    for (std::size_t i = 0; i < strings.size(); ++i)
+      data(i) = std::move(strings[i]);
+  } else if (data.size() == 0) {
+    storage_type placeholder{};
+    variable.SetSelection({ adios2::Dims(rank, 0), variable.Shape() });
+    this->engine_ptr->Get(variable, &placeholder, adios2::Mode::Sync);
+  } else if constexpr (std::is_same_v<value_type, storage_type>) {
     // Direct read - no conversion needed
     if (std::is_same_v<MemSpace, Kokkos::HostSpace>) {
       DatasetBase<specfem::io::read>::read(data.data(), variable);
