@@ -1037,6 +1037,23 @@ specfem_add_test(damping_assembler_tests
   LABELS    TRILINOS
 )
 
+specfem_add_test(dof_ordering_tests
+  SOURCES linear_system/dof_ordering_tests.cpp
+  LIBRARIES specfem::linear_system
+            specfem::quadrature
+            specfem::mesh
+            yaml-cpp
+            specfem_environment
+            specfem::assembly
+            specfem::runtime_configuration
+            timescheme
+            point
+            specfem::algorithms
+            ${BOOST_LIBS}
+            -lpthread -lm
+  LABELS    TRILINOS
+)
+
 specfem_add_test(seismogram_sampling_tests
   SOURCES   timescheme/seismogram_sampling_tests.cpp
   LIBRARIES specfem::runtime_configuration
