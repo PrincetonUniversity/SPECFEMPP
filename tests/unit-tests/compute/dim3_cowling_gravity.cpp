@@ -279,11 +279,14 @@ TEST(Dim3CowlingGravity, MassMatrixUnchangedByGravity) {
       Kokkos::HostSpace(), e_no_c.get_mass_inverse());
   const auto h_e_gr = Kokkos::create_mirror_view_and_copy(
       Kokkos::HostSpace(), e_gr_c.get_mass_inverse());
+  // The mass matrix is accumulated with atomic adds, so the summation order at
+  // shared nodes, and hence the last bits, can differ between two runs.
+  const double tol = std::is_same_v<type_real, double> ? 1.e-12 : 1.e-5;
   ASSERT_EQ(h_e_no.extent(0), h_e_gr.extent(0));
   ASSERT_GT(h_e_no.extent(0), 0);
   for (int i = 0; i < static_cast<int>(h_e_no.extent(0)); ++i) {
     for (int c = 0; c < static_cast<int>(h_e_no.extent(1)); ++c) {
-      EXPECT_DOUBLE_EQ(h_e_no(i, c), h_e_gr(i, c));
+      EXPECT_NEAR(h_e_gr(i, c), h_e_no(i, c), tol * std::abs(h_e_no(i, c)));
     }
   }
 
@@ -331,10 +334,9 @@ TEST(Dim3CowlingGravity, MassMatrixUnchangedByGravity) {
     }
   }
 
-  const double tol = std::is_same_v<type_real, double> ? 1.e-12 : 1.e-5;
   for (std::size_t i = 0; i < ref_acoustic.size(); ++i) {
     ASSERT_GT(ref_acoustic[i], 0.0);
-    EXPECT_DOUBLE_EQ(h_a_no(i, 0), h_a_gr(i, 0));
+    EXPECT_NEAR(h_a_gr(i, 0), h_a_no(i, 0), tol * std::abs(h_a_no(i, 0)));
     EXPECT_NEAR(h_a_gr(i, 0), ref_acoustic[i], tol * ref_acoustic[i]);
   }
 }
