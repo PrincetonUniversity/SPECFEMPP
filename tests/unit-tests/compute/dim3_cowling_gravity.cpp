@@ -3,6 +3,7 @@
 #include "specfem/chunk_element.hpp"
 #include "specfem/compute/impl/compute_coupling.hpp"
 #include "specfem/compute/impl/compute_coupling.tpp"
+#include "specfem/compute/impl/physics_policies.hpp"
 #include "specfem/compute/impl/stiffness_kernels.hpp"
 #include "specfem/compute/initialize_mass_matrix.hpp"
 #include "specfem/element.hpp"
@@ -11,12 +12,14 @@
 #include "specfem/enums.hpp"
 #include "specfem/execution.hpp"
 #include "specfem/io.hpp"
+#include "specfem/macros/tag_dispatch.hpp"
 #include "specfem/medium_physics.hpp"
 #include "specfem/mesh.hpp"
 #include "specfem/mesh_entity.hpp"
 #include "specfem/parallel_configuration.hpp"
 #include "specfem/point.hpp"
 #include "specfem/quadrature.hpp"
+#include "specfem/tag_dispatch.hpp"
 #include "specfem/tags.hpp"
 #include <Kokkos_Core.hpp>
 #include <algorithm>
@@ -134,20 +137,38 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
     return 0;
   }
 
-  specfem::compute::impl::dispatch_physics<
-      Tags, specfem::compute::impl::GravityPolicy>(
-      assembly, [&]<typename KernelTags>() {
-        using KernelType = Kernel<NGLL, KernelTags>;
-        specfem::mesh_entity::element_grid<dim3_tag,
-                                           specfem::mesh_entity::Grid<NGLL>>
-            element_grid{};
-        specfem::execution::ChunkedDomainIterator chunk(
-            typename KernelType::ParallelConfig(), elements, element_grid);
-        const int scratch_level =
-            KernelType::shmem_size() <= chunk.scratch_size_max(0) ? 0 : 1;
-        KernelType{ assembly, 0, scratch_level }(chunk.set_scratch_size(
-            scratch_level, Kokkos::PerTeam(KernelType::shmem_size())));
-      });
+  // Select the gravity variant the same way compute_stiffness_interaction
+  // does: enumerate GRAVITY_SET (filtered by is_valid at compile time), then
+  // keep the variant whose gravity tag matches the assembly at runtime.
+  constexpr auto combinations =
+      specfem::tag_dispatch::dimension_set<Tags::dimension_tag>{} *
+      specfem::tag_dispatch::medium_set<Tags::medium_tag>{} *
+      specfem::tag_dispatch::wavefield_set<Tags::wavefield_tag>{} *
+      specfem::tag_dispatch::mpi_set<Tags::mpi_tag>{} *
+      specfem::tag_dispatch::property_set<Tags::property_tag>{} *
+      specfem::tag_dispatch::attenuation_set<Tags::attenuation_tag>{} *
+      specfem::tag_dispatch::boundary_set<Tags::boundary_tag>{} *
+      GRAVITY_SET(none, cowling);
+
+  int variants_launched = 0;
+  specfem::tag_dispatch::for_each(combinations, [&]<typename KernelTags>() {
+    if (!specfem::compute::impl::stiffness_physics_matches<KernelTags>(
+            assembly))
+      return;
+    ++variants_launched;
+    using KernelType = Kernel<NGLL, KernelTags>;
+    specfem::mesh_entity::element_grid<dim3_tag,
+                                       specfem::mesh_entity::Grid<NGLL>>
+        element_grid{};
+    specfem::execution::ChunkedDomainIterator chunk(
+        typename KernelType::ParallelConfig(), elements, element_grid);
+    const int scratch_level =
+        KernelType::shmem_size() <= chunk.scratch_size_max(0) ? 0 : 1;
+    KernelType{ assembly, 0, scratch_level }(chunk.set_scratch_size(
+        scratch_level, Kokkos::PerTeam(KernelType::shmem_size())));
+  });
+  EXPECT_EQ(variants_launched, 1)
+      << "exactly one gravity variant must run per element set";
 
   Kokkos::fence();
   return nelements;

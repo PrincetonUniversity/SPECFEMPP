@@ -4,7 +4,7 @@
 #include "specfem/assembly/assembly.hpp"
 #include "specfem/boundary_conditions.hpp"
 #include "specfem/chunk_element.hpp"
-#include "specfem/compute/impl/dispatch_physics.hpp"
+#include "specfem/compute/impl/physics_policies.hpp"
 #include "specfem/compute/impl/stiffness_point_terms.hpp"
 #include "specfem/datatype.hpp"
 #include "specfem/element.hpp"

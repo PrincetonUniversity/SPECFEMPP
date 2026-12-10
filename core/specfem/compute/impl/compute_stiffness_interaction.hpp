@@ -1,7 +1,7 @@
 #pragma once
 
-#include "dispatch_physics.hpp"
 #include "specfem/assembly/assembly.hpp"
+#include "specfem/compute/impl/physics_policies.hpp"
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/execution.hpp"
