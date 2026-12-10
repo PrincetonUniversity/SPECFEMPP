@@ -4,7 +4,6 @@
 #undef NDEBUG
 #endif
 #include "specfem/datatype/chunk_element_view.hpp"
-#include "specfem/datatype/domain_view.hpp"
 #include "specfem/datatype/element_view.hpp"
 #include "specfem/experimental/layout/layout.hpp"
 #include "specfem/experimental/layout/view.hpp"
@@ -42,18 +41,6 @@ constexpr std::size_t compact_stride();
 
 template <bool Right, std::size_t... Extents> constexpr auto static_layout();
 
-// GPU domain storage: element tiles of TileSize lanes, then the remaining
-// axes in LayoutLeft order inside each tile, then the tiles.
-template <std::size_t TileSize, std::size_t Rank>
-auto domain_tile_layout(const std::size_t (&extents)[Rank]);
-
-template <specfem::element::dimension_tag DimensionTag, std::size_t TileSize,
-          std::size_t Rank>
-void expect_domain_tile_matches(const std::size_t (&extents)[Rank]);
-
-// Every DomainView rank in data_access/container.hpp for one storage tile.
-template <std::size_t TileSize> void expect_domain_tile_family(std::size_t n);
-
 // Certify, construct, and write through accepted layouts inside a kernel.
 void write_certified_on_device(int *tiled, int *strided, std::size_t elements);
 } // namespace specfem::testing::layout_certification_impl
@@ -87,9 +74,6 @@ template <typename NativeView, std::size_t... I>
 auto runtime_layout_impl(const NativeView &native, std::index_sequence<I...>);
 template <bool Right, std::size_t... Extents, std::size_t... I>
 constexpr auto static_layout_impl(std::index_sequence<I...>);
-template <std::size_t TileSize, std::size_t Rank, std::size_t... I>
-auto domain_tile_layout_impl(const std::size_t (&extents)[Rank],
-                             std::index_sequence<I...>);
 } // namespace specfem::testing::layout_certification_impl
 
 template <typename NativeView, typename Mapping, std::size_t... I>
@@ -171,71 +155,6 @@ constexpr auto specfem::testing::layout_certification_impl::static_layout() {
       std::make_index_sequence<sizeof...(Extents)>{});
 }
 
-template <std::size_t TileSize, std::size_t Rank, std::size_t... I>
-auto specfem::testing::layout_certification_impl::domain_tile_layout_impl(
-    const std::size_t (&extents)[Rank], std::index_sequence<I...>) {
-  // Stride of axis I + 1 inside a tile, and the size of one tile.
-  std::size_t inner[Rank]{};
-  inner[0] = TileSize;
-  for (std::size_t r = 1; r < Rank; ++r) {
-    inner[r] = inner[r - 1] * extents[r];
-  }
-  const std::size_t tiles =
-      extents[0] / TileSize + (extents[0] % TileSize != 0);
-  return hl::make_layout(
-      hl::make_tuple(hl::make_tuple(hl::c<TileSize>, tiles), extents[I + 1]...),
-      hl::make_tuple(hl::make_tuple(hl::c<std::size_t{ 1 }>, inner[Rank - 1]),
-                     inner[I]...));
-}
-
-template <std::size_t TileSize, std::size_t Rank>
-auto specfem::testing::layout_certification_impl::domain_tile_layout(
-    const std::size_t (&extents)[Rank]) {
-  return domain_tile_layout_impl<TileSize>(
-      extents, std::make_index_sequence<Rank - 1>{});
-}
-
-template <specfem::element::dimension_tag DimensionTag, std::size_t TileSize,
-          std::size_t Rank>
-void specfem::testing::layout_certification_impl::expect_domain_tile_matches(
-    const std::size_t (&extents)[Rank]) {
-  using extents_type = Kokkos::dextents<std::size_t, Rank>;
-  using production_mapping = typename specfem::datatype::DomainViewMapping<
-      DimensionTag, TileSize>::template mapping<extents_type>;
-  const auto production = [&]<std::size_t... I>(std::index_sequence<I...>) {
-    return production_mapping(extents_type{ extents[I]... });
-  }(std::make_index_sequence<Rank>{});
-  const auto layout = domain_tile_layout<TileSize>(extents);
-  ASSERT_EQ(layout.required_span_size(), production.required_span_size());
-
-  // Compare the whole envelope, including padded lanes of the last tile.
-  const std::size_t lanes =
-      (extents[0] / TileSize + (extents[0] % TileSize != 0)) * TileSize;
-  std::size_t count = lanes;
-  for (std::size_t r = 1; r < Rank; ++r) {
-    count *= extents[r];
-  }
-  std::set<std::size_t> offsets;
-  for (std::size_t linear = 0; linear < count; ++linear) {
-    std::size_t index[Rank]{};
-    std::size_t remaining = linear;
-    index[0] = remaining % lanes;
-    remaining /= lanes;
-    for (std::size_t r = 1; r < Rank; ++r) {
-      index[r] = remaining % extents[r];
-      remaining /= extents[r];
-    }
-    const auto expected = [&]<std::size_t... I>(std::index_sequence<I...>) {
-      return production(index[I]...);
-    }(std::make_index_sequence<Rank>{});
-    const auto coordinate = [&]<std::size_t... I>(std::index_sequence<I...>) {
-      return hl::make_tuple(index[0], index[I + 1]...);
-    }(std::make_index_sequence<Rank - 1>{});
-    ASSERT_EQ(layout.offset(coordinate), expected);
-    ASSERT_TRUE(offsets.insert(expected).second);
-  }
-}
-
 void specfem::testing::layout_certification_impl::write_certified_on_device(
     int *tiled, int *strided, std::size_t elements) {
   Kokkos::parallel_for(
@@ -268,30 +187,6 @@ void specfem::testing::layout_certification_impl::write_certified_on_device(
         }
       });
   Kokkos::fence();
-}
-
-template <std::size_t TileSize>
-void specfem::testing::layout_certification_impl::expect_domain_tile_family(
-    std::size_t n) {
-  using specfem::element::dimension_tag;
-  const std::size_t dim2_scalar[3] = { n, 5, 5 };
-  const std::size_t dim2_vector[4] = { n, 5, 5, 2 };
-  const std::size_t dim2_tensor[5] = { n, 5, 5, 2, 2 };
-  const std::size_t dim3_scalar[4] = { n, 3, 3, 3 };
-  const std::size_t dim3_vector[5] = { n, 3, 3, 3, 3 };
-  const std::size_t dim3_tensor[6] = { n, 3, 3, 3, 3, 2 };
-  ASSERT_NO_FATAL_FAILURE(
-      (expect_domain_tile_matches<dimension_tag::dim2, TileSize>(dim2_scalar)));
-  ASSERT_NO_FATAL_FAILURE(
-      (expect_domain_tile_matches<dimension_tag::dim2, TileSize>(dim2_vector)));
-  ASSERT_NO_FATAL_FAILURE(
-      (expect_domain_tile_matches<dimension_tag::dim2, TileSize>(dim2_tensor)));
-  ASSERT_NO_FATAL_FAILURE(
-      (expect_domain_tile_matches<dimension_tag::dim3, TileSize>(dim3_scalar)));
-  ASSERT_NO_FATAL_FAILURE(
-      (expect_domain_tile_matches<dimension_tag::dim3, TileSize>(dim3_vector)));
-  ASSERT_NO_FATAL_FAILURE(
-      (expect_domain_tile_matches<dimension_tag::dim3, TileSize>(dim3_tensor)));
 }
 
 namespace cert = specfem::testing::layout_certification_impl;
@@ -509,29 +404,6 @@ TEST(HierarchicalLayoutCertification, StaticScratchFixtures) {
       chunk3_left(buffer), cert::static_layout<false, 64, 5, 5, 5, 3>()));
 }
 
-class HierarchicalLayoutCertificationDomainTile
-    : public ::testing::TestWithParam<std::size_t> {};
-
-// Compare with the production GPU mapping for CUDA (32) and HIP (64) storage
-// tiles, at the ranks used by data_access/container.hpp.
-TEST_P(HierarchicalLayoutCertificationDomainTile, MatchesDomainViewMapping) {
-  const std::size_t offset_from_tile = GetParam();
-  ASSERT_NO_FATAL_FAILURE(
-      cert::expect_domain_tile_family<32>(32 + offset_from_tile - 2));
-  ASSERT_NO_FATAL_FAILURE(
-      cert::expect_domain_tile_family<64>(64 + offset_from_tile - 2));
-}
-
-// Element counts of tile - 1, tile, and tile + 1.
-INSTANTIATE_TEST_SUITE_P(TileBoundaries,
-                         HierarchicalLayoutCertificationDomainTile,
-                         ::testing::Values(1, 2, 3));
-
-TEST(HierarchicalLayoutCertification, SingleElementOccupiesOnePaddedTile) {
-  ASSERT_NO_FATAL_FAILURE(cert::expect_domain_tile_family<32>(1));
-  ASSERT_NO_FATAL_FAILURE(cert::expect_domain_tile_family<64>(1));
-}
-
 template <typename ArrayLayout>
 class HierarchicalLayoutCertificationNative : public ::testing::Test {};
 using NativeLayouts = ::testing::Types<Kokkos::LayoutLeft, Kokkos::LayoutRight>;
@@ -627,15 +499,12 @@ TEST(HierarchicalLayoutCertification, DeviceAcceptedFixtures) {
       Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, tiled);
   const auto strided_host =
       Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, strided);
-  using extents_type = Kokkos::dextents<std::size_t, 3>;
-  const typename specfem::datatype::DomainViewMapping<
-      specfem::element::dimension_tag::dim2, 32>::template mapping<extents_type>
-      production(extents_type{ elements, 5, 5 });
+  // Independent GPU domain-tile offset with B = 32 and P = 25.
   for (std::size_t i = 0; i < elements; ++i) {
     for (std::size_t z = 0; z < 5; ++z) {
       for (std::size_t x = 0; x < 5; ++x) {
-        EXPECT_EQ(tiled_host(production(i, z, x)),
-                  static_cast<int>(i * 25 + z * 5 + x));
+        const std::size_t offset = (i / 32) * 800 + i % 32 + 32 * (z + 5 * x);
+        EXPECT_EQ(tiled_host(offset), static_cast<int>(i * 25 + z * 5 + x));
       }
     }
   }

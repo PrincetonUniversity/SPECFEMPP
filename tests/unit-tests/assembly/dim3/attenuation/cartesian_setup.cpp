@@ -198,8 +198,8 @@ TEST(CartesianAnisotropicAttenuationSetup, MaterialsAreShiftedOnAssembly) {
   props.for_each_device_view([&](const auto view, const std::string &name) {
     if (name == "rho")
       return;
-    auto copy = specfem::datatype::create_mirror_view(view);
-    specfem::datatype::deep_copy(copy, view);
+    auto copy = specfem::experimental::layout::create_mirror_view(view);
+    specfem::experimental::layout::deep_copy(copy, view);
     device_copies.push_back(copy);
   });
   ASSERT_EQ(device_copies.size(), 21);

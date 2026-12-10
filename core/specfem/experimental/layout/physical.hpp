@@ -16,16 +16,6 @@ struct PhysicalRoot<layout::View<T, Mapping, KokkosStorage<NativeView>>>
           T, Mapping, KokkosStorage<NativeView>>::is_physical_root> {
   using native_type = NativeView;
   using memory_space = typename NativeView::memory_space;
-  using host_mirror_memory_space =
-      typename NativeView::host_mirror_type::memory_space;
-  // Shares the source when it is already mutable host-mirror storage.
-  using host_mirror_type = std::conditional_t<
-      std::is_same_v<memory_space, host_mirror_memory_space> &&
-          !std::is_const_v<T>,
-      layout::View<T, Mapping, KokkosStorage<NativeView>>,
-      layout::View<std::remove_const_t<T>, Mapping,
-                   KokkosStorage<Kokkos::View<std::remove_const_t<T> *,
-                                              host_mirror_memory_space>>>>;
 };
 
 template <typename View>
@@ -46,6 +36,30 @@ concept PhysicalCopy =
     std::is_trivially_copyable_v<typename SrcView::non_const_value_type> &&
     (DstView::rank() == SrcView::rank());
 
+template <typename A, typename B>
+KOKKOS_INLINE_FUNCTION constexpr bool equal_physical_tree(const A &a,
+                                                          const B &b) {
+  if constexpr (layout::is_tuple_v<A>) {
+    return [&]<std::size_t... I>(std::index_sequence<I...>) {
+      return (equal_physical_tree(layout::get<I>(a), layout::get<I>(b)) && ...);
+    }(std::make_index_sequence<layout::tuple_size_v<A>>{});
+  } else {
+    return integer(a) == integer(b);
+  }
+}
+
+// Exact equality of shape, strides, displacement, logical extents, emptiness
+// and physical span.
+template <typename A, typename B>
+KOKKOS_INLINE_FUNCTION constexpr bool
+same_physical_descriptor(const A &first, const B &second) {
+  const auto &a = first.layout();
+  const auto &b = second.layout();
+  return equal_physical_tree(physical_descriptor(a), physical_descriptor(b)) &&
+         a.empty() == b.empty() &&
+         first.required_span_size() == second.required_span_size();
+}
+
 template <typename DstView, typename SrcView>
 void require_physical_descriptor([[maybe_unused]] const DstView &destination,
                                  [[maybe_unused]] const SrcView &source) {
@@ -55,6 +69,12 @@ void require_physical_descriptor([[maybe_unused]] const DstView &destination,
           "layout physical descriptor mismatch");
 #endif
 }
+
+template <typename A, typename B>
+concept SameMappingViews =
+    ViewTraits<A>::is_view && ViewTraits<B>::is_view &&
+    std::is_same_v<std::remove_cv_t<typename A::mapping_type>,
+                   std::remove_cv_t<typename B::mapping_type>>;
 
 // Physical operations write [data, data + span). A native view owns every
 // element in that range only when its span is contiguous. A strided or sliced
@@ -87,6 +107,32 @@ template <typename View> auto physical_storage(const View &view) {
 namespace specfem::experimental::layout {
 
 /**
+ * @brief Require two views to have exactly equal layouts before they share a
+ * raw offset.
+ *
+ * Raw-offset sites compute one offset with offset() and apply it with
+ * at_offset() to several fields, such as a device root and its host mirror.
+ * That is correct only when the layouts are equal, so each site calls this
+ * check. Layouts of different types do not compile. Builds with checks abort
+ * when shape, strides, displacement, logical extents, emptiness or physical
+ * span differ; release builds compile the call to nothing. Device callable.
+ * @tparam A First view type. @tparam B Second view type, with the same
+ * mapping type and any storage.
+ * @param first View whose layout the offset was computed from.
+ * @param second View that reuses the offset.
+ */
+template <typename A, typename B>
+  requires layout_impl::SameMappingViews<A, B>
+KOKKOS_INLINE_FUNCTION void
+require_same_layout([[maybe_unused]] const A &first,
+                    [[maybe_unused]] const B &second) {
+#ifndef NDEBUG
+  layout_impl::require(layout_impl::same_physical_descriptor(first, second),
+                       "layout mismatch at a raw offset site");
+#endif
+}
+
+/**
  * @brief Create a mutable host mirror without copying source values.
  * @tparam T Element type. @tparam Mapping Root mapping.
  * @tparam Storage Backing storage.
@@ -105,7 +151,7 @@ template <typename T, typename Mapping, typename Storage>
 auto create_mirror_view(const View<T, Mapping, Storage> &source) {
   layout_impl::require_physical_region(source);
   using Source = View<T, Mapping, Storage>;
-  using Mirror = typename layout_impl::PhysicalRoot<Source>::host_mirror_type;
+  using Mirror = typename Source::host_mirror_type;
   if constexpr (std::is_same_v<Mirror, Source>) {
     return source;
   } else {

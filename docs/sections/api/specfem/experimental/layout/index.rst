@@ -9,8 +9,9 @@ coordinates to element offsets independently of storage ownership. Include
 ``transform.hpp`` and ``subview.hpp`` add reorganization and selection. The
 module has no notion of spectral-element domains: the padded domain layout is
 ``specfem::datatype::DomainLayout`` (:ref:`specfem_api_datatypes_domain_layout`),
-built on this module's public API. Existing ``DomainView`` types and storage
-conventions remain unchanged.
+built on this module's public API, and ``specfem::datatype::DomainView``
+(:ref:`specfem_api_datatypes_domain_view`) is an alias of ``ManagedView`` over
+it.
 
 Construction and indexing
 -------------------------
@@ -245,9 +246,8 @@ flag, because no runtime value can make it valid.
 These layout families in current use are accepted. The certification tests
 compare each one with the production code that produces it:
 
-- contiguous ``Kokkos::LayoutLeft`` and ``Kokkos::LayoutRight`` views, including
-  the CPU ``DomainView``;
-- the CUDA (32 lanes) and HIP (64 lanes) ``DomainView`` storage tiles, written as
+- contiguous ``Kokkos::LayoutLeft`` and ``Kokkos::LayoutRight`` views;
+- the CUDA (32 lanes) and HIP (64 lanes) domain storage tiles, written as
   ``((T, tiles), E1, ...) : ((1, T * E1 * ...), T, T * E1, ...)``, including
   the padded lanes of the last tile;
 - static scratch views of element and chunk data in either array layout;
@@ -593,8 +593,27 @@ reach from the backing pointer. For a padded root it includes the padding.
 can have excess capacity, and a transformed view reports its parent's storage.
 
 ``offset`` returns an offset relative to the original backing pointer. Reuse it
-only with a compatible mapping, element type and coordinate origin. The
-``flat_storage()`` handle retains managed storage and offers ``data()``,
+only with a compatible mapping, element type and coordinate origin.
+``at_offset(offset)`` on a root returns the element reference at such an
+offset, preserving element constness, and taking its address gives the storage
+address that contiguous SIMD loads use. Builds with checks abort when the
+offset is not below ``required_span_size()``. To compute one offset and apply it
+to several fields, call ``require_same_layout(first, other)`` at the site: both
+views must have the same mapping type, which a device view and its host mirror
+do, and builds with checks abort unless shape, strides, displacement, logical
+extents, emptiness and physical span are equal. In release builds it compiles
+to nothing. Both are device callable.
+
+.. code-block:: cpp
+
+   const std::size_t offset = xix.offset(ispec, iz, ix);
+   hl::require_same_layout(xix, jacobian);
+   const float value = xix.at_offset(offset) * jacobian.at_offset(offset);
+
+Views over Kokkos storage report their allocation ``label()``; borrowed
+raw-pointer views have none.
+
+The ``flat_storage()`` handle retains managed storage and offers ``data()``,
 ``size()`` and flat element access. Raw-pointer and unmanaged handles remain
 borrowed, including their flat handles. Callers retain external storage until
 all asynchronous work completes. Const elements remain const; a const handle
@@ -625,7 +644,9 @@ shares storage when that space matches the source and the elements are
 mutable. Kokkos retains host-accessible spaces such as CUDA UVM. Other sources
 receive a separate managed allocation in their native host-mirror memory space
 without copying source values. This includes const-element host sources.
-Use ``decltype(create_mirror_view(root))`` to name the result type.
+A root over Kokkos storage names that result type as its member
+``host_mirror_type``; borrowed raw-pointer and transformed views have no such
+member.
 A const handle to mutable elements remains writable.
 
 ``fill(root, value)`` writes every physical element, including padding and holes.
@@ -692,6 +713,7 @@ pointer in an unmanaged Kokkos view tagged with its actual memory space and use
 
 .. doxygenfunction:: specfem::experimental::layout::deep_copy
 
+.. doxygenfunction:: specfem::experimental::layout::require_same_layout
 
 Runtime layout descriptors
 --------------------------

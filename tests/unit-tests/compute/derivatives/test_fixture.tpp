@@ -98,7 +98,7 @@ void compute_derivatives_test_impl::ComputeDerivativesTest<Tags>::SetUp() {
     mesh.nglob = nspec * ngll * ngll * ngll;
     mesh.index_mapping = Mapping("index_mapping", nspec, ngll, ngll, ngll);
     assembly.jacobian_matrix = { nspec, ngll, ngll, ngll };
-    Kokkos::deep_copy(assembly.jacobian_matrix.etay, 1.0);
+    specfem::experimental::layout::fill(assembly.jacobian_matrix.etay, 1.0);
   }
   mesh.h_index_mapping = Kokkos::create_mirror_view(mesh.index_mapping);
   int iglob = 0;
@@ -112,9 +112,9 @@ void compute_derivatives_test_impl::ComputeDerivativesTest<Tags>::SetUp() {
   Kokkos::deep_copy(mesh.index_mapping, mesh.h_index_mapping);
 
   // Disjoint reference elements: identity Jacobians and normal GLL operators.
-  Kokkos::deep_copy(assembly.jacobian_matrix.xix, 1.0);
-  Kokkos::deep_copy(assembly.jacobian_matrix.gammaz, 1.0);
-  Kokkos::deep_copy(assembly.jacobian_matrix.jacobian, 1.0);
+  specfem::experimental::layout::fill(assembly.jacobian_matrix.xix, 1.0);
+  specfem::experimental::layout::fill(assembly.jacobian_matrix.gammaz, 1.0);
+  specfem::experimental::layout::fill(assembly.jacobian_matrix.jacobian, 1.0);
   static_cast<specfem::assembly::mesh_impl::quadrature<dimension> &>(mesh) =
       specfem::assembly::mesh_impl::quadrature<dimension>(
           specfem::quadrature::quadratures(specfem::quadrature::gll::gll{}));
