@@ -5,6 +5,7 @@
 #include "specfem/datatype/domain_view.hpp"
 #include "specfem/datatype/element_index_range.hpp"
 #include "specfem/io.hpp"
+#include "specfem/io/impl/layout_view.hpp"
 
 #include <Kokkos_Core.hpp>
 #include <boost/filesystem.hpp>
@@ -118,17 +119,17 @@ TEST(AttenuationCheckpointViews, BaseViewsRoundTripThroughNpy) {
 
   {
     specfem::io_backends::NPY<specfem::io::write>::File file(dir);
-    medium.for_each_checkpoint_view([&](const std::string &name,
-                                        const auto &view) {
-      file.createDataset(name, specfem::datatype::storage_view(view)).write();
-    });
+    medium.for_each_checkpoint_view(
+        [&](const std::string &name, const auto &view) {
+          specfem::io::impl::write_layout_view(file, name, view);
+        });
     file.flush();
   }
 
   // The file holds the rank-1 storage exactly as it is in memory.
   medium.for_each_checkpoint_view(
       [&](const std::string &name, const auto &view) {
-        const auto base = specfem::datatype::storage_view(view);
+        const auto &base = view.flat_storage().native;
         const auto raw = specfem_test::layout_oracle::read_npy_raw<type_real>(
             dir + "/" + name + ".npy");
         ASSERT_EQ(raw.shape.size(), 1u) << name;
@@ -145,7 +146,7 @@ TEST(AttenuationCheckpointViews, BaseViewsRoundTripThroughNpy) {
     specfem::io_backends::NPY<specfem::io::read>::File file(dir);
     medium.for_each_checkpoint_view(
         [&](const std::string &name, const auto &view) {
-          file.openDataset(name, specfem::datatype::storage_view(view)).read();
+          specfem::io::impl::read_layout_view(file, name, view);
         });
   }
 

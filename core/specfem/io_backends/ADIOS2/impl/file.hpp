@@ -126,7 +126,11 @@ public:
     return specfem::io_backends::impl::ADIOS2::Group<OpType>(io, engine, name);
   }
 
-  void flush() { engine->Flush(); }
+  void flush() {
+    // Checkpoint writers reuse their host buffers after flushing each step.
+    engine->PerformPuts();
+    engine->Flush();
+  }
 
   ~File() {
     if (engine) {

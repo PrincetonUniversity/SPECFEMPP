@@ -3,6 +3,7 @@
 #include "../test_fixture/test_fixture.hpp"
 #include "specfem/datatype/domain_view.hpp"
 #include "specfem/io.hpp"
+#include "specfem/io/impl/layout_view.hpp"
 #include "specfem/io/wavefield/reader.hpp"
 #include "specfem/io/wavefield/writer.hpp"
 #include "specfem/tag_dispatch.hpp"
@@ -90,8 +91,7 @@ void zero_attenuation(
           return;
         medium.for_each_checkpoint_view(
             [&](const std::string &, const auto &view) {
-              Kokkos::deep_copy(specfem::datatype::storage_view(view),
-                                type_real(0));
+              specfem::experimental::layout::fill(view, type_real(0));
             });
       });
 }
@@ -190,19 +190,19 @@ TEST_F(Assembly2D, AttenuationCheckpointHeaderIsRankOne) {
           const auto raw = specfem_test::layout_oracle::read_npy_raw<type_real>(
               group + "/Rxx.npy");
           ASSERT_EQ(raw.shape.size(), 1u);
-          EXPECT_EQ(raw.data.size(), specfem::datatype::storage_view(
-                                         medium.h_memory_variable_Rxx)
-                                         .extent(0));
-          EXPECT_EQ(raw.shape[0], specfem::datatype::storage_view(
-                                      medium.h_memory_variable_Rxx)
-                                      .extent(0));
+          const auto &view = medium.h_memory_variable_Rxx;
+          EXPECT_EQ(raw.data.size(), view.required_span_size());
+          EXPECT_EQ(raw.shape[0], view.required_span_size());
 
-          const auto stamp = specfem_test::layout_oracle::read_npy_raw<int>(
-              group + "/storage_tile_width.npy");
-          ASSERT_EQ(stamp.data.size(), 1u);
-          EXPECT_EQ(static_cast<std::size_t>(stamp.data[0]),
-                    specfem::datatype::storage_tile_width(
-                        medium.h_memory_variable_Rxx));
+          namespace hl = specfem::experimental::layout;
+          Kokkos::View<std::string *, Kokkos::HostSpace> layout("Rxx_layout",
+                                                                1);
+          boost::filesystem::path group_path(group);
+          specfem::io_backends::impl::NPY::Dataset<decltype(layout),
+                                                   specfem::io::read>(
+              group_path, "Rxx_layout", layout)
+              .read();
+          EXPECT_EQ(layout(0), hl::encode(hl::describe(view)));
           ++n_checked;
         });
 
@@ -211,7 +211,7 @@ TEST_F(Assembly2D, AttenuationCheckpointHeaderIsRankOne) {
   EXPECT_GT(n_checked, 0) << "No attenuation container was exercised";
 }
 
-TEST_F(Assembly2D, AttenuationCheckpointTileWidthMismatchThrows) {
+TEST_F(Assembly2D, AttenuationCheckpointLayoutMismatchThrows) {
   namespace impl = wavefield_checkpoint_impl;
   int n_checked = 0;
 
@@ -227,7 +227,7 @@ TEST_F(Assembly2D, AttenuationCheckpointTileWidthMismatchThrows) {
     boost::filesystem::create_directories(dir);
     impl::write_checkpoint(assembly, dir);
 
-    // Overwrite the tile-width stamp of every attenuating medium.
+    // Change the saved element kind for one view in each attenuating medium.
     const int n_before = n_checked;
     specfem::tag_dispatch::for_each(
         impl::AttenuationType::attenuation_medium_combinations,
@@ -236,15 +236,16 @@ TEST_F(Assembly2D, AttenuationCheckpointTileWidthMismatchThrows) {
               assembly.attenuation.attenuation_storage.template get<TagsType>();
           if (medium.element_range.extent(0) == 0)
             return;
-          Kokkos::View<int *, Kokkos::HostSpace> bad("bad_tile_width", 1);
-          bad(0) = static_cast<int>(specfem::datatype::storage_tile_width(
-                       medium.h_memory_variable_Rxx)) +
-                   1;
+          namespace hl = specfem::experimental::layout;
+          Kokkos::View<std::string *, Kokkos::HostSpace> bad("bad_layout", 1);
+          bad(0) = hl::encode(hl::describe(medium.h_memory_variable_Rxx));
+          ASSERT_EQ(bad(0).find("hl1;float"), 0u);
+          bad(0).replace(4, 5, "uint");
           boost::filesystem::path group_path(
               impl::attenuation_group_path(dir, TagsType::medium_tag));
           specfem::io_backends::impl::NPY::Dataset<decltype(bad),
                                                    specfem::io::write>(
-              group_path, "storage_tile_width", bad)
+              group_path, "Rxx_layout", bad)
               .write();
           ++n_checked;
         });
