@@ -436,7 +436,7 @@ void construct_layout() {
   const std::size_t tile = 0;
   [[maybe_unused]] const auto invalid =
       mapping.offset(hl::make_tuple(hl::make_tuple(hl::c<7>, tile), 1));
-#elif LAYOUT_COMPILE_CASE >= 84 && LAYOUT_COMPILE_CASE <= 103
+#elif LAYOUT_COMPILE_CASE >= 84 && LAYOUT_COMPILE_CASE <= 101
   const auto mapping = padded_2d();
   using V = hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace>;
   const V root("root", mapping);
@@ -469,11 +469,11 @@ void construct_layout() {
 #elif LAYOUT_COMPILE_CASE == 94
   hl::deep_copy(full, root);
 #elif LAYOUT_COMPILE_CASE == 95
-  const auto flat = hl::make_layout(hl::make_tuple(4), hl::make_tuple(1));
-  const auto nested = hl::make_layout(hl::make_tuple(hl::make_tuple(2, 2)),
-                                      hl::make_tuple(hl::make_tuple(1, 2)));
-  hl::ManagedView<int, decltype(flat), Kokkos::HostSpace> a("a", flat);
-  hl::ManagedView<int, decltype(nested), Kokkos::HostSpace> b("b", nested);
+  const auto rank_one = hl::make_layout(hl::make_tuple(4), hl::make_tuple(1));
+  const auto rank_two =
+      hl::make_layout(hl::make_tuple(4, 1), hl::make_tuple(1, 4));
+  hl::ManagedView<int, decltype(rank_one), Kokkos::HostSpace> a("a", rank_one);
+  hl::ManagedView<int, decltype(rank_two), Kokkos::HostSpace> b("b", rank_two);
   hl::deep_copy(a, b);
 #elif LAYOUT_COMPILE_CASE == 96
   const auto transformed_mapping = hl::permute<hl::ModePath<>, 0, 1>(mapping);
@@ -487,26 +487,6 @@ void construct_layout() {
   N source("source", mapping);
   N destination("destination", mapping);
   hl::deep_copy(destination, source);
-#elif LAYOUT_COMPILE_CASE == 102
-  // Same padded shape, strides and span; the static logical extents differ.
-  const auto seven = padded();
-  const auto eight =
-      hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<32>, hl::c<1>)),
-                      hl::make_tuple(hl::make_tuple(hl::c<1>, hl::c<32>)),
-                      hl::make_tuple(hl::c<8>));
-  hl::ManagedView<int, decltype(seven), Kokkos::HostSpace> a("seven", seven);
-  hl::ManagedView<int, decltype(eight), Kokkos::HostSpace> b("eight", eight);
-  hl::deep_copy(b, a);
-#elif LAYOUT_COMPILE_CASE == 103
-  // Static strides differ.
-  const auto unit =
-      hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<1>));
-  const auto doubled =
-      hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<2>));
-  hl::ManagedView<int, decltype(unit), Kokkos::HostSpace> a("unit", unit);
-  hl::ManagedView<int, decltype(doubled), Kokkos::HostSpace> b("doubled",
-                                                               doubled);
-  hl::deep_copy(a, b);
 #else
   // Raw pointers carry no memory space, so physical operations reject them.
   int *const pointer = root.flat_storage().data();

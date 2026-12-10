@@ -9,8 +9,9 @@ coordinates to element offsets independently of storage ownership. Include
 ``transform.hpp`` and ``subview.hpp`` add reorganization and selection. The
 module has no notion of spectral-element domains: the padded domain layout is
 ``specfem::datatype::DomainLayout`` (:ref:`specfem_api_datatypes_domain_layout`),
-built on this module's public API. Existing ``DomainView`` types and storage
-conventions remain unchanged.
+built on this module's public API, and ``specfem::datatype::DomainView``
+(:ref:`specfem_api_datatypes_domain_view`) is an alias of ``ManagedView`` over
+it.
 
 Construction and indexing
 -------------------------
@@ -245,9 +246,8 @@ flag, because no runtime value can make it valid.
 These layout families in current use are accepted. The certification tests
 compare each one with the production code that produces it:
 
-- contiguous ``Kokkos::LayoutLeft`` and ``Kokkos::LayoutRight`` views, including
-  the CPU ``DomainView``;
-- the CUDA (32 lanes) and HIP (64 lanes) ``DomainView`` storage tiles, written as
+- contiguous ``Kokkos::LayoutLeft`` and ``Kokkos::LayoutRight`` views;
+- the CUDA (32 lanes) and HIP (64 lanes) domain storage tiles, written as
   ``((T, tiles), E1, ...) : ((1, T * E1 * ...), T, T * E1, ...)``, including
   the padded lanes of the last tile;
 - static scratch views of element and chunk data in either array layout;
@@ -593,8 +593,27 @@ reach from the backing pointer. For a padded root it includes the padding.
 can have excess capacity, and a transformed view reports its parent's storage.
 
 ``offset`` returns an offset relative to the original backing pointer. Reuse it
-only with a compatible mapping, element type and coordinate origin. The
-``flat_storage()`` handle retains managed storage and offers ``data()``,
+only with a compatible mapping, element type and coordinate origin.
+``at_offset(offset)`` on a root returns the element reference at such an
+offset, preserving element constness, and taking its address gives the storage
+address that contiguous SIMD loads use. Builds with checks abort when the
+offset is not below ``required_span_size()``. To compute one offset and apply it
+to several fields, call ``require_same_layout(first, other)`` at the site: both
+views must have the same mapping type, which a device view and its host mirror
+do, and builds with checks abort unless shape, strides, displacement, logical
+extents, emptiness and physical span are equal. In release builds it compiles
+to nothing. Both are device callable.
+
+.. code-block:: cpp
+
+   const std::size_t offset = xix.offset(ispec, iz, ix);
+   hl::require_same_layout(xix, jacobian);
+   const float value = xix.at_offset(offset) * jacobian.at_offset(offset);
+
+Views over Kokkos storage report their allocation ``label()``; borrowed
+raw-pointer views have none.
+
+The ``flat_storage()`` handle retains managed storage and offers ``data()``,
 ``size()`` and flat element access. Raw-pointer and unmanaged handles remain
 borrowed, including their flat handles. Callers retain external storage until
 all asynchronous work completes. Const elements remain const; a const handle
@@ -625,15 +644,15 @@ shares storage when that space matches the source and the elements are
 mutable. Kokkos retains host-accessible spaces such as CUDA UVM. Other sources
 receive a separate managed allocation in their native host-mirror memory space
 without copying source values. This includes const-element host sources.
-Use ``decltype(create_mirror_view(root))`` to name the result type.
+A root over Kokkos storage names that result type as its member
+``host_mirror_type``; borrowed raw-pointer and transformed views have no such
+member.
 A const handle to mutable elements remains writable.
 
 ``fill(root, value)`` writes every physical element, including padding and holes.
 ``deep_copy(destination, source)`` copies that full region. Copy operands must
-have equal logical extents, recursive shape and stride values, and full physical
-spans. Equal static and runtime encodings interoperate. Equivalent offsets with
-different hierarchies are insufficient. Copy requires the same underlying
-element type and mutable destination elements. Const sources are permitted.
+have compatible layouts and the same underlying element type. The destination
+must have mutable elements. Const sources are permitted.
 The element type must be trivially copyable. The copy moves raw bytes and never
 calls the element's copy assignment, so a type such as one that owns heap memory
 would end up shared between source and destination. ``fill`` has no such
@@ -643,12 +662,9 @@ Every operand must be backed by a Kokkos view, managed or unmanaged, and be an
 untransformed root with ``storage_span_size()`` equal
 to ``required_span_size()``. Identity permutations and full-range slices also
 lose eligibility. Handle copies retain it. No operation restores eligibility.
-Runtime descriptor and span mismatches abort in debug builds and violate release
-preconditions. Unsupported element types, hierarchies and transformed operands
-fail compilation. So does a copy whose operands carry different compile-time
-values in their shape, strides, displacement or logical extents, such as
-logical extents ``c<7>`` and ``c<8>`` over the same padded tile. A pair with a
-runtime value on either side compiles and is checked at runtime in debug builds.
+Incompatible descriptors and invalid exact spans abort in debug builds and
+violate release preconditions. Different logical ranks, mismatched element
+types and transformed operands fail compilation.
 
 Native storage must also have a contiguous span, so that every element in
 ``[data(), data() + span())`` belongs to the native view. Each operation checks
@@ -696,3 +712,61 @@ pointer in an unmanaged Kokkos view tagged with its actual memory space and use
 .. doxygenfunction:: specfem::experimental::layout::fill
 
 .. doxygenfunction:: specfem::experimental::layout::deep_copy
+
+.. doxygenfunction:: specfem::experimental::layout::require_same_layout
+
+Runtime layout descriptors
+--------------------------
+
+Include ``specfem/experimental/layout/descriptor.hpp`` to inspect a root
+through its host handle. ``describe(view)`` owns a snapshot of the mapping's
+metadata, including the element kind and size. It works for managed and
+borrowed roots, including device allocations. It accepts a ``Layout`` or a
+named mapping that declares its equivalent ``Layout`` as ``layout_type``.
+The named mapping promises identical state, validity, offsets and span.
+Describing a root requires no element access. Static and runtime metadata
+with the same values yield equal descriptors.
+
+``encode(descriptor)`` writes the raw metadata as text in this format::
+
+   hl1;<type>;empty=<0|1>;disabled=<0|1>;disp=<n>;shape=<tree>;strides=<tree>;logical=(<n>,...)
+
+The type is ``int<bits>``, ``uint<bits>``, ``float<bits>`` or ``bytes<n>``.
+Each tree is a decimal leaf or a parenthesized, comma-separated list of
+children. The outer lists contain one entry per top-level mode. A rank-zero
+mapping uses empty lists. An explicitly constructed zero-extent mapping is
+empty and enabled. A default-constructed mapping is empty and disabled.
+``decode(text)`` throws ``std::runtime_error`` on invalid metadata, arithmetic
+overflow or an unknown version. Moving a descriptor leaves its source with
+a valid disabled rank-zero descriptor for one-byte opaque elements.
+
+``compatible(a, b)`` requires matching element kinds and sizes, logical
+extents, and empty and disabled flags. For nonempty roots it also requires the
+same displacement, span and physical offset for every valid logical index.
+It compares each mode independently by walking leaves in first-leaf-fastest
+order, removing singleton leaves, merging contiguous adjacent leaves and
+repeatedly clipping the outer leaf to the logical bound. For example, a flat
+32-element mode and a mode split into 4 by 8 contiguous elements can be
+compatible even though their encoded trees differ. Physical copies include
+the entire span, including any padding and holes.
+
+``first_layout_mismatch(a, b)`` returns the first failed check, in
+``LayoutMismatch`` declaration order. Compatible pairs return
+``std::nullopt``. A mode-offset mismatch can depend on both shape and
+strides. Callers can report the failing check alongside the two encoded
+descriptors.
+
+.. doxygenclass:: specfem::experimental::layout::LayoutDescriptor
+   :members:
+
+.. doxygenfunction:: specfem::experimental::layout::describe
+
+.. doxygenfunction:: specfem::experimental::layout::encode
+
+.. doxygenfunction:: specfem::experimental::layout::decode
+
+.. doxygenfunction:: specfem::experimental::layout::compatible
+
+.. doxygenenum:: specfem::experimental::layout::LayoutMismatch
+
+.. doxygenfunction:: specfem::experimental::layout::first_layout_mismatch

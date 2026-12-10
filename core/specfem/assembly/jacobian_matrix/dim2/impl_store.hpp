@@ -1,6 +1,7 @@
 #pragma once
 
 #include "specfem/data_access.hpp"
+#include "specfem/datatype/domain_view.hpp"
 #include "specfem/enums.hpp"
 #include <Kokkos_Core.hpp>
 #include <type_traits>
@@ -37,43 +38,60 @@ inline void impl_store(const IndexType &index, const ContainerType &derivatives,
 
   const auto mask = index.template get_mask<simd>();
 
-  const auto &mapping = derivatives.xix.mapping();
-  const std::size_t _index = mapping(ispec, iz, ix);
+  const std::size_t _index = derivatives.xix.offset(ispec, iz, ix);
 
   if constexpr (on_device) {
     Kokkos::Experimental::simd_partial_store(jacobian_matrix.xix(),
-                                             &derivatives.xix.data()[_index],
+                                             &derivatives.xix.at_offset(_index),
                                              mask, tag_type());
-    Kokkos::Experimental::simd_partial_store(jacobian_matrix.gammax(),
-                                             &derivatives.gammax.data()[_index],
-                                             mask, tag_type());
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.gammax);
+    Kokkos::Experimental::simd_partial_store(
+        jacobian_matrix.gammax(), &derivatives.gammax.at_offset(_index), mask,
+        tag_type());
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.xiz);
     Kokkos::Experimental::simd_partial_store(jacobian_matrix.xiz(),
-                                             &derivatives.xiz.data()[_index],
+                                             &derivatives.xiz.at_offset(_index),
                                              mask, tag_type());
-    Kokkos::Experimental::simd_partial_store(jacobian_matrix.gammaz(),
-                                             &derivatives.gammaz.data()[_index],
-                                             mask, tag_type());
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.gammaz);
+    Kokkos::Experimental::simd_partial_store(
+        jacobian_matrix.gammaz(), &derivatives.gammaz.at_offset(_index), mask,
+        tag_type());
     if constexpr (StoreJacobian) {
+      specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                         derivatives.jacobian);
       Kokkos::Experimental::simd_partial_store(
-          jacobian_matrix.jacobian(), &derivatives.jacobian.data()[_index],
+          jacobian_matrix.jacobian(), &derivatives.jacobian.at_offset(_index),
           mask, tag_type());
     }
   } else {
-    Kokkos::Experimental::simd_partial_store(jacobian_matrix.xix(),
-                                             &derivatives.h_xix.data()[_index],
-                                             mask, tag_type());
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_xix);
     Kokkos::Experimental::simd_partial_store(
-        jacobian_matrix.gammax(), &derivatives.h_gammax.data()[_index], mask,
+        jacobian_matrix.xix(), &derivatives.h_xix.at_offset(_index), mask,
         tag_type());
-    Kokkos::Experimental::simd_partial_store(jacobian_matrix.xiz(),
-                                             &derivatives.h_xiz.data()[_index],
-                                             mask, tag_type());
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_gammax);
     Kokkos::Experimental::simd_partial_store(
-        jacobian_matrix.gammaz(), &derivatives.h_gammaz.data()[_index], mask,
+        jacobian_matrix.gammax(), &derivatives.h_gammax.at_offset(_index), mask,
+        tag_type());
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_xiz);
+    Kokkos::Experimental::simd_partial_store(
+        jacobian_matrix.xiz(), &derivatives.h_xiz.at_offset(_index), mask,
+        tag_type());
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_gammaz);
+    Kokkos::Experimental::simd_partial_store(
+        jacobian_matrix.gammaz(), &derivatives.h_gammaz.at_offset(_index), mask,
         tag_type());
     if constexpr (StoreJacobian) {
+      specfem::experimental::layout::require_same_layout(
+          derivatives.xix, derivatives.h_jacobian);
       Kokkos::Experimental::simd_partial_store(
-          jacobian_matrix.jacobian(), &derivatives.h_jacobian.data()[_index],
+          jacobian_matrix.jacobian(), &derivatives.h_jacobian.at_offset(_index),
           mask, tag_type());
     }
   }
@@ -102,24 +120,41 @@ inline void impl_store(const IndexType &index, const ContainerType &derivatives,
 
   constexpr static bool StoreJacobian = PointType::store_jacobian;
 
-  const auto &mapping = derivatives.xix.mapping();
-  const std::size_t _index = mapping(ispec, iz, ix);
+  const std::size_t _index = derivatives.xix.offset(ispec, iz, ix);
 
   if constexpr (on_device) {
-    derivatives.xix.data()[_index] = jacobian_matrix.xix();
-    derivatives.gammax.data()[_index] = jacobian_matrix.gammax();
-    derivatives.xiz.data()[_index] = jacobian_matrix.xiz();
-    derivatives.gammaz.data()[_index] = jacobian_matrix.gammaz();
+    derivatives.xix.at_offset(_index) = jacobian_matrix.xix();
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.gammax);
+    derivatives.gammax.at_offset(_index) = jacobian_matrix.gammax();
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.xiz);
+    derivatives.xiz.at_offset(_index) = jacobian_matrix.xiz();
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.gammaz);
+    derivatives.gammaz.at_offset(_index) = jacobian_matrix.gammaz();
     if constexpr (StoreJacobian) {
-      derivatives.jacobian.data()[_index] = jacobian_matrix.jacobian();
+      specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                         derivatives.jacobian);
+      derivatives.jacobian.at_offset(_index) = jacobian_matrix.jacobian();
     }
   } else {
-    derivatives.h_xix.data()[_index] = jacobian_matrix.xix();
-    derivatives.h_gammax.data()[_index] = jacobian_matrix.gammax();
-    derivatives.h_xiz.data()[_index] = jacobian_matrix.xiz();
-    derivatives.h_gammaz.data()[_index] = jacobian_matrix.gammaz();
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_xix);
+    derivatives.h_xix.at_offset(_index) = jacobian_matrix.xix();
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_gammax);
+    derivatives.h_gammax.at_offset(_index) = jacobian_matrix.gammax();
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_xiz);
+    derivatives.h_xiz.at_offset(_index) = jacobian_matrix.xiz();
+    specfem::experimental::layout::require_same_layout(derivatives.xix,
+                                                       derivatives.h_gammaz);
+    derivatives.h_gammaz.at_offset(_index) = jacobian_matrix.gammaz();
     if constexpr (StoreJacobian) {
-      derivatives.h_jacobian.data()[_index] = jacobian_matrix.jacobian();
+      specfem::experimental::layout::require_same_layout(
+          derivatives.xix, derivatives.h_jacobian);
+      derivatives.h_jacobian.at_offset(_index) = jacobian_matrix.jacobian();
     }
   }
 }

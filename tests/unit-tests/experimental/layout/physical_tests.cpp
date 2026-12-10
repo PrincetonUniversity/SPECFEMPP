@@ -4,6 +4,7 @@
 #else
 #define PHYSICAL_SUITE Physical
 #endif
+#include "restricted_mapping.hpp"
 #include "specfem/datatype/domain_layout.hpp"
 #include "specfem/experimental/layout/physical.hpp"
 #include "specfem/experimental/layout/tile.hpp"
@@ -77,12 +78,53 @@ TEST(PHYSICAL_SUITE, PhysicalPaddingRoundTrip) {
   }
 }
 
+TEST(PHYSICAL_SUITE, CompatibleDifferentTreesCopy) {
+  using Space = Kokkos::DefaultExecutionSpace::memory_space;
+  const auto src = sd::make_domain_view<int, 32, Space>("src", 32, 5);
+  const auto dst = sd::make_domain_view<int, 1, Space>("dst", 32, 5);
+  const auto input = hl::create_mirror_view(src);
+  for (int component = 0; component < 5; ++component) {
+    for (int element = 0; element < 32; ++element) {
+      input(element, component) = element + 32 * component;
+    }
+  }
+  if constexpr (!std::is_same_v<Space, Kokkos::HostSpace>) {
+    hl::deep_copy(src, input);
+  }
+  hl::deep_copy(dst, src);
+  const auto result = hl::create_mirror_view(dst);
+  if constexpr (!std::is_same_v<Space, Kokkos::HostSpace>) {
+    hl::deep_copy(result, dst);
+  }
+  for (int component = 0; component < 5; ++component) {
+    for (int element = 0; element < 32; ++element) {
+      EXPECT_EQ(result(element, component), element + 32 * component);
+    }
+  }
+}
+
 #ifdef SPECFEM_LAYOUT_FORCE_DEBUG
 TEST(PHYSICAL_SUITE, DescriptorMismatchDebug) {
-  const auto a = sd::make_domain_layout<32>(7, 2);
-  const auto b = sd::make_domain_layout<32>(8, 2);
+  const auto a = sd::make_domain_layout<32>(hl::c<7>, hl::c<2>);
+  const auto b = sd::make_domain_layout<32>(hl::c<8>, hl::c<2>);
   hl::ManagedView<int, decltype(a), Kokkos::HostSpace> dst("dst", a);
   hl::ManagedView<int, decltype(b), Kokkos::HostSpace> src("src", b);
+  EXPECT_DEATH(hl::deep_copy(dst, src), "physical descriptor mismatch");
+}
+
+TEST(PHYSICAL_SUITE, DisabledCopyMismatchDebug) {
+  auto empty = sd::make_domain_view<int, 1, Kokkos::HostSpace>("empty", 0);
+  const decltype(empty) disabled;
+  EXPECT_DEATH(hl::deep_copy(empty, disabled), "physical descriptor mismatch");
+}
+
+TEST(PHYSICAL_SUITE, StaticStrideMismatchDebug) {
+  const auto a =
+      hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<1>));
+  const auto b =
+      hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<2>));
+  const hl::ManagedView<int, decltype(a), Kokkos::HostSpace> dst("dst", a);
+  const hl::ManagedView<int, decltype(b), Kokkos::HostSpace> src("src", b);
   EXPECT_DEATH(hl::deep_copy(dst, src), "physical descriptor mismatch");
 }
 #endif
@@ -379,7 +421,7 @@ TEST(PHYSICAL_SUITE, PhysicalOperationConstraints) {
                                       hl::make_tuple(hl::make_tuple(1, 2)));
   using A = hl::ManagedView<int, decltype(flat)>;
   using B = hl::ManagedView<int, decltype(nested)>;
-  static_assert(!pi::CanCopy<A, B>);
+  static_assert(pi::CanCopy<A, B> && !pi::CanCopy<A, V>);
   // Raw pointers carry no memory space.
   using R = decltype(hl::make_view(root.flat_storage().data(), 64, mapping));
   static_assert(!pi::CanMirror<R> && !pi::CanFill<R> && !pi::CanCopy<R, V> &&
@@ -389,13 +431,12 @@ TEST(PHYSICAL_SUITE, PhysicalOperationConstraints) {
       hl::ManagedView<pi::SelfReference, decltype(mapping), Kokkos::HostSpace>;
   static_assert(!std::is_trivially_copyable_v<pi::SelfReference>);
   static_assert(pi::CanMirror<N> && !pi::CanCopy<N, N>);
-  // Descriptor values that differ in the types reject the copy. A runtime
-  // value on either side leaves it to the debug runtime check.
+  // Static and dynamic descriptors use the same debug compatibility check.
   const auto seven = sd::make_domain_layout<32>(hl::c<7>, hl::c<2>);
   const auto eight = sd::make_domain_layout<32>(hl::c<8>, hl::c<2>);
   using V7 = hl::ManagedView<int, decltype(seven), Kokkos::HostSpace>;
   using V8 = hl::ManagedView<int, decltype(eight), Kokkos::HostSpace>;
-  static_assert(!pi::CanCopy<V7, V8> && !pi::CanCopy<V8, V7>);
+  static_assert(pi::CanCopy<V7, V8> && pi::CanCopy<V8, V7>);
   static_assert(pi::CanCopy<V7, V> && pi::CanCopy<V, V7> &&
                 pi::CanCopy<V7, V7>);
   const auto unit =
@@ -407,7 +448,26 @@ TEST(PHYSICAL_SUITE, PhysicalOperationConstraints) {
   using U = hl::ManagedView<int, decltype(unit), Kokkos::HostSpace>;
   using D = hl::ManagedView<int, decltype(doubled), Kokkos::HostSpace>;
   using Rt = hl::ManagedView<int, decltype(runtime), Kokkos::HostSpace>;
-  static_assert(!pi::CanCopy<U, D> && pi::CanCopy<U, Rt> && pi::CanCopy<Rt, U>);
+  static_assert(pi::CanCopy<U, D> && pi::CanCopy<U, Rt> && pi::CanCopy<Rt, U>);
+}
+
+TEST(PHYSICAL_SUITE, CustomValiditySupportsFillAndMirrors) {
+  namespace pi = specfem::testing::physical_impl;
+  namespace lt = specfem::testing::layout_transform_impl;
+  using Restricted =
+      hl::ManagedView<int, lt::RestrictedMapping, Kokkos::HostSpace>;
+  using Rectangular =
+      hl::ManagedView<int, lt::restricted_base, Kokkos::HostSpace>;
+  static_assert(pi::CanCopy<Rectangular, Rectangular>);
+  static_assert(!pi::CanCopy<Restricted, Rectangular> &&
+                !pi::CanCopy<Rectangular, Restricted> &&
+                !pi::CanCopy<Restricted, Restricted>);
+
+  const Restricted root("restricted", lt::RestrictedMapping{});
+  hl::fill(root, 7);
+  const auto mirror = hl::create_mirror_view(root);
+  EXPECT_FALSE(mirror.valid(1, 0));
+  EXPECT_EQ(mirror.flat_storage().native(1), 7);
 }
 
 #ifdef SPECFEM_LAYOUT_FORCE_DEBUG
@@ -447,6 +507,171 @@ TEST(PHYSICAL_SUITE, LogicalExtentMismatchDebug) {
   ASSERT_EQ(src.required_span_size(), dst.required_span_size());
   EXPECT_DEATH(hl::deep_copy(dst, src), "physical descriptor mismatch");
   EXPECT_DEATH(hl::deep_copy(src, dst), "physical descriptor mismatch");
+}
+#endif
+
+namespace specfem::testing::physical_impl {
+template <typename View>
+concept HasLabel = requires(const View &view) { view.label(); };
+} // namespace specfem::testing::physical_impl
+
+TEST(PHYSICAL_SUITE, ManagedViewsReportTheirLabel) {
+  const auto mapping = sd::make_domain_layout<32>(7, 2);
+  using V = hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace>;
+  const V field("field_label", mapping);
+  EXPECT_EQ(field.label(), "field_label");
+  const hl::ManagedView<const int, decltype(mapping), Kokkos::HostSpace>
+      read_only(field);
+  EXPECT_EQ(read_only.label(), "field_label");
+  const V copy = field;
+  EXPECT_EQ(copy.label(), "field_label");
+  // Borrowed storage carries no allocation label.
+  using Borrowed = decltype(hl::make_view(std::declval<int *>(), 64, mapping));
+  static_assert(!specfem::testing::physical_impl::HasLabel<Borrowed>);
+  static_assert(specfem::testing::physical_impl::HasLabel<V>);
+}
+
+namespace specfem::testing::physical_impl {
+template <typename View>
+concept HasAtOffset =
+    requires(const View &view) { view.at_offset(std::size_t{ 0 }); };
+} // namespace specfem::testing::physical_impl
+
+TEST(PHYSICAL_SUITE, AtOffsetReusesOneOffsetAcrossEqualLayouts) {
+  // B = 32 over (7, 2): lane e of row z sits at e + 32 * z.
+  const auto mapping = sd::make_domain_layout<32>(7, 2);
+  using V = hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace>;
+  const V first("first", mapping);
+  const V second("second", mapping);
+  const std::size_t offset = first.offset(6, 1);
+  EXPECT_EQ(offset, 38u);
+  static_assert(std::is_same_v<decltype(first.at_offset(offset)), int &>);
+  first.at_offset(offset) = 5;
+  second.at_offset(offset) = 7;
+  EXPECT_EQ(first(6, 1), 5);
+  EXPECT_EQ(second(6, 1), 7);
+  // The address of the first lane gives contiguous lanes, as SIMD loads use.
+  int *const lanes = &first.at_offset(first.offset(0, 1));
+  lanes[3] = 9;
+  EXPECT_EQ(first(3, 1), 9);
+  const hl::ManagedView<const int, decltype(mapping), Kokkos::HostSpace>
+      read_only(first);
+  static_assert(
+      std::is_same_v<decltype(read_only.at_offset(offset)), const int &>);
+  EXPECT_EQ(&read_only.at_offset(offset), &first.at_offset(offset));
+  // The last physical element, a padding lane, is reachable.
+  first.at_offset(63) = 11;
+  EXPECT_EQ(first.at_offset(63), 11);
+  // Raw offsets apply only to roots.
+  using Slice = decltype(hl::subview(first, hl::all, 1));
+  static_assert(!specfem::testing::physical_impl::HasAtOffset<Slice>);
+  static_assert(specfem::testing::physical_impl::HasAtOffset<V>);
+}
+
+#ifdef SPECFEM_LAYOUT_FORCE_DEBUG
+TEST(PHYSICAL_SUITE, AtOffsetBoundsDebug) {
+  const auto mapping = sd::make_domain_layout<32>(7, 2);
+  const hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace> field(
+      "field", mapping);
+  EXPECT_DEATH((void)field.at_offset(field.required_span_size()),
+               "layout raw offset out of bounds");
+}
+#endif
+
+namespace specfem::testing::physical_impl {
+template <typename View>
+concept HasHostMirror = requires { typename View::host_mirror_type; };
+
+template <typename View>
+using MirrorOf = decltype(hl::create_mirror_view(std::declval<const View &>()));
+} // namespace specfem::testing::physical_impl
+
+TEST(PHYSICAL_SUITE, HostMirrorTypeMatchesCreateMirrorView) {
+  namespace impl = specfem::testing::physical_impl;
+  using M = std::remove_cv_t<decltype(sd::make_domain_layout<32>(7, 2))>;
+  using Host = hl::ManagedView<int, M, Kokkos::HostSpace>;
+  using ConstHost = hl::ManagedView<const int, M, Kokkos::HostSpace>;
+  using Device = hl::ManagedView<int, M>;
+  using ConstDevice = hl::ManagedView<const int, M>;
+  // A mutable host root is its own mirror; a const root mirrors to a
+  // separate mutable host view.
+  static_assert(std::is_same_v<Host::host_mirror_type, Host>);
+  static_assert(std::is_same_v<ConstHost::host_mirror_type, Host>);
+  static_assert(std::is_same_v<Host::host_mirror_type, impl::MirrorOf<Host>>);
+  static_assert(
+      std::is_same_v<ConstHost::host_mirror_type, impl::MirrorOf<ConstHost>>);
+  static_assert(
+      std::is_same_v<Device::host_mirror_type, impl::MirrorOf<Device>>);
+  static_assert(std::is_same_v<ConstDevice::host_mirror_type,
+                               impl::MirrorOf<ConstDevice>>);
+  static_assert(std::is_same_v<typename Device::host_mirror_type::mapping_type,
+                               typename Device::mapping_type>);
+  // Borrowed and transformed views have no host mirror type.
+  using Borrowed = decltype(hl::make_view(std::declval<int *>(), 64, M{}));
+  using Slice = decltype(hl::subview(std::declval<const Host &>(), hl::all, 1));
+  static_assert(!impl::HasHostMirror<Borrowed>);
+  static_assert(!impl::HasHostMirror<Slice>);
+}
+
+namespace specfem::testing::physical_impl {
+template <typename A, typename B>
+concept SameLayoutCheckable =
+    requires(const A &a, const B &b) { hl::require_same_layout(a, b); };
+
+// Checks two device roots inside a kernel and writes through a raw offset.
+template <typename View>
+void require_same_layout_on_device(const View &first, const View &second) {
+  Kokkos::parallel_for(
+      "require_same_layout_device", 1, KOKKOS_LAMBDA(int) {
+        hl::require_same_layout(first, second);
+        const std::size_t offset = first.offset(6, 1);
+        second.at_offset(offset) = first.at_offset(offset) + 1;
+      });
+  Kokkos::fence();
+}
+} // namespace specfem::testing::physical_impl
+
+TEST(PHYSICAL_SUITE, RequireSameLayoutAcceptsEqualLayouts) {
+  namespace impl = specfem::testing::physical_impl;
+  const auto mapping = sd::make_domain_layout<32>(7, 2);
+  using M = std::remove_cv_t<decltype(mapping)>;
+  using Device = hl::ManagedView<int, M>;
+  const Device first("first", mapping);
+  const Device second("second", first.layout());
+  auto host = hl::create_mirror_view(first);
+  // A device root and its host mirror differ in storage type, not mapping.
+  hl::require_same_layout(first, host);
+  hl::require_same_layout(host, second);
+  const hl::ManagedView<const int, M> read_only(first);
+  hl::require_same_layout(read_only, first);
+  hl::fill(host, 0);
+  host(6, 1) = 41;
+  hl::deep_copy(first, host);
+  impl::require_same_layout_on_device(first, second);
+  hl::deep_copy(host, second);
+  EXPECT_EQ(host(6, 1), 42);
+  // Views over different mapping types cannot share raw offsets.
+  using Other = hl::ManagedView<
+      int, std::remove_cv_t<decltype(sd::make_domain_layout<64>(7, 2))>>;
+  static_assert(!impl::SameLayoutCheckable<Device, Other>);
+  static_assert(impl::SameLayoutCheckable<Device, decltype(host)>);
+}
+
+#ifdef SPECFEM_LAYOUT_FORCE_DEBUG
+TEST(PHYSICAL_SUITE, RequireSameLayoutDebug) {
+  using M = std::remove_cv_t<decltype(sd::make_domain_layout<32>(7, 2))>;
+  using V = hl::ManagedView<int, M, Kokkos::HostSpace>;
+  const V seven("seven", 7, 2);
+  // Same tile count, strides and span; only the logical element count differs.
+  const V six("six", 6, 2);
+  const V wider("wider", 7, 3);
+  const V two_tiles("two_tiles", 33, 2);
+  const V empty;
+  hl::require_same_layout(seven, V("copy", seven.layout()));
+  EXPECT_DEATH(hl::require_same_layout(seven, six), "layout mismatch");
+  EXPECT_DEATH(hl::require_same_layout(seven, wider), "layout mismatch");
+  EXPECT_DEATH(hl::require_same_layout(two_tiles, seven), "layout mismatch");
+  EXPECT_DEATH(hl::require_same_layout(empty, seven), "layout mismatch");
 }
 #endif
 

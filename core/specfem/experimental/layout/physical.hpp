@@ -1,5 +1,6 @@
 #pragma once
 
+#include "specfem/experimental/layout/descriptor.hpp"
 #include "specfem/experimental/layout/kokkos.hpp"
 #include <stdexcept>
 
@@ -15,45 +16,10 @@ struct PhysicalRoot<layout::View<T, Mapping, KokkosStorage<NativeView>>>
           T, Mapping, KokkosStorage<NativeView>>::is_physical_root> {
   using native_type = NativeView;
   using memory_space = typename NativeView::memory_space;
-  using host_mirror_memory_space =
-      typename NativeView::host_mirror_type::memory_space;
-  // Shares the source when it is already mutable host-mirror storage.
-  using host_mirror_type = std::conditional_t<
-      std::is_same_v<memory_space, host_mirror_memory_space> &&
-          !std::is_const_v<T>,
-      layout::View<T, Mapping, KokkosStorage<NativeView>>,
-      layout::View<std::remove_const_t<T>, Mapping,
-                   KokkosStorage<Kokkos::View<std::remove_const_t<T> *,
-                                              host_mirror_memory_space>>>>;
 };
 
 template <typename View>
 concept PhysicalView = PhysicalRoot<View>::value;
-
-// Every part of a root mapping that two copy operands must agree on, as one
-// tree: shape, strides, displacement and logical extents. The compile-time
-// constraint and the debug runtime check both walk this tree, so a new part is
-// one more element here.
-template <typename Mapping>
-KOKKOS_INLINE_FUNCTION constexpr auto physical_descriptor(const Mapping &m) {
-  const auto logical_extents =
-      [&]<std::size_t... I>(std::index_sequence<I...>) {
-        return layout::make_tuple(m.template extent<I>()...);
-      }(std::make_index_sequence<Mapping::rank()>{});
-  return layout::make_tuple(m.shape(), m.strides(), m.displacement(),
-                            logical_extents);
-}
-
-template <typename View>
-using PhysicalDescriptor = std::remove_cvref_t<decltype(physical_descriptor(
-    std::declval<const View &>().layout()))>;
-
-// Rejects operands whose descriptors differ in their types: a different
-// nesting, or two unequal constants. Pairs with a runtime side stay eligible
-// and are checked at runtime in debug builds.
-template <typename A, typename B>
-inline constexpr bool physical_descriptor_compatible =
-    !statically_unequal<PhysicalDescriptor<A>, PhysicalDescriptor<B>>();
 
 template <typename View>
 concept MutableRoot =
@@ -63,14 +29,16 @@ concept MutableRoot =
 // element's copy assignment, so only trivially copyable elements are safe.
 template <typename DstView, typename SrcView>
 concept PhysicalCopy =
-    MutableRoot<DstView> && PhysicalView<SrcView> &&
+    MutableRoot<DstView> && PhysicalView<SrcView> && DescribableRoot<DstView> &&
+    DescribableRoot<SrcView> &&
     std::is_same_v<typename DstView::non_const_value_type,
                    typename SrcView::non_const_value_type> &&
     std::is_trivially_copyable_v<typename SrcView::non_const_value_type> &&
-    physical_descriptor_compatible<DstView, SrcView>;
+    (DstView::rank() == SrcView::rank());
 
 template <typename A, typename B>
-constexpr bool equal_physical_tree(const A &a, const B &b) {
+KOKKOS_INLINE_FUNCTION constexpr bool equal_physical_tree(const A &a,
+                                                          const B &b) {
   if constexpr (layout::is_tuple_v<A>) {
     return [&]<std::size_t... I>(std::index_sequence<I...>) {
       return (equal_physical_tree(layout::get<I>(a), layout::get<I>(b)) && ...);
@@ -80,18 +48,33 @@ constexpr bool equal_physical_tree(const A &a, const B &b) {
   }
 }
 
+// Exact equality of shape, strides, displacement, logical extents, emptiness
+// and physical span.
+template <typename A, typename B>
+KOKKOS_INLINE_FUNCTION constexpr bool
+same_physical_descriptor(const A &first, const B &second) {
+  const auto &a = first.layout();
+  const auto &b = second.layout();
+  return equal_physical_tree(physical_descriptor(a), physical_descriptor(b)) &&
+         a.empty() == b.empty() &&
+         first.required_span_size() == second.required_span_size();
+}
+
 template <typename DstView, typename SrcView>
 void require_physical_descriptor([[maybe_unused]] const DstView &destination,
                                  [[maybe_unused]] const SrcView &source) {
 #ifndef NDEBUG
-  const auto &a = destination.layout();
-  const auto &b = source.layout();
-  require(equal_physical_tree(physical_descriptor(a), physical_descriptor(b)) &&
-              a.empty() == b.empty() &&
-              destination.required_span_size() == source.required_span_size(),
+  require(layout::compatible(layout::describe(destination),
+                             layout::describe(source)),
           "layout physical descriptor mismatch");
 #endif
 }
+
+template <typename A, typename B>
+concept SameMappingViews =
+    ViewTraits<A>::is_view && ViewTraits<B>::is_view &&
+    std::is_same_v<std::remove_cv_t<typename A::mapping_type>,
+                   std::remove_cv_t<typename B::mapping_type>>;
 
 // Physical operations write [data, data + span). A native view owns every
 // element in that range only when its span is contiguous. A strided or sliced
@@ -124,6 +107,32 @@ template <typename View> auto physical_storage(const View &view) {
 namespace specfem::experimental::layout {
 
 /**
+ * @brief Require two views to have exactly equal layouts before they share a
+ * raw offset.
+ *
+ * Raw-offset sites compute one offset with offset() and apply it with
+ * at_offset() to several fields, such as a device root and its host mirror.
+ * That is correct only when the layouts are equal, so each site calls this
+ * check. Layouts of different types do not compile. Builds with checks abort
+ * when shape, strides, displacement, logical extents, emptiness or physical
+ * span differ; release builds compile the call to nothing. Device callable.
+ * @tparam A First view type. @tparam B Second view type, with the same
+ * mapping type and any storage.
+ * @param first View whose layout the offset was computed from.
+ * @param second View that reuses the offset.
+ */
+template <typename A, typename B>
+  requires layout_impl::SameMappingViews<A, B>
+KOKKOS_INLINE_FUNCTION void
+require_same_layout([[maybe_unused]] const A &first,
+                    [[maybe_unused]] const B &second) {
+#ifndef NDEBUG
+  layout_impl::require(layout_impl::same_physical_descriptor(first, second),
+                       "layout mismatch at a raw offset site");
+#endif
+}
+
+/**
  * @brief Create a mutable host mirror without copying source values.
  * @tparam T Element type. @tparam Mapping Root mapping.
  * @tparam Storage Backing storage.
@@ -142,7 +151,7 @@ template <typename T, typename Mapping, typename Storage>
 auto create_mirror_view(const View<T, Mapping, Storage> &source) {
   layout_impl::require_physical_region(source);
   using Source = View<T, Mapping, Storage>;
-  using Mirror = typename layout_impl::PhysicalRoot<Source>::host_mirror_type;
+  using Mirror = typename Source::host_mirror_type;
   if constexpr (std::is_same_v<Mirror, Source>) {
     return source;
   } else {
@@ -175,23 +184,22 @@ void fill(const View<T, Mapping, Storage> &destination,
 }
 
 /**
- * @brief Copy the entire physical region between matching root descriptors.
+ * @brief Copy the entire physical region between compatible roots.
  * @tparam DstView Root with mutable elements. @tparam SrcView Root source.
  * @param destination Exact physical region receiving all elements.
- * @param source Exact physical region with the same descriptor and element
- * type. The element type must be trivially copyable because the copy is
+ * @param source Exact physical region with the same logical rank and underlying
+ * element type. The element type must be trivially copyable because the copy is
  * byte-wise and never calls the element's copy assignment.
  * @throws std::runtime_error If either operand's native storage has a
  * non-contiguous span.
  *
- * Descriptor equality compares logical extents, shape/stride hierarchies and
- * values, and full physical spans. Mismatched compile-time values fail
- * compilation. Runtime mismatches are diagnosed only in debug builds and are
- * undefined behavior in release builds. Complete producer
- * work before copying. Borrowed storage must outlive related asynchronous work.
- * Both operands require Kokkos-backed storage; wrap raw pointers in unmanaged
- * Kokkos views tagged with their memory space. Partial overlaps follow native
- * Kokkos preconditions.
+ * Compatibility requires equal logical extents, valid offsets and physical
+ * spans. Debug builds diagnose incompatible layouts. Compatibility is a
+ * precondition in release builds. Complete producer work before copying.
+ * Borrowed storage must outlive related asynchronous work. Both operands
+ * require Kokkos-backed storage and a mapping representable by describe().
+ * Wrap raw pointers in unmanaged Kokkos views tagged with their memory space.
+ * Partial overlaps follow native Kokkos preconditions.
  */
 template <typename DstView, typename SrcView>
   requires layout_impl::PhysicalCopy<DstView, SrcView>

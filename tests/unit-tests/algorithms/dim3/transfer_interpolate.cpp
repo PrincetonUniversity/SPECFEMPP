@@ -5,6 +5,7 @@
 #include "specfem/datatype/chunk_face_view.hpp"
 #include "specfem/element/attributes.hpp"
 #include "specfem/element_coupling/attributes.hpp"
+#include "specfem/parallel_configuration/chunk_face_config.hpp"
 #include "specfem/point/nonconforming_interface3d.hpp"
 #include "specfem/setup.hpp"
 #include "utilities/include/fixture/nonconforming_interface.hpp"
