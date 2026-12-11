@@ -4,6 +4,8 @@
 #include "specfem/globe/model_evaluator.hpp"
 #include "specfem/globe/region_codes.hpp"
 #include "specfem/io.hpp"
+#include "specfem/macros/tag_dispatch.hpp"
+#include "specfem/tag_dispatch.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -367,11 +369,12 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
   const auto assembly = setup.construct();
   EXPECT_TRUE(setup.reader->called);
   EXPECT_FALSE(specfem::globe::ModelEvaluator::is_active());
-  EXPECT_FALSE(assembly.gravity.is_enabled());
+  EXPECT_EQ(assembly.element_types.get_number_of_elements(
+                specfem::element::gravity_tag::cowling),
+            0);
   EXPECT_EQ(assembly.gravity.solid_density_gravity.data(), nullptr);
   EXPECT_EQ(assembly.gravity.solid_density_gravity_gradient.data(), nullptr);
   EXPECT_EQ(assembly.gravity.fluid_gravity_vector.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
   EXPECT_DOUBLE_EQ(assembly.gravity.minus_g_cmb, 0.0);
   EXPECT_DOUBLE_EQ(assembly.gravity.minus_g_icb, 0.0);
   EXPECT_DOUBLE_EQ(assembly.gravity.rho_top_oc, 0.0);
@@ -505,8 +508,8 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
   assembly.mesh.compute_spherical_coordinates();
 
   const specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>
-      gravity(evaluator, *globe.planet_constants, true, true, assembly.mesh,
-              types, field);
+      gravity(evaluator, *globe.planet_constants, true, assembly.mesh, types,
+              field);
   const auto radial = evaluator.gravity_tables();
   ASSERT_EQ(radial.minus_gravity.size(), 70000);
   ASSERT_EQ(radial.minus_deriv_gravity.size(), 70000);
@@ -534,12 +537,9 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
       Kokkos::HostSpace(), gravity.solid_density_gravity_gradient);
   const auto fluid = Kokkos::create_mirror_view_and_copy(
       Kokkos::HostSpace(), gravity.fluid_gravity_vector);
-  const auto factor = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), gravity.fluid_minus_rho_g_over_kappa);
   ASSERT_EQ(solid.extent(0), field.get_nglob<Medium::elastic>());
   ASSERT_EQ(tensor.extent(0), solid.extent(0));
   ASSERT_EQ(fluid.extent(0), field.get_nglob<Medium::acoustic>());
-  ASSERT_EQ(factor.extent(0), fluid.extent(0));
   const double center_diagonal = radial.center_gradient * radial.center_density;
   ASSERT_LT(center_diagonal, 0.0);
   const double rel_tol = 8.0 * std::numeric_limits<type_real>::epsilon();
@@ -591,12 +591,10 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
                   c == 2 * i ? expected : 0.0, rel_tol * std::abs(expected));
     }
   }
-  for (std::size_t point = 0; point < factor.extent(0); ++point) {
+  for (std::size_t point = 0; point < fluid.extent(0); ++point) {
     const double norm =
         std::hypot(fluid(point, 0), fluid(point, 1), fluid(point, 2));
-    ASSERT_LT(factor(point), 0.0);
-    ASSERT_NEAR(norm, -factor(point), rel_tol * std::abs(factor(point)))
-        << point;
+    ASSERT_GT(norm, 0.0) << point;
   }
 
   if (const char *path = std::getenv("SPECFEM_GLOBE_GRAVITY_PROFILE")) {
@@ -679,7 +677,7 @@ TEST(GlobeGravity, SolidTensorAndFluidVectorMatchGlobeAtObliquePoints) {
   globe.model_config.gravity = true;
   const specfem::globe::ModelEvaluator evaluator(globe.model_config);
   const specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>
-      gravity(evaluator, *globe.planet_constants, false, false, assembly.mesh,
+      gravity(evaluator, *globe.planet_constants, false, assembly.mesh,
               assembly.element_types, assembly.fields.buffer);
 
   const auto radial = evaluator.gravity_tables();
@@ -689,7 +687,6 @@ TEST(GlobeGravity, SolidTensorAndFluidVectorMatchGlobeAtObliquePoints) {
       Kokkos::HostSpace(), gravity.solid_density_gravity_gradient);
   const auto fluid = Kokkos::create_mirror_view_and_copy(
       Kokkos::HostSpace(), gravity.fluid_gravity_vector);
-  EXPECT_EQ(gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
   const auto &types = assembly.element_types;
   const auto &field = assembly.fields.buffer;
   const auto &xyz = assembly.mesh.h_coord;
@@ -819,10 +816,59 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
                           specfem::simulation::type::forward, false, nullptr);
   EXPECT_EQ(assembly.mesh.h_spherical_coord.data(), nullptr);
 
-  EXPECT_TRUE(assembly.gravity.is_enabled());
   EXPECT_GT(assembly.gravity.solid_density_gravity.extent(0), 0);
   EXPECT_GT(assembly.gravity.fluid_gravity_vector.extent(0), 0);
-  EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
+
+  // Every elastic and acoustic element carries the Cowling tag.
+  using Medium = specfem::element::medium_tag;
+  using GravityTag = specfem::element::gravity_tag;
+  const auto &types = assembly.element_types;
+  for (const auto medium : { Medium::elastic, Medium::acoustic }) {
+    SCOPED_TRACE(specfem::element::to_string(medium));
+    const auto all = types.get_elements_on_host(medium);
+    ASSERT_GT(all.size(), 0);
+    const auto cowling =
+        types.get_elements_on_host(medium, GravityTag::cowling);
+    EXPECT_EQ(cowling.begin_index(), all.begin_index());
+    EXPECT_EQ(cowling.end_index(), all.end_index());
+    EXPECT_EQ(types.get_number_of_elements(medium, GravityTag::none), 0);
+    for (int ispec = all.begin_index(); ispec < all.end_index(); ++ispec) {
+      ASSERT_EQ(types.get_gravity_tag(ispec), GravityTag::cowling) << ispec;
+    }
+  }
+  EXPECT_EQ(types.get_number_of_elements(GravityTag::cowling),
+            types.get_number_of_elements(Medium::elastic) +
+                types.get_number_of_elements(Medium::acoustic));
+  EXPECT_EQ(types.get_number_of_elements(GravityTag::none), 0);
+
+  // The full element ranges split by gravity: all Cowling, none left over.
+  int full_cowling = 0;
+  specfem::tag_dispatch::for_each(
+      DIMENSION_SET(dim3) * MEDIUM_SET(elastic, acoustic) *
+          PROPERTY_SET(isotropic, anisotropic) *
+          ATTENUATION_SET(none, constant_isotropic) *
+          BOUNDARY_SET(none, stacey, acoustic_free_surface,
+                       composite_stacey_dirichlet) *
+          MPI_SET(inner, outer),
+      [&]<typename TagsType>() {
+        const auto element = types.get_elements_on_host(
+            TagsType::medium_tag, TagsType::property_tag,
+            TagsType::attenuation_tag, TagsType::boundary_tag,
+            TagsType::mpi_tag);
+        const auto with_cowling = types.get_elements_on_host(
+            TagsType::medium_tag, TagsType::property_tag,
+            TagsType::attenuation_tag, TagsType::boundary_tag,
+            TagsType::mpi_tag, GravityTag::cowling);
+        const auto with_none = types.get_elements_on_host(
+            TagsType::medium_tag, TagsType::property_tag,
+            TagsType::attenuation_tag, TagsType::boundary_tag,
+            TagsType::mpi_tag, GravityTag::none);
+        EXPECT_EQ(with_cowling.size(), element.size());
+        EXPECT_EQ(with_none.size(), 0);
+        full_cowling += with_cowling.size();
+      });
+  EXPECT_EQ(full_cowling, types.get_number_of_elements(GravityTag::cowling));
+
   // PREM at the CMB (3480 km) and ICB (1221.5 km): inward acceleration
   // in m/s^2 and density on the fluid side in kg/m^3.
   EXPECT_NEAR(assembly.gravity.minus_g_cmb, -10.682, 0.02);
@@ -880,9 +926,15 @@ TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {
   const Assembly assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1, 1, 1,
                           specfem::simulation::type::forward, false, nullptr);
 
-  EXPECT_FALSE(assembly.gravity.is_enabled());
+  using GravityTag = specfem::element::gravity_tag;
+  const auto &types = assembly.element_types;
+  EXPECT_EQ(types.get_number_of_elements(GravityTag::cowling), 0);
+  EXPECT_EQ(types.get_number_of_elements(GravityTag::none), types.nspec);
+  EXPECT_EQ(
+      types.get_number_of_elements(specfem::element::medium_tag::elastic,
+                                   GravityTag::none),
+      types.get_number_of_elements(specfem::element::medium_tag::elastic));
   EXPECT_EQ(assembly.gravity.solid_density_gravity.data(), nullptr);
   EXPECT_EQ(assembly.gravity.solid_density_gravity_gradient.data(), nullptr);
   EXPECT_EQ(assembly.gravity.fluid_gravity_vector.data(), nullptr);
-  EXPECT_EQ(assembly.gravity.fluid_minus_rho_g_over_kappa.data(), nullptr);
 }

@@ -9,6 +9,7 @@
 #include "specfem/program/abort.hpp"
 #include "specfem/tag_dispatch.hpp"
 #include <Kokkos_Core.hpp>
+#include <algorithm>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -30,6 +31,10 @@ namespace specfem::assembly::element_types_impl {
  * @tparam PropertySet   Set of valid property tags.
  * @tparam BoundarySet   Set of valid boundary tags.
  * @tparam AttenuationSet Set of valid attenuation tags.
+ *
+ * The gravity tag (from `ElementSets::gravity_set`) is uniform within each
+ * medium, so it is indexed only together with the medium. Ranges for full
+ * element combinations plus gravity are the intersection of the two stores.
  */
 template <typename ElementSets> struct element_types_base {
 public:
@@ -48,6 +53,9 @@ protected:
   static constexpr auto combinations_by_medium =
       specfem::tag_dispatch::dimension_set<ElementSets::dimension_tag>{} *
       ElementSets::medium_set;
+  /** All valid (dimension, medium, gravity) combinations. */
+  static constexpr auto combinations_by_medium_gravity =
+      combinations_by_medium * ElementSets::gravity_set;
   /** All valid (dimension, medium, property) combinations. */
   static constexpr auto combinations_by_medium_property =
       combinations_by_medium * ElementSets::property_set;
@@ -84,6 +92,8 @@ public:
   TagViewType<specfem::element::attenuation_tag> attenuation_tags;
   /** Host view of per-element MPI partition tags (size: nspec). */
   TagViewType<specfem::element::mpi_tag> mpi_tags;
+  /** Host view of per-element gravity tags (size: nspec). */
+  TagViewType<specfem::element::gravity_tag> gravity_tags;
 
   // ── Globe element context (host; extent 0 unless built from a globe mesh)
 
@@ -110,6 +120,10 @@ protected:
   specfem::tag_dispatch::Storage<IndexRangeView,
                                  decltype(combinations_by_medium)>
       elements_by_medium;
+  /** Index range store keyed by (dimension, medium, gravity). */
+  specfem::tag_dispatch::Storage<IndexRangeView,
+                                 decltype(combinations_by_medium_gravity)>
+      elements_by_medium_gravity;
   /** Index range store keyed by (dimension, medium, property). */
   specfem::tag_dispatch::Storage<IndexRangeView,
                                  decltype(combinations_by_medium_property)>
@@ -158,9 +172,10 @@ public:
         boundary_tags("specfem::assembly::element_types::boundary_tags", nspec),
         attenuation_tags("specfem::assembly::element_types::attenuation_tags",
                          nspec),
-        mpi_tags("specfem::assembly::element_types::mpi_tags", nspec) {
-    // mpi_tags is value-initialized to mpi_tag::inner (no MPI classification
-    // from raw tag views).
+        mpi_tags("specfem::assembly::element_types::mpi_tags", nspec),
+        gravity_tags("specfem::assembly::element_types::gravity_tags", nspec) {
+    // mpi_tags and gravity_tags are value-initialized to mpi_tag::inner and
+    // gravity_tag::none (no MPI or gravity classification from raw tag views).
     for (int ispec = 0; ispec < nspec; ispec++) {
       medium_tags(ispec) = medium_tags_in(ispec);
       property_tags(ispec) = property_tags_in(ispec);
@@ -230,7 +245,8 @@ public:
         boundary_tags("specfem::assembly::element_types::boundary_tags", nspec),
         attenuation_tags("specfem::assembly::element_types::attenuation_tags",
                          nspec),
-        mpi_tags("specfem::assembly::element_types::mpi_tags", nspec) {
+        mpi_tags("specfem::assembly::element_types::mpi_tags", nspec),
+        gravity_tags("specfem::assembly::element_types::gravity_tags", nspec) {
     for (int ispec = 0; ispec < nspec; ispec++) {
       const int ispec_mesh = mesh.h_compute_to_mesh(ispec);
       medium_tags(ispec) = tags.tags_container(ispec_mesh).medium_tag;
@@ -253,6 +269,10 @@ public:
    * @param mesh            Compute-to-mesh index mapping.
    * @param tags            Per-element tag data from the mesh.
    * @param element_context Per-element globe context in mesh-domain order.
+   * @param gravity_tag     Gravity approximation of the run. Assigned to every
+   *                        element whose medium supports gravity
+   *                        (`attributes::has_gravity`); other elements keep
+   *                        `gravity_tag::none`.
    * @throws std::runtime_error if @p element_context does not have @p nspec
    *         entries.
    */
@@ -261,7 +281,9 @@ public:
       const specfem::mesh_entity::element_grid<dimension_tag> &element_grid,
       const specfem::assembly::mesh<dimension_tag> &mesh,
       const specfem::mesh::tags<dimension_tag> &tags,
-      const std::vector<specfem::mesh::globe_element_context> &element_context)
+      const std::vector<specfem::mesh::globe_element_context> &element_context,
+      const specfem::element::gravity_tag gravity_tag =
+          specfem::element::gravity_tag::none)
       : element_types_base(nspec, element_grid, mesh, tags) {
     if (static_cast<int>(element_context.size()) != nspec) {
       throw std::runtime_error("element_types: globe element context has " +
@@ -290,52 +312,92 @@ public:
       elem_in_crust(ispec) = context.element_in_crust;
       elem_in_mantle(ispec) = context.element_in_mantle;
     }
+    assign_gravity_tags(gravity_tag);
   }
 
 private:
-  void build_index_stores() {
-    auto make_initializer = [&](auto... tag_views) {
-      return [&, tag_views...]<typename TagsType>() -> IndexRangeView {
-        int start = -1, end = 0;
-        bool exited = false;
-        for (int ispec = 0; ispec < nspec; ++ispec) {
-          if (TagsType{}.has(tag_views(ispec)...)) {
-            if (exited) {
-              std::ostringstream msg;
-              msg << "element_types: element combination is not contiguous in "
-                     "compute-domain index space.\n"
-                  << "  First block started at ispec=" << start
-                  << " and ended before ispec=" << (end) << ".\n"
-                  << "  A second matching element was found at ispec=" << ispec
-                  << ".\n"
-                  << "  This indicates a bug in mesh_to_compute_mapping: "
-                     "attenuation, medium, property, boundary, and mpi tags "
-                     "must all be included as sort keys so every tag "
-                     "combination maps to a single contiguous range.";
-              specfem::Logger::error(msg.str());
-              specfem::program::abort();
-            }
-            if (start == -1)
-              start = ispec;
-            end = ispec + 1;
-          } else if (start != -1) {
-            exited = true;
+  /**
+   * @brief Make a per-combination initializer returning the contiguous range
+   * of elements whose tags match the combination.
+   *
+   * Aborts if a combination is not contiguous in compute-domain order.
+   *
+   * @param tag_views Per-element tag views to match, in combination order.
+   */
+  template <typename... TagViews>
+  auto make_index_initializer(const TagViews &...tag_views) const {
+    return [this, tag_views...]<typename TagsType>() -> IndexRangeView {
+      int start = -1, end = 0;
+      bool exited = false;
+      for (int ispec = 0; ispec < nspec; ++ispec) {
+        if (TagsType{}.has(tag_views(ispec)...)) {
+          if (exited) {
+            std::ostringstream msg;
+            msg << "element_types: element combination is not contiguous in "
+                   "compute-domain index space.\n"
+                << "  First block started at ispec=" << start
+                << " and ended before ispec=" << (end) << ".\n"
+                << "  A second matching element was found at ispec=" << ispec
+                << ".\n"
+                << "  This indicates a bug in mesh_to_compute_mapping: "
+                   "attenuation, medium, property, boundary, and mpi tags "
+                   "must all be included as sort keys so every tag "
+                   "combination maps to a single contiguous range.";
+            specfem::Logger::error(msg.str());
+            specfem::program::abort();
           }
+          if (start == -1)
+            start = ispec;
+          end = ispec + 1;
+        } else if (start != -1) {
+          exited = true;
         }
-        return (start == -1) ? IndexRangeView{ 0, 0 }
-                             : IndexRangeView{ start, end };
-      };
+      }
+      return (start == -1) ? IndexRangeView{ 0, 0 }
+                           : IndexRangeView{ start, end };
     };
-    elements_by_medium = { make_initializer(medium_tags) };
-    elements_by_medium_property = { make_initializer(medium_tags,
-                                                     property_tags) };
-    elements_by_material = { make_initializer(medium_tags, property_tags,
-                                              attenuation_tags) };
-    elements_by_boundary = { make_initializer(medium_tags, property_tags,
-                                              boundary_tags) };
-    elements_by_element = { make_initializer(medium_tags, property_tags,
-                                             attenuation_tags, boundary_tags,
-                                             mpi_tags) };
+  }
+
+  void build_index_stores() {
+    elements_by_medium = { make_index_initializer(medium_tags) };
+    elements_by_medium_gravity = { make_index_initializer(medium_tags,
+                                                          gravity_tags) };
+    elements_by_medium_property = { make_index_initializer(medium_tags,
+                                                           property_tags) };
+    elements_by_material = { make_index_initializer(medium_tags, property_tags,
+                                                    attenuation_tags) };
+    elements_by_boundary = { make_index_initializer(medium_tags, property_tags,
+                                                    boundary_tags) };
+    elements_by_element = { make_index_initializer(medium_tags, property_tags,
+                                                   attenuation_tags,
+                                                   boundary_tags, mpi_tags) };
+  }
+
+  /**
+   * @brief Assign @p gravity_tag to every element of a gravity-capable medium
+   * and rebuild the gravity index store.
+   *
+   * Gravity is uniform within a medium, so element ranges stay contiguous.
+   *
+   * @param gravity_tag Gravity approximation of the run.
+   */
+  void assign_gravity_tags(const specfem::element::gravity_tag gravity_tag) {
+    if (gravity_tag == specfem::element::gravity_tag::none)
+      return;
+    specfem::tag_dispatch::for_each(
+        combinations_by_medium, [&]<typename TagsType>() {
+          if constexpr (specfem::element::attributes<
+                            TagsType::dimension_tag,
+                            TagsType::medium_tag>::has_gravity) {
+            const auto range = elements_by_medium.template get<TagsType>();
+            for (int ispec = range.begin_index(); ispec < range.end_index();
+                 ++ispec) {
+              gravity_tags(ispec) = gravity_tag;
+            }
+          }
+        });
+    elements_by_medium_gravity = { make_index_initializer(medium_tags,
+                                                          gravity_tags) };
   }
 
 public:
@@ -370,6 +432,68 @@ public:
   IndexRangeView
   get_elements_on_device(const specfem::element::medium_tag medium_tag) const {
     return elements_by_medium.get(medium_tag);
+  }
+
+  // ── Accessors by medium + gravity ───────────────────────────────────────
+
+  /**
+   * @brief Element index range matching the given medium and gravity.
+   * @param medium_tag  Medium to query.
+   * @param gravity_tag Gravity approximation to query.
+   * @return Contiguous half-open range [start, end) of spectral-element
+   * indices; empty if the medium does not support @p gravity_tag.
+   */
+  IndexRangeView
+  get_elements_on_host(const specfem::element::medium_tag medium_tag,
+                       const specfem::element::gravity_tag gravity_tag) const {
+    IndexRangeView range{ 0, 0 };
+    specfem::tag_dispatch::for_each(
+        combinations_by_medium_gravity, [&]<typename TagsType>() {
+          if (TagsType{}.has(medium_tag, gravity_tag))
+            range = elements_by_medium_gravity.template get<TagsType>();
+        });
+    return range;
+  }
+
+  /**
+   * @brief Element index range matching the given medium and gravity
+   * (device-callable).
+   * @param medium_tag  Medium to query.
+   * @param gravity_tag Gravity approximation to query.
+   * @return Contiguous half-open range [start, end) of spectral-element
+   * indices; empty if the medium does not support @p gravity_tag.
+   */
+  IndexRangeView get_elements_on_device(
+      const specfem::element::medium_tag medium_tag,
+      const specfem::element::gravity_tag gravity_tag) const {
+    return get_elements_on_host(medium_tag, gravity_tag);
+  }
+
+  /**
+   * @brief Number of elements with the given medium and gravity.
+   * @param medium_tag  Medium to query.
+   * @param gravity_tag Gravity approximation to query.
+   */
+  int get_number_of_elements(
+      const specfem::element::medium_tag medium_tag,
+      const specfem::element::gravity_tag gravity_tag) const {
+    return get_elements_on_host(medium_tag, gravity_tag).size();
+  }
+
+  /**
+   * @brief Number of elements with the given gravity approximation, over all
+   * media.
+   * @param gravity_tag Gravity approximation to query.
+   */
+  int get_number_of_elements(
+      const specfem::element::gravity_tag gravity_tag) const {
+    int count = 0;
+    specfem::tag_dispatch::for_each(
+        combinations_by_medium_gravity, [&]<typename TagsType>() {
+          if (TagsType::gravity_tag == gravity_tag)
+            count += elements_by_medium_gravity.template get<TagsType>().size();
+        });
+    return count;
   }
 
   // ── Accessors by medium + property ──────────────────────────────────────
@@ -569,6 +693,61 @@ public:
                                    boundary_tag, mpi_tag);
   }
 
+  /**
+   * @brief Element index range matching the given element type, MPI
+   * partition classification and gravity approximation.
+   *
+   * Intersection of the element-type range with the (medium, gravity) range;
+   * both are contiguous, so the result is too.
+   *
+   * @param medium_tag      Medium to query.
+   * @param property_tag    Material property to query.
+   * @param attenuation_tag Attenuation model to query.
+   * @param boundary_tag    Boundary condition to query.
+   * @param mpi_tag         MPI partition classification (inner or outer).
+   * @param gravity_tag     Gravity approximation to query.
+   * @return Contiguous half-open range [start, end) of spectral-element
+   * indices; empty if no element matches.
+   */
+  IndexRangeView
+  get_elements_on_host(const specfem::element::medium_tag medium_tag,
+                       const specfem::element::property_tag property_tag,
+                       const specfem::element::attenuation_tag attenuation_tag,
+                       const specfem::element::boundary_tag boundary_tag,
+                       const specfem::element::mpi_tag mpi_tag,
+                       const specfem::element::gravity_tag gravity_tag) const {
+    const auto element = get_elements_on_host(
+        medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag);
+    const auto gravity = get_elements_on_host(medium_tag, gravity_tag);
+    const int start = std::max(element.begin_index(), gravity.begin_index());
+    const int end = std::min(element.end_index(), gravity.end_index());
+    return (start < end) ? IndexRangeView{ start, end }
+                         : IndexRangeView{ 0, 0 };
+  }
+
+  /**
+   * @brief Element index range matching the given element type, MPI
+   * partition classification and gravity approximation (device-callable).
+   * @param medium_tag      Medium to query.
+   * @param property_tag    Material property to query.
+   * @param attenuation_tag Attenuation model to query.
+   * @param boundary_tag    Boundary condition to query.
+   * @param mpi_tag         MPI partition classification (inner or outer).
+   * @param gravity_tag     Gravity approximation to query.
+   * @return Contiguous half-open range [start, end) of spectral-element
+   * indices; empty if no element matches.
+   */
+  IndexRangeView get_elements_on_device(
+      const specfem::element::medium_tag medium_tag,
+      const specfem::element::property_tag property_tag,
+      const specfem::element::attenuation_tag attenuation_tag,
+      const specfem::element::boundary_tag boundary_tag,
+      const specfem::element::mpi_tag mpi_tag,
+      const specfem::element::gravity_tag gravity_tag) const {
+    return get_elements_on_host(medium_tag, property_tag, attenuation_tag,
+                                boundary_tag, mpi_tag, gravity_tag);
+  }
+
   // ── Per-element tag accessors ────────────────────────────────────────────
 
   /**
@@ -613,6 +792,17 @@ public:
     if (mpi_tags.extent(0) == 0)
       return specfem::element::mpi_tag::inner;
     return mpi_tags(ispec);
+  }
+
+  /**
+   * @brief Gravity tag of element @p ispec in the compute domain.
+   * @param ispec Compute-domain element index.
+   * @return none if gravity tags have not been initialized.
+   */
+  specfem::element::gravity_tag get_gravity_tag(const int ispec) const {
+    if (gravity_tags.extent(0) == 0)
+      return specfem::element::gravity_tag::none;
+    return gravity_tags(ispec);
   }
 
   // ── Globe element context accessors ─────────────────────────────────────
