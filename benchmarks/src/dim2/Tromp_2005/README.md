@@ -2,6 +2,28 @@
 
 This example reproduces the results from Fig 9 of [Tromp et al. 2005](https://doi.org/10.1111/j.1365-246X.2004.02453.x). For a step-by-step guide on this example, please refer to the [documentation](https://specfem2d-kokkos.readthedocs.io/en/latest/cookbooks/dim2/kernels-example-tromp-2005/index.html).
 
+## Reference kernels
+
+- `Reference_Kernels/Kernels.png`: the kernels this benchmark produces. SPECFEM++
+  uses one formulation in 2D and 3D, with `n` the number of dimensions:
+  `kappa = lambda + 2 mu / n`, a deviator with `1/n` in `K_mu`, and the factor
+  `2 (n - 1) / n` in `K_alpha` and `K_beta`. In this 2D benchmark that is
+  `kappa = lambda + mu`, `1/2` and `1`.
+- `Reference_Kernels/Kernels_OLD_FORMULATION.png`: the same simulation with the
+  old constants, `lambda + mu` together with the 3D values `1/3` and `4/3`. This
+  mix changes `K_mu`, `K_alpha` and `K_rho'` and is **not** what SPECFEM++
+  computes; the image is kept because it is the closest match to the published
+  figure. No second simulation is needed: in this homogeneous model the old
+  kernels are a recombination of the computed ones (`old_formulation` in
+  `plot.py`).
+
+The workflow writes both figures to `OUTPUT_FILES`.
+
+Both figures use the layout and the colour bar of the paper's Fig. 9.
+
+The source is a horizontal point force with the first derivative of a Gaussian as
+source time function (Eq. 95 of the paper, there called a Ricker wavelet).
+
 ## Running the examples
 
 To run the examples, you first need to install uv following these
