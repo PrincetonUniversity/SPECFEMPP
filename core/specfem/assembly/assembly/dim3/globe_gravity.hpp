@@ -24,10 +24,10 @@ void check_gravity_mode(const specfem::mesh::globe_mesh_data &globe,
 /**
  * @brief Build Cowling gravity and the core-boundary coupling coefficients.
  *
- * Precomputes the gravity data at the assembled GLL points from the reference
- * model, together with the CMB/ICB boundary scalars, and configures the
- * CMB/ICB elastic-acoustic interfaces. Must run after the mesh, element types,
- * fields and interfaces are set up.
+ * Precomputes the element-wise gravity coefficients from the reference model
+ * for the elements tagged with gravity, together with the CMB/ICB boundary
+ * scalars, and configures the CMB/ICB elastic-acoustic interfaces. Must run
+ * after the mesh, element types and interfaces are set up.
  *
  * @param globe Globe database metadata (planet constants, model options).
  * @param evaluator Model evaluator validated against the database.
