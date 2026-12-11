@@ -18,8 +18,14 @@ jobs:
         run: gcc --version && cmake --version
       - name: Checkout repository
         uses: actions/checkout@v4
+      # Before Configure: CMake registers the benchmark dry runs only if uvx is found.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
       - name: Configure
         run: cmake --preset release
+      - name: Dry-run benchmark workflows
+        run: ctest --test-dir build/release/benchmarks/src
+          -L benchmark-dry-run --output-on-failure --no-tests=error
       - name: Build
         run: cmake --build --preset release -j 2
       - name: Run all tests

@@ -1,6 +1,6 @@
 # Wave propagation through homogeneous medium with no interfaces
 
-This example reproduces the results from Fig 9 of [Tromp et al. 2005](https://doi.org/10.1111/j.1365-246X.2004.02453.x). For a step-by-step guide on this example, please refer to the [documentation](https://specfem2d-kokkos.readthedocs.io/en/latest/cookbooks/dim2/kernels-example-tromp-2005/index.html).
+This example reproduces the results from Fig 9 of [Tromp et al. 2005](https://doi.org/10.1111/j.1365-246X.2004.02453.x). For a step-by-step guide on this example, please refer to the [documentation](https://specfem2d-kokkos.readthedocs.io/en/latest/sections/cookbooks/kernels/dim2/tromp-2005/index.html).
 
 ## Reference kernels
 
@@ -17,7 +17,7 @@ This example reproduces the results from Fig 9 of [Tromp et al. 2005](https://do
   kernels are a recombination of the computed ones (`old_formulation` in
   `plot.py`).
 
-The workflow writes both figures to `OUTPUT_FILES`.
+The workflow writes both figures to `OUTPUT_FILES/figures`.
 
 Both figures use the layout and the colour bar of the paper's Fig. 9.
 
@@ -53,6 +53,17 @@ uv run snakemake -j 1
 uv run snakemake --executor slurm -j 1
 
 ```
+
+The workflow can be started from any directory: all of its paths are relative to
+the directory of the `Snakefile`, and everything it generates is written to
+`OUTPUT_FILES` there.
+
+```bash
+snakemake -s <path>/Snakefile -j 1
+```
+
+The executables are taken from the `PATH`, or from the `bin_dir` entry of an
+optional `benchmark_config.yaml` next to the `Snakefile`.
 
 ## Cleaning up
 

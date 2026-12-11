@@ -8,6 +8,16 @@ demonstrates how to setup forward and adjoint simulations to compute the banana
 donut kernels. We will reproduce the results from Fig 9 of `Tromp et al. 2005
 <https://doi.org/10.1111/j.1365-246X.2004.02453.x>`_.
 
+.. note::
+
+    All input files of this example can be copy and pasted from the code blocks
+    below, or you can download a zip file containing all the files needed to
+    run it.
+
+    .. download-folder:: .
+        :filename: Tromp_2005.zip
+        :text: the input files for this example
+
 Setting up the workspace
 ------------------------
 
@@ -47,13 +57,14 @@ artifacts.
     mkdir -p OUTPUT_FILES/seismograms
     mkdir -p OUTPUT_FILES/kernels
     mkdir -p OUTPUT_FILES/adjoint_sources
+    mkdir -p OUTPUT_FILES/figures
 
     touch forward_config.yaml
     touch forward_sources.yaml
     touch adjoint_config.yaml
     touch adjoint_sources.yaml
     touch topography_file.dat
-    touch Par_File
+    touch Par_file
 
 Setting up the forward simulation
 ---------------------------------
@@ -80,7 +91,7 @@ With the above input files, we can run the mesher to generate the mesh database.
 
 .. code:: bash
 
-    xmeshfem2D -p Par_File
+    xmeshfem2D -p Par_file
 
 
 Running the forward simulation
@@ -92,7 +103,7 @@ up the runtime behaviour of the solver using the following input file.
 .. literalinclude:: forward_config.yaml
     :language: yaml
     :caption: forward_config.yaml
-    :emphasize-lines: 27-36,38-43
+    :emphasize-lines: 27-37,39-44
 
 
 There are several few critical parameters within the input file that we need to
@@ -118,7 +129,7 @@ pay attention to:
        :linenos:
        :lineno-match:
        :start-at: writer:
-       :end-at: OUTPUT_FILES
+       :end-at: for-adjoint-simulations
 
 #. Saving the synthetics: We need to save the synthetics at the receiver
    locations. It is import that we save the synthetics in ASCII format for
@@ -254,8 +265,10 @@ comparison with the paper, the same kernels in the old formulation
 .. literalinclude:: plot.py
     :language: python
 
+Running ``python plot.py`` writes the figures to ``OUTPUT_FILES/figures``.
 
-.. figure:: Kernels.png
+
+.. figure:: Reference_Kernels/Kernels.png
     :alt: Kernels
     :width: 800
     :align: center
@@ -325,7 +338,7 @@ of the plotting script (:math:`\kappa = \lambda + \mu`):
     \qquad
     K_{\rho'}^{\mathrm{old}} = K_\rho + K_\kappa + K_\mu^{\mathrm{old}} .
 
-.. figure:: Kernels_OLD_FORMULATION.png
+.. figure:: Reference_Kernels/Kernels_OLD_FORMULATION.png
     :alt: Kernels computed with the old constants
     :width: 800
     :align: center

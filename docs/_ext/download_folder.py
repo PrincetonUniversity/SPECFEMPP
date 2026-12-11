@@ -1,5 +1,6 @@
+import fnmatch
 import os
-import shutil
+import zipfile
 from docutils import nodes
 from docutils.parsers.rst import directives
 from sphinx.util.docutils import SphinxDirective
@@ -7,15 +8,62 @@ from sphinx.util import logging
 
 logger = logging.getLogger(__name__)
 
+# Build and workflow files that are not part of a runnable example.
+EXCLUDED_NAMES = (
+    "CMakeLists.txt",
+    "CMakeFiles",
+    "Snakefile",
+    "benchmark_config.yaml",
+    "OUTPUT_FILES",
+    ".snakemake",
+    ".gitignore",
+    "__pycache__",
+    "*.pyc",
+    ".DS_Store",
+    "*.rst",
+)
+
+
+def _is_excluded(name, excluded):
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in excluded)
+
+
+def _collect_entries(folder, excluded):
+    """Return sorted (absolute path, archive name) pairs below ``folder``.
+
+    Directories are listed too (archive name ends in ``/``), as
+    ``shutil.make_archive`` does.
+    """
+    entries = []
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not _is_excluded(d, excluded)]
+        for name in dirs + [f for f in files if not _is_excluded(f, excluded)]:
+            abs_path = os.path.join(root, name)
+            arcname = os.path.relpath(abs_path, folder).replace(os.sep, "/")
+            if name in dirs:
+                arcname += "/"
+            entries.append((abs_path, arcname))
+    return sorted(entries, key=lambda entry: entry[1])
+
 
 class DownloadFolderDirective(SphinxDirective):
     """
     Directive to download an entire folder as a zip file.
 
+    The path is relative to the current page, or to the documentation source
+    root when it starts with ``/`` (as for ``literalinclude``). Build and
+    workflow files (CMake files, ``Snakefile``, ``benchmark_config.yaml``,
+    ``OUTPUT_FILES/``, ``.snakemake/``, caches) are left out of the zip;
+    ``:include-workflow:`` adds the ``Snakefile`` back.
+
     Usage:
         .. download-folder:: path/to/folder
            :filename: custom_name.zip
            :text: Download my folder
+
+        .. download-folder:: /../benchmarks/src/dim2/Tromp_2005
+           :filename: tromp_2005.zip
+           :include-workflow:
     """
 
     has_content = False
@@ -25,15 +73,15 @@ class DownloadFolderDirective(SphinxDirective):
     option_spec = {
         "filename": directives.unchanged,
         "text": directives.unchanged,
+        "include-workflow": directives.flag,
     }
 
     def run(self):
         env = self.env
         folder_path = self.arguments[0]
 
-        # Resolve the folder path relative to the source directory
-        source_dir = os.path.dirname(env.doc2path(env.docname))
-        abs_folder_path = os.path.normpath(os.path.join(source_dir, folder_path))
+        _, abs_folder_path = env.relfn2path(folder_path)
+        abs_folder_path = os.fspath(abs_folder_path)
 
         if not os.path.isdir(abs_folder_path):
             logger.warning(
@@ -57,11 +105,19 @@ class DownloadFolderDirective(SphinxDirective):
         os.makedirs(output_doc_dir, exist_ok=True)
 
         zip_path = os.path.join(output_doc_dir, zip_filename)
-        zip_path_without_ext = zip_path.replace(".zip", "")
 
-        # Create the zip file
+        excluded = EXCLUDED_NAMES
+        if "include-workflow" in self.options:
+            excluded = tuple(name for name in excluded if name != "Snakefile")
+
+        # Entries sit at the archive root, without the folder name as prefix.
         try:
-            shutil.make_archive(zip_path_without_ext, "zip", abs_folder_path)
+            entries = _collect_entries(abs_folder_path, excluded)
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+                for abs_path, arcname in entries:
+                    archive.write(abs_path, arcname)
+                    if not arcname.endswith("/"):
+                        env.note_dependency(abs_path)
             logger.info(f"Created zip: {zip_path}")
         except Exception as e:
             logger.warning(
@@ -72,7 +128,7 @@ class DownloadFolderDirective(SphinxDirective):
 
         # Determine link text
         link_text = self.options.get(
-            "text", f"Download {os.path.basename(folder_path)}"
+            "text", f"Download {os.path.basename(abs_folder_path)}"
         )
 
         # Simple relative path - just the filename since it's in the same directory
