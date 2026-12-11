@@ -26,4 +26,6 @@ void specfem::assembly::dim3_impl::setup_gravity(
   assembly.gravity = { evaluator, *globe.planet_constants,
                        globe.model_config.ellipticity, assembly.mesh,
                        assembly.element_types };
+  assembly.conforming_interfaces.configure_gravity(
+      assembly.element_intersections, assembly.element_types, assembly.gravity);
 }

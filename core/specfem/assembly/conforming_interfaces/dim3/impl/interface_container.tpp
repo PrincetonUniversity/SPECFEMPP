@@ -91,4 +91,62 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
 
   Kokkos::deep_copy(face_factor, h_face_factor);
   Kokkos::deep_copy(face_normal, h_face_normal);
+
+  if constexpr (has_gravity_coefficients) {
+    gravity_factor = FaceScalarView(
+        "specfem::assembly::coupled_interfaces::gravity_factor", N);
+    h_gravity_factor = Kokkos::create_mirror_view(gravity_factor);
+    Kokkos::deep_copy(h_gravity_factor, static_cast<type_real>(0));
+    Kokkos::deep_copy(gravity_factor, h_gravity_factor);
+  }
+}
+
+template <specfem::element_coupling::interface_tag InterfaceTag,
+          specfem::element::boundary_tag BoundaryTag>
+void specfem::assembly::conforming_interfaces_impl::interface_container<
+    specfem::element::dimension_tag::dim3, InterfaceTag, BoundaryTag,
+    specfem::element_connections::type::weakly_conforming>::
+    configure_gravity(
+        const specfem::assembly::element_intersections<dimension_tag>
+            &element_intersections,
+        const specfem::assembly::element_types<dimension_tag> &element_types,
+        const specfem::assembly::Gravity<dimension_tag> &gravity) {
+  if constexpr (has_gravity_coefficients) {
+    const int N = gravity_factor.extent(0);
+    const auto [self_faces, coupled_faces] =
+        element_intersections.get_intersections_on_host(
+            specfem::element_connections::type::weakly_conforming, InterfaceTag,
+            BoundaryTag, specfem::element_coupling::flux_scheme_tag::natural);
+    (void)coupled_faces;
+
+    for (int i = 0; i < N; ++i) {
+      const auto face = self_faces(i);
+      const int ispec = face(0, 0).ispec;
+      // Faces of solid elements without Cowling gravity keep the plain
+      // pressure traction.
+      if (element_types.get_gravity_tag(ispec) !=
+          specfem::element::gravity_tag::cowling) {
+        h_gravity_factor(i) = static_cast<type_real>(0);
+        continue;
+      }
+      const auto region = element_types.get_region_tag(ispec);
+      if (region == specfem::element::region_tag::crust_mantle) {
+        // CMB: self-outward normal points along -r_hat (opposite n_top_oc).
+        // Two minus signs cancel on (u_s . N_s) * N_s, so the factor is
+        // +rho_top_oc * minus_g_cmb.
+        h_gravity_factor(i) = gravity.rho_top_oc * gravity.minus_g_cmb;
+      } else if (region == specfem::element::region_tag::inner_core) {
+        // ICB: self-outward normal points along +r_hat (same as n_bottom_oc).
+        // Globe subtracts the ICB pressure traction, so the gravity term gets
+        // -rho_bottom_oc * minus_g_icb.
+        h_gravity_factor(i) = -gravity.rho_bottom_oc * gravity.minus_g_icb;
+      } else {
+        throw std::runtime_error(
+            "conforming_interfaces::configure_gravity: unexpected solid region "
+            "at elastic-acoustic interface.");
+      }
+    }
+
+    Kokkos::deep_copy(gravity_factor, h_gravity_factor);
+  }
 }

@@ -22,15 +22,16 @@ void check_gravity_mode(const specfem::mesh::globe_mesh_data &globe,
                         specfem::simulation::type simulation);
 
 /**
- * @brief Build the Cowling gravity data of a Globe assembly.
+ * @brief Build Cowling gravity and the core-boundary coupling coefficients.
  *
  * Precomputes the element-wise gravity coefficients from the reference model
  * for the elements tagged with gravity, together with the CMB/ICB boundary
- * scalars. Must run after the mesh and element types are set up.
+ * scalars, and configures the CMB/ICB elastic-acoustic interfaces. Must run
+ * after the mesh, element types and interfaces are set up.
  *
  * @param globe Globe database metadata (planet constants, model options).
  * @param evaluator Model evaluator validated against the database.
- * @param assembly 3-D assembly whose gravity is filled.
+ * @param assembly 3-D assembly whose gravity and interfaces are filled.
  */
 void setup_gravity(
     const specfem::mesh::globe_mesh_data &globe,

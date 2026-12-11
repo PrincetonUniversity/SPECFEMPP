@@ -21,7 +21,7 @@
 
 namespace specfem::compute::impl {
 
-template <int NGLL, int NQuad_intersection, typename Tags>
+template <typename Tags>
 void compute_coupling_core_weakly_conforming(
     const specfem::assembly::assembly<Tags::dimension_tag> &assembly) {
 
@@ -58,8 +58,6 @@ void compute_coupling_core_weakly_conforming(
       assembly.fields.template get_simulation_field<wavefield>();
   const auto &boundaries = assembly.boundaries;
 
-  const auto num_points = assembly.mesh.element_grid.ngllx;
-
   using parallel_config =
       specfem::parallel_configuration::default_chunk_edge_config<
           dimension_tag, Kokkos::DefaultExecutionSpace>;
@@ -68,6 +66,9 @@ void compute_coupling_core_weakly_conforming(
       dimension_tag, interface_tag>::template coupled_field_t<connection_tag>;
   using SelfFieldType = typename specfem::element_coupling::attributes<
       dimension_tag, interface_tag>::template self_field_t<connection_tag>;
+
+  using SelfDisplacementType = specfem::point::displacement<
+      specfem::tags::Tags<dimension_tag, self_medium, false>>;
 
   using PointBoundaryType =
       specfem::point::boundary<boundary_tag, dimension_tag, false>;
@@ -91,9 +92,14 @@ void compute_coupling_core_weakly_conforming(
         specfem::assembly::load_on_device(index.coupled_index, field,
                                           coupled_field);
         SelfFieldType self_field;
-
         specfem::medium_physics::compute_coupling(point_interface_data,
                                                   coupled_field, self_field);
+
+        SelfDisplacementType self_displacement;
+        specfem::assembly::load_on_device(index.self_index, field,
+                                          self_displacement);
+        specfem::medium_physics::compute_gravity_coupling(
+            point_interface_data, self_displacement, self_field);
 
         PointBoundaryType point_boundary;
         specfem::assembly::load_on_device(index.self_index, boundaries,
@@ -251,8 +257,7 @@ void compute_coupling_core(
     compute_coupling_core_nonconforming<NGLL, NQuad_intersection, Tags>(
         assembly);
   } else {
-    compute_coupling_core_weakly_conforming<NGLL, NQuad_intersection, Tags>(
-        assembly);
+    compute_coupling_core_weakly_conforming<Tags>(assembly);
   }
 }
 

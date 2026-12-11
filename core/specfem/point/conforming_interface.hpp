@@ -158,6 +158,12 @@ public:
   vector_type<type_real, 3> face_normal;
 
   /**
+   * @brief Signed boundary density times gravity for the Cowling traction
+   * term (0 when gravity is off). Used only by elastic-acoustic interfaces.
+   */
+  type_real gravity_factor = 0;
+
+  /**
    * @brief Constructs coupled interface point with geometric data.
    *
    * @param face_factor_ Scaling factor for the interface face.
@@ -167,6 +173,21 @@ public:
   conforming_interface(const scalar_type<type_real> &face_factor_,
                        const vector_type<type_real, 3> &face_normal_)
       : face_factor(face_factor_), face_normal(face_normal_) {}
+
+  /**
+   * @brief Constructs coupled interface point with geometric and gravity
+   * data.
+   *
+   * @param face_factor_ Scaling factor for the interface face.
+   * @param face_normal_ Normal vector at the interface face.
+   * @param gravity_factor_ Signed boundary gravity coupling factor.
+   */
+  KOKKOS_INLINE_FUNCTION
+  conforming_interface(const scalar_type<type_real> &face_factor_,
+                       const vector_type<type_real, 3> &face_normal_,
+                       const type_real gravity_factor_)
+      : face_factor(face_factor_), face_normal(face_normal_),
+        gravity_factor(gravity_factor_) {}
 
   /**
    * @brief Default constructor.
