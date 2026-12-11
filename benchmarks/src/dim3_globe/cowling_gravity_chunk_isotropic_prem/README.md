@@ -35,13 +35,13 @@ same mesh, not a comparison with data.
 
 ## Status
 
-Comparison (2026-12-10, SPECFEM++ serial `release` preset at `36dea8610` vs
+Comparison (2026-12-11, SPECFEM++ serial `release` preset at `a9a77b61b` vs
 SPECFEM3D_GLOBE `9c312cb2c`), normalised L2 misfit `||u - r|| / ||r||` over the common
 window of each of the 66 traces:
 
 | Comparison | min | mean | max |
 | --- | --- | --- | --- |
-| SPECFEM++ vs SPECFEM3D_GLOBE, gravity on (this benchmark) | 0.00015 | 0.00034 | 0.00101 |
+| SPECFEM++ vs SPECFEM3D_GLOBE, gravity on (this benchmark) | 0.00015 | 0.00034 | 0.00102 |
 | SPECFEM++ vs SPECFEM3D_GLOBE, gravity off, same mesh | 0.00015 | 0.00035 | 0.00103 |
 | SPECFEM3D_GLOBE gravity on vs gravity off (size of the gravity signal) | 0.016 | 0.068 | 0.170 |
 
@@ -53,8 +53,18 @@ agree to 0.03% with gravity on, the same level as with gravity off. The gravity-
 misfit is 200 times smaller than the gravity signal.
 
 Only the first row is reproduced by this benchmark. The other two rows came from
-one-off runs with `GRAVITY = .false.` in the same Par_file; their seismograms are not
-stored.
+one-off runs on 2026-12-10 with `GRAVITY = .false.` in the same Par_file; their
+seismograms are not stored.
+
+Record sections from the run in the first row (SPECFEM++ in black, SPECFEM3D_GLOBE in
+dashed red, each trace normalised), and the source-receiver geometry. The copies in
+`figures/` are stored by hand; a run writes fresh ones to `OUTPUT_FILES/`.
+
+| Vertical | North | East |
+| --- | --- | --- |
+| ![Z record section](figures/Z_record_section.png) | ![N record section](figures/N_record_section.png) | ![E record section](figures/E_record_section.png) |
+
+![Source and stations](figures/geometry.png)
 
 Limits of what this shows:
 
@@ -76,9 +86,8 @@ uv run snakemake -j 1                # mesh, SPECFEM++ solver, comparison
 Alternatively, the CMake target `benchmark_dim3_globe_cowling_gravity_chunk_isotropic_prem`
 runs the serial mesher only.
 
-On an Apple Silicon laptop the SPECFEM++ solver took 18.6 min for the 18000 steps while
-two other single-core jobs were running; the gravity-off run on the same mesh was
-faster per step. SPECFEM3D_GLOBE (1 rank) took 7.4 min.
+On an Apple Silicon laptop (M3, serial) the SPECFEM++ solver took 17.1 min for the 18000
+steps. SPECFEM3D_GLOBE (1 rank) took 7.4 min.
 
 ## Reference seismograms
 
