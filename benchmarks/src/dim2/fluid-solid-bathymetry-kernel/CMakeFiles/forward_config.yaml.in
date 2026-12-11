@@ -1,0 +1,51 @@
+parameters:
+
+  header:
+    title: fluid-solid-bathymetry-kernel (forward)
+    description: |
+      Material systems : Elastic domain (1), Acoustic domain (1)
+      Interfaces : Acoustic-elastic interface (1) (acoustic domain on top)
+      Sources : Moment-tensor line (234) generating a plane P wave from below
+      Boundary conditions : Stacey on bottom, left and right; free surface on top
+      Receiver : Pressure seismogram at a hydrophone
+      Output : Wavefield saved for adjoint simulation
+
+  simulation-setup:
+    quadrature:
+      quadrature-type: GLL4
+
+    solver:
+      time-marching:
+        time-scheme:
+          type: Newmark
+          dt: @TIME_STEP@
+          nstep: @NUMBER_OF_STEPS@
+
+    simulation-mode:
+      forward:
+        writer:
+          seismogram:
+            format: ascii
+            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/results
+          wavefield:
+            format: npy
+            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/ForwardWavefield
+            for-adjoint-simulations: true
+
+  receivers:
+    stations: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/STATIONS
+    angle: 0.0
+    seismogram-type:
+      - pressure
+    nstep_between_samples: 1
+
+  run-setup:
+    number-of-processors: 1
+    number-of-runs: 1
+
+  databases:
+    mesh-database: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/database.bin
+
+  sources: @CURRENT_BENCHMARK_BUILD_DIR@/line_source.yaml
+
+  log-file: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/output_forward"
