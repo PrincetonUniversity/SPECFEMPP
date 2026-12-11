@@ -330,7 +330,8 @@ TEST(ElementStiffnessKernel3D, SkippedWithoutTensorOps) {
 TEST(ElementStiffnessScope3D, RejectsGravityInBothScopes) {
   const auto assembly =
       build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource");
-  assembly->gravity.enabled = true;
+  assembly->element_types.set_gravity_tag(
+      specfem::element::gravity_tag::cowling);
 
   using Scope = specfem::linear_system::StiffnessScope;
   for (const auto scope : { Scope::natural_boundaries, Scope::with_stacey }) {

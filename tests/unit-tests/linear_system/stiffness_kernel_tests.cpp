@@ -469,7 +469,8 @@ TEST_F(StiffnessKernel3D, WritesEveryEntry) {
 TEST(StiffnessKernel3DGravity, RejectsGravityAtConstruction) {
   const auto assembly =
       build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource");
-  assembly->gravity.enabled = true;
+  assembly->element_types.set_gravity_tag(
+      specfem::element::gravity_tag::cowling);
 
   EXPECT_THROW(
       specfem::linear_system::make_element_stiffness_kernel<StiffnessTags>(

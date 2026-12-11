@@ -4,7 +4,6 @@
 #include "specfem/assembly/assembly.hpp"
 #include "specfem/boundary_conditions.hpp"
 #include "specfem/chunk_element.hpp"
-#include "specfem/compute/impl/physics_policies.hpp"
 #include "specfem/compute/impl/stiffness_point_terms.hpp"
 #include "specfem/datatype.hpp"
 #include "specfem/element.hpp"
@@ -32,7 +31,7 @@ public:
   constexpr static auto property_tag = Tags::property_tag;
   constexpr static auto boundary_tag = Tags::boundary_tag;
   constexpr static auto attenuation_tag = Tags::attenuation_tag;
-  constexpr static auto gravity_tag = gravity_tag_of<Tags>;
+  constexpr static auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 
@@ -120,7 +119,7 @@ public:
     const auto &boundaries = assembly_.boundaries;
     const auto &attenuation = assembly_.attenuation;
     const auto &gravity =
-        specfem::assembly::kernel_gravity<gravity_tag>(assembly_.gravity);
+        specfem::assembly::kernel_gravity<gravity_tag>(assembly_);
     const auto &field =
         assembly_.fields.template get_simulation_field<Tags::wavefield_tag>();
     const auto &boundary_values =
@@ -164,7 +163,7 @@ public:
                                                   point_displacement);
 
                 PointGravityType point_gravity;
-                specfem::assembly::load_on_device(index, gravity,
+                specfem::assembly::load_on_device(index, field, gravity,
                                                   point_gravity);
 
                 auto point_stress =
@@ -285,7 +284,7 @@ public:
   constexpr static auto property_tag = Tags::property_tag;
   constexpr static auto boundary_tag = Tags::boundary_tag;
   constexpr static auto attenuation_tag = Tags::attenuation_tag;
-  constexpr static auto gravity_tag = gravity_tag_of<Tags>;
+  constexpr static auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 
@@ -371,7 +370,7 @@ public:
     const auto &boundaries = assembly_.boundaries;
     const auto &attenuation = assembly_.attenuation;
     const auto &gravity =
-        specfem::assembly::kernel_gravity<gravity_tag>(assembly_.gravity);
+        specfem::assembly::kernel_gravity<gravity_tag>(assembly_);
     const auto &field =
         assembly_.fields.template get_simulation_field<Tags::wavefield_tag>();
     const auto &boundary_values =
@@ -427,7 +426,7 @@ public:
                                                   point_displacement);
 
                 PointGravityType point_gravity;
-                specfem::assembly::load_on_device(index, gravity,
+                specfem::assembly::load_on_device(index, field, gravity,
                                                   point_gravity);
 
                 auto point_stress =

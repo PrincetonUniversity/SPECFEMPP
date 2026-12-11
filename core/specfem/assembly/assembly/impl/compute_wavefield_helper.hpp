@@ -49,6 +49,7 @@ public:
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static auto medium_tag = Tags::medium_tag;
   constexpr static auto property_tag = Tags::property_tag;
+  constexpr static auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
   constexpr static auto ngll = NGLL;
   constexpr static bool using_simd = false;
 
@@ -80,6 +81,23 @@ public:
   };
 
   void operator()(const specfem::enums::wavefield wavefield_type) {
+    // Gravity changes the acoustic displacement and pressure output. It is an
+    // element tag, uniform within a medium, so select the Cowling variant
+    // when this medium's elements carry it.
+    if constexpr (!requires { Tags::gravity_tag; } &&
+                  specfem::element::attributes<dimension_tag,
+                                               medium_tag>::has_gravity) {
+      if (assembly.element_types.get_number_of_elements(
+              medium_tag, specfem::element::gravity_tag::cowling) > 0) {
+        ComputeWavefieldHelper<
+            specfem::tags::expand<Tags, specfem::element::gravity_tag::cowling>,
+            NGLL>
+            helper(assembly, wavefield_on_entire_grid);
+        helper(wavefield_type);
+        return;
+      }
+    }
+
     const auto buffer = assembly.fields.buffer;
 
     // Get the element grid (ngllx, nglly, ngllz)
@@ -94,7 +112,8 @@ public:
       return;
     }
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
     constexpr int nthreads = 32;
     constexpr int lane_size = 1;
     constexpr int chunk_size =
@@ -175,8 +194,12 @@ public:
           }();
 
           // Call the compute_wavefield function
-          using PointTags = specfem::tags::Tags<dimension_tag, medium_tag,
-                                                property_tag, using_simd>;
+          using PointTags = std::conditional_t<
+              gravity_tag == specfem::element::gravity_tag::none,
+              specfem::tags::Tags<dimension_tag, medium_tag, property_tag,
+                                  using_simd>,
+              specfem::tags::Tags<dimension_tag, medium_tag, property_tag,
+                                  gravity_tag, using_simd>>;
           specfem::medium_physics::compute_wavefield<PointTags>(
               chunk_index, assembly, lagrange_derivative, displacement,
               velocity, acceleration, wavefield_type, wavefield);
