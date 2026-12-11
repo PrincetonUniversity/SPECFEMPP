@@ -3,7 +3,7 @@
 #ifdef SPECFEM_ENABLE_TRILINOS
 
 #include "specfem/assembly/assembly.hpp"
-#include "specfem/compute.tpp"
+#include "specfem/compute.hpp"
 #include "specfem/compute/impl/compute_source_interaction.hpp"
 #include "specfem/linear_system/damping_assembler.hpp"
 #include "specfem/linear_system/mass_vector.hpp"

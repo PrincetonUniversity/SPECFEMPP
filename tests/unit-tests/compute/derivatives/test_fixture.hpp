@@ -1,7 +1,7 @@
 #pragma once
 
 #include "specfem/assembly/assembly.hpp"
-#include "specfem/compute/compute_derivatives.tpp"
+#include "specfem/compute/compute_derivatives.hpp"
 #include "specfem/io.hpp"
 #include <gtest/gtest.h>
 

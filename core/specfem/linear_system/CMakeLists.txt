@@ -8,6 +8,8 @@ target_link_libraries(
         PUBLIC
         Kokkos::kokkos
         specfem::assembly
+        # Stiffness kernel instantiations used by the damping probe.
+        specfem::compute
         # Tpetra (matrices/vectors), Belos (GMRES), and Ifpack2 (RILUK /
         # relaxation preconditioners) are linked individually; all three are
         # templated on the Tpetra scalar and instantiate for float builds.

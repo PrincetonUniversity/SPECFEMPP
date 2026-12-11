@@ -1,6 +1,6 @@
 #pragma once
 
-#include "specfem/compute.tpp"
+#include "specfem/compute.hpp"
 #include "specfem/solver/impl/checkpointed_replay.hpp"
 #include "specfem/solver/impl/update_step.hpp"
 #include "specfem/tags.hpp"

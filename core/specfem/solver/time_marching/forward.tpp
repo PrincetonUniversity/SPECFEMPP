@@ -1,6 +1,6 @@
 #pragma once
 
-#include "specfem/compute.tpp"
+#include "specfem/compute.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/solver/impl/update_medium.hpp"
 #include "specfem/solver/impl/update_step.hpp"

@@ -2,6 +2,10 @@
 
 #include "compute/compute_derivatives.hpp"
 #include "compute/compute_seismograms.hpp"
+#include "compute/impl/compute_coupling.hpp"
+#include "compute/impl/compute_source_interaction.hpp"
+#include "compute/impl/compute_stiffness_interaction.hpp"
+#include "compute/impl/divide_mass_matrix.hpp"
 #include "compute/initialize_mass_matrix.hpp"
 
 /**

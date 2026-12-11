@@ -1,19 +1,8 @@
 #pragma once
 
-// The impl `.tpp` definitions are pulled into this header (not just the `.hpp`
-// declarations) so the header-only `compute_mass_matrix` / `invert_mass`
-// templates below are fully defined for callers that include only this header
-// and have no explicit-instantiation translation unit to link against.
-#include "impl/compute_mass_matrix.hpp"
-#include "impl/compute_mass_matrix.tpp"
-#include "impl/invert_mass_matrix.hpp"
-#include "impl/invert_mass_matrix.tpp"
 #include "specfem/assembly/assembly.hpp"
-#include "specfem/enums.hpp"
 #include "specfem/setup.hpp"
-#include "specfem/tag_dispatch.hpp"
 #include "specfem/tags.hpp"
-#include <Kokkos_Core.hpp>
 
 namespace specfem::compute {
 
@@ -34,26 +23,7 @@ namespace specfem::compute {
 template <int NGLL, typename Tags>
 void compute_mass_matrix(
     specfem::assembly::assembly<Tags::dimension_tag> &assembly,
-    const type_real &dt) {
-  constexpr auto wavefield_tag = Tags::wavefield_tag;
-  constexpr auto dimension_tag = Tags::dimension_tag;
-  constexpr auto medium_tag = Tags::medium_tag;
-  constexpr auto mpi_tag = Tags::mpi_tag;
-
-  specfem::tag_dispatch::for_each(
-      specfem::tag_dispatch::dimension_set<dimension_tag>{} *
-          specfem::tag_dispatch::medium_set<medium_tag>{} *
-          PROPERTY_SET(isotropic, anisotropic, isotropic_cosserat) *
-          ATTENUATION_SET(none, constant_isotropic) *
-          BOUNDARY_SET(none, acoustic_free_surface, stacey,
-                       composite_stacey_dirichlet) *
-          specfem::tag_dispatch::wavefield_set<wavefield_tag>{} *
-          specfem::tag_dispatch::mpi_set<mpi_tag>{},
-      [&]<typename ElementTags>() {
-        specfem::compute::impl::compute_mass_matrix<NGLL, ElementTags>(
-            dt, assembly);
-      });
-}
+    const type_real &dt);
 
 /**
  * @brief Invert the assembled mass matrix for one medium.
@@ -63,9 +33,6 @@ void compute_mass_matrix(
  * @param assembly The assembly object containing the mesh and fields
  */
 template <int NGLL, typename Tags>
-void invert_mass(specfem::assembly::assembly<Tags::dimension_tag> &assembly) {
-  specfem::compute::impl::invert_mass_matrix<specfem::tags::Tags<
-      Tags::dimension_tag, Tags::wavefield_tag, Tags::medium_tag>>(assembly);
-}
+void invert_mass(specfem::assembly::assembly<Tags::dimension_tag> &assembly);
 
 } // namespace specfem::compute
