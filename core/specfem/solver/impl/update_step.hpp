@@ -1,5 +1,6 @@
 #pragma once
 
+#include "specfem/compute/solver_combinations.hpp"
 #include "specfem/element.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/simulation.hpp"
@@ -11,16 +12,6 @@
 #include <utility>
 
 namespace specfem::solver::impl {
-
-// Medium tags shared by the stepping helpers below. `constexpr` gives these
-// internal linkage, so they are safe to define at namespace scope in a header.
-constexpr auto acoustic = specfem::element::medium_tag::acoustic;
-constexpr auto elastic = specfem::element::medium_tag::elastic;
-constexpr auto elastic_psv = specfem::element::medium_tag::elastic_psv;
-constexpr auto elastic_sh = specfem::element::medium_tag::elastic_sh;
-constexpr auto poroelastic = specfem::element::medium_tag::poroelastic;
-constexpr auto elastic_psv_t = specfem::element::medium_tag::elastic_psv_t;
-constexpr auto elastic_spin = specfem::element::medium_tag::elastic_spin;
 
 /**
  * @brief Log periodic time-marching progress.
@@ -70,19 +61,59 @@ void check_medium_step_update(
 }
 
 /**
- * @brief Advance a single wavefield through one forward-style
- * predictor/corrector step across all media, honoring the coupling order
- * between acoustic, elastic, and poroelastic media.
+ * @brief Predictor phase of the time scheme for one wavefield and medium.
  *
- * Used both for genuine forward simulations and for the forward-physics
- * replay pass of the undo-attenuation adjoint solver, since both drive
- * @c fields.forward through the same predictor/corrector sequence.
+ * @tparam FieldType Wavefield being stepped
+ * @param time_scheme Time integration scheme
+ * @param medium Medium to predict
+ * @return Number of degrees of freedom updated
+ */
+template <specfem::simulation::field_type FieldType>
+int apply_predictor_phase(specfem::time_scheme::time_scheme &time_scheme,
+                          const specfem::element::medium_tag medium) {
+  if constexpr (FieldType == specfem::simulation::field_type::forward)
+    return time_scheme.apply_predictor_phase_forward(medium);
+  else if constexpr (FieldType == specfem::simulation::field_type::adjoint)
+    return time_scheme.apply_predictor_phase_adjoint(medium);
+  else
+    return time_scheme.apply_predictor_phase_backward(medium);
+}
+
+/**
+ * @brief Corrector phase of the time scheme for one wavefield and medium.
+ *
+ * @tparam FieldType Wavefield being stepped
+ * @param time_scheme Time integration scheme
+ * @param medium Medium to correct
+ * @return Number of degrees of freedom updated
+ */
+template <specfem::simulation::field_type FieldType>
+int apply_corrector_phase(specfem::time_scheme::time_scheme &time_scheme,
+                          const specfem::element::medium_tag medium) {
+  if constexpr (FieldType == specfem::simulation::field_type::forward)
+    return time_scheme.apply_corrector_phase_forward(medium);
+  else if constexpr (FieldType == specfem::simulation::field_type::adjoint)
+    return time_scheme.apply_corrector_phase_adjoint(medium);
+  else
+    return time_scheme.apply_corrector_phase_backward(medium);
+}
+
+/**
+ * @brief Advance one wavefield through one predictor/corrector step across
+ * all media.
+ *
+ * Media are updated group by group in the order of
+ * `specfem::compute::medium_groups`. The backward reconstruction uses the
+ * forward order too: the acoustic update reads only displacements, which the
+ * predictor has already restored, while the elastic coupling term reads the
+ * acoustic acceleration, which the predictor zeroes. Only this order
+ * reproduces the forward accelerations, so the reconstruction inverts the
+ * forward step.
  *
  * @tparam NGLL Number of GLL points per element edge
- * @tparam FieldType Wavefield tag to update (e.g. forward)
- * @tparam DimensionTag Spatial dimension (2D/3D)
- * @param time_scheme Time integration scheme driving the predictor/corrector
- * phases
+ * @tparam FieldType Wavefield being stepped
+ * @tparam DimensionTag Spatial dimension
+ * @param time_scheme Time integration scheme
  * @param assembly The assembly object containing the mesh and fields
  * @param mpi_buffers Solver-owned MPI buffers
  * @param istep Current time step
@@ -91,7 +122,7 @@ void check_medium_step_update(
  */
 template <int NGLL, specfem::simulation::field_type FieldType,
           specfem::element::dimension_tag DimensionTag>
-std::pair<int, int> apply_forward_step(
+std::pair<int, int> apply_step(
     specfem::time_scheme::time_scheme &time_scheme,
     specfem::assembly::assembly<DimensionTag> &assembly,
     specfem::solver::MPIBuffers<DimensionTag> &mpi_buffers, const int istep,
@@ -100,194 +131,28 @@ std::pair<int, int> apply_forward_step(
   int dofs_updated = 0;
   int elements_updated = 0;
 
-  dofs_updated += time_scheme.apply_predictor_phase_forward(acoustic);
-  dofs_updated += time_scheme.apply_predictor_phase_forward(elastic);
-  dofs_updated += time_scheme.apply_predictor_phase_forward(elastic_psv);
-  dofs_updated += time_scheme.apply_predictor_phase_forward(elastic_sh);
-  dofs_updated += time_scheme.apply_predictor_phase_forward(poroelastic);
-  dofs_updated += time_scheme.apply_predictor_phase_forward(elastic_psv_t);
-  dofs_updated += time_scheme.apply_predictor_phase_forward(elastic_spin);
+  const auto predict = [&](const auto &medium_group) {
+    for (const auto medium : medium_group.values)
+      dofs_updated += apply_predictor_phase<FieldType>(time_scheme, medium);
+  };
 
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, acoustic>>(
-          assembly, mpi_buffers, istep, injection);
+  const auto update_and_correct = [&](const auto &medium_group) {
+    specfem::tag_dispatch::for_each(
+        specfem::tag_dispatch::dimension_set<DimensionTag>{} *
+            specfem::tag_dispatch::wavefield_set<FieldType>{} * medium_group,
+        [&]<typename MediumTags>() {
+          elements_updated += update_medium<NGLL, MediumTags>(
+              assembly, mpi_buffers, istep, injection);
+        });
+    for (const auto medium : medium_group.values)
+      dofs_updated += apply_corrector_phase<FieldType>(time_scheme, medium);
+  };
 
-  dofs_updated += time_scheme.apply_corrector_phase_forward(acoustic);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic>>(
-          assembly, mpi_buffers, istep, injection);
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic_psv>>(
-          assembly, mpi_buffers, istep, injection);
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic_sh>>(
-          assembly, mpi_buffers, istep, injection);
-  elements_updated += update_medium<
-      NGLL, specfem::tags::Tags<DimensionTag, FieldType, elastic_psv_t>>(
-      assembly, mpi_buffers, istep, injection);
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic_spin>>(
-          assembly, mpi_buffers, istep, injection);
-
-  dofs_updated += time_scheme.apply_corrector_phase_forward(elastic);
-  dofs_updated += time_scheme.apply_corrector_phase_forward(elastic_psv);
-  dofs_updated += time_scheme.apply_corrector_phase_forward(elastic_sh);
-  dofs_updated += time_scheme.apply_corrector_phase_forward(elastic_psv_t);
-  dofs_updated += time_scheme.apply_corrector_phase_forward(elastic_spin);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, poroelastic>>(
-          assembly, mpi_buffers, istep, injection);
-  dofs_updated += time_scheme.apply_corrector_phase_forward(poroelastic);
-
-  check_medium_step_update(assembly, dofs_updated, elements_updated, "forward");
-
-  return { dofs_updated, elements_updated };
-}
-
-/**
- * @brief Advance the adjoint wavefield through one predictor/corrector step
- * across all media, honoring the acoustic/elastic/poroelastic coupling order.
- *
- * Shared by the @c combined and @c combined_undoatt solvers. Unlike the
- * forward step this excludes @c elastic_psv_t, which the combined solvers do
- * not support.
- *
- * @tparam NGLL Number of GLL points per element edge
- * @tparam FieldType Wavefield tag to update (adjoint)
- * @tparam DimensionTag Spatial dimension (2D/3D)
- * @param time_scheme Time integration scheme driving the phases
- * @param assembly The assembly object containing the mesh and fields
- * @param mpi_buffers Solver-owned MPI buffers
- * @param istep Current time step
- * @return {degrees of freedom updated, elements updated}
- */
-template <int NGLL, specfem::simulation::field_type FieldType,
-          specfem::element::dimension_tag DimensionTag>
-std::pair<int, int>
-apply_adjoint_step(specfem::time_scheme::time_scheme &time_scheme,
-                   specfem::assembly::assembly<DimensionTag> &assembly,
-                   specfem::solver::MPIBuffers<DimensionTag> &mpi_buffers,
-                   const int istep) {
-
-  int dofs_updated = 0;
-  int elements_updated = 0;
-
-  dofs_updated += time_scheme.apply_predictor_phase_adjoint(acoustic);
-  dofs_updated += time_scheme.apply_predictor_phase_adjoint(elastic);
-  dofs_updated += time_scheme.apply_predictor_phase_adjoint(elastic_psv);
-  dofs_updated += time_scheme.apply_predictor_phase_adjoint(elastic_sh);
-  dofs_updated += time_scheme.apply_predictor_phase_adjoint(poroelastic);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, acoustic>>(
-          assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_adjoint(acoustic);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic>>(
-          assembly, mpi_buffers, istep);
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic_psv>>(
-          assembly, mpi_buffers, istep);
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic_sh>>(
-          assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_adjoint(elastic);
-  dofs_updated += time_scheme.apply_corrector_phase_adjoint(elastic_psv);
-  dofs_updated += time_scheme.apply_corrector_phase_adjoint(elastic_sh);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, poroelastic>>(
-          assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_adjoint(poroelastic);
-
-  check_medium_step_update(assembly, dofs_updated, elements_updated, "adjoint");
-
-  return { dofs_updated, elements_updated };
-}
-
-/**
- * @brief Advance the backward-reconstructed wavefield through one
- * predictor/corrector step across all media.
- *
- * Used by the @c combined solver to reverse-integrate the forward wavefield.
- * The media are updated in the same order as the forward step: the acoustic
- * update reads only displacements, which the predictor has already restored,
- * while the elastic coupling term reads the acoustic acceleration, which the
- * predictor zeroes. Only this order reproduces the forward accelerations, so
- * the reconstruction inverts the forward step. Excludes @c elastic_psv_t,
- * which the combined solver does not support.
- *
- * @tparam NGLL Number of GLL points per element edge
- * @tparam FieldType Wavefield tag to update (backward)
- * @tparam DimensionTag Spatial dimension (2D/3D)
- * @param time_scheme Time integration scheme driving the predictor/corrector
- * phases
- * @param assembly The assembly object containing the mesh and fields
- * @param mpi_buffers Solver-owned MPI buffers
- * @param istep Current time step
- * @return {degrees of freedom updated, elements updated}
- */
-template <int NGLL, specfem::simulation::field_type FieldType,
-          specfem::element::dimension_tag DimensionTag>
-std::pair<int, int>
-apply_backward_step(specfem::time_scheme::time_scheme &time_scheme,
-                    specfem::assembly::assembly<DimensionTag> &assembly,
-                    specfem::solver::MPIBuffers<DimensionTag> &mpi_buffers,
-                    const int istep) {
-
-  int dofs_updated = 0;
-  int elements_updated = 0;
-
-  dofs_updated += time_scheme.apply_predictor_phase_backward(acoustic);
-  dofs_updated += time_scheme.apply_predictor_phase_backward(elastic);
-  dofs_updated += time_scheme.apply_predictor_phase_backward(elastic_psv);
-  dofs_updated += time_scheme.apply_predictor_phase_backward(elastic_sh);
-  dofs_updated += time_scheme.apply_predictor_phase_backward(poroelastic);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, acoustic>>(
-          assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_backward(acoustic);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic>>(
-          assembly, mpi_buffers, istep);
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic_psv>>(
-          assembly, mpi_buffers, istep);
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, elastic_sh>>(
-          assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_backward(elastic);
-  dofs_updated += time_scheme.apply_corrector_phase_backward(elastic_psv);
-  dofs_updated += time_scheme.apply_corrector_phase_backward(elastic_sh);
-
-  elements_updated +=
-      update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, poroelastic>>(
-          assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_backward(poroelastic);
+  specfem::compute::for_each_medium_group<FieldType>(predict);
+  specfem::compute::for_each_medium_group<FieldType>(update_and_correct);
 
   check_medium_step_update(assembly, dofs_updated, elements_updated,
-                           "backward");
+                           specfem::simulation::to_string(FieldType).c_str());
 
   return { dofs_updated, elements_updated };
 }

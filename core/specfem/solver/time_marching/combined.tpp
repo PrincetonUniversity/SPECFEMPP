@@ -1,6 +1,7 @@
 #pragma once
 
 #include "specfem/compute.tpp"
+#include "specfem/compute/solver_combinations.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/solver/impl/update_medium.hpp"
 #include "specfem/solver/impl/update_step.hpp"
@@ -16,15 +17,12 @@ void specfem::solver::time_marching<specfem::simulation::type::combined,
 
   // Compute and invert the mass matrix for both wavefields.
   const auto mass_dt = time_scheme->get_timestep();
-  const auto mass_set =
-      specfem::tag_dispatch::dimension_set<DimensionTag>{} *
-      MEDIUM_SET(acoustic, elastic, elastic_psv, elastic_sh, poroelastic) *
-      WAVEFIELD_SET(adjoint, backward);
-
-  specfem::tag_dispatch::for_each(mass_set, [&]<typename ElementTags>() {
-    specfem::solver::impl::init_medium_mass<NGLL, ElementTags>(
+  const auto init_mass = [&]<typename MediumTags>() {
+    specfem::solver::impl::init_medium_mass<NGLL, MediumTags>(
         assembly, mpi_buffers, mass_dt);
-  });
+  };
+  specfem::compute::for_each_medium<DimensionTag, adjoint>(init_mass);
+  specfem::compute::for_each_medium<DimensionTag, backward>(init_mass);
 
   // The mass-matrix buffers are no longer needed after assembly + inversion.
   mpi_buffers
@@ -61,7 +59,7 @@ void specfem::solver::time_marching<specfem::simulation::type::combined,
     }
 
     // Adjoint time step.
-    specfem::solver::impl::apply_adjoint_step<NGLL, adjoint, DimensionTag>(
+    specfem::solver::impl::apply_step<NGLL, adjoint, DimensionTag>(
         *time_scheme, assembly, mpi_buffers, istep);
 
     // Compute kernels using adjoint at t=(j+1)*dt and backward at
@@ -72,7 +70,7 @@ void specfem::solver::time_marching<specfem::simulation::type::combined,
         assembly, dt);
 
     // Backward (reverse-time) reconstruction step.
-    specfem::solver::impl::apply_backward_step<NGLL, backward, DimensionTag>(
+    specfem::solver::impl::apply_step<NGLL, backward, DimensionTag>(
         *time_scheme, assembly, mpi_buffers, istep);
 
     if (time_scheme->compute_seismogram(istep)) {

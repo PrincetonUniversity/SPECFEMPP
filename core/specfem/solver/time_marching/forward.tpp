@@ -1,6 +1,7 @@
 #pragma once
 
 #include "specfem/compute.tpp"
+#include "specfem/compute/solver_combinations.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/solver/impl/update_medium.hpp"
 #include "specfem/solver/impl/update_step.hpp"
@@ -16,13 +17,9 @@ void specfem::solver::time_marching<specfem::simulation::type::forward,
   // Compute and invert the mass matrix.
   const auto mass_dt = time_scheme->get_timestep();
 
-  specfem::tag_dispatch::for_each(
-      specfem::tag_dispatch::dimension_set<DimensionTag>{} *
-          MEDIUM_SET(acoustic, elastic, elastic_psv, elastic_sh, poroelastic,
-                     elastic_psv_t, elastic_spin),
-      [&]<typename ElementTags>() {
-        specfem::solver::impl::init_medium_mass<
-            NGLL, specfem::tags::expand<ElementTags, forward>>(
+  specfem::compute::for_each_medium<DimensionTag, forward>(
+      [&]<typename MediumTags>() {
+        specfem::solver::impl::init_medium_mass<NGLL, MediumTags>(
             assembly, mpi_buffers, mass_dt);
       });
 
@@ -39,7 +36,7 @@ void specfem::solver::time_marching<specfem::simulation::type::forward,
   for (const auto [istep, dt] : time_scheme->iterate_forward()) {
     if (injection)
       injection->prepare_step(istep);
-    specfem::solver::impl::apply_forward_step<NGLL, forward, DimensionTag>(
+    specfem::solver::impl::apply_step<NGLL, forward, DimensionTag>(
         *time_scheme, assembly, mpi_buffers, istep, injection.get());
 
     // Compute seismograms if required
