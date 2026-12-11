@@ -24,9 +24,9 @@ void check_gravity_mode(const specfem::mesh::globe_mesh_data &globe,
 /**
  * @brief Build the Cowling gravity data of a Globe assembly.
  *
- * Precomputes the gravity data at the assembled GLL points from the reference
- * model, together with the CMB/ICB boundary scalars. Must run after the mesh,
- * element types and fields are set up.
+ * Precomputes the element-wise gravity coefficients from the reference model
+ * for the elements tagged with gravity, together with the CMB/ICB boundary
+ * scalars. Must run after the mesh and element types are set up.
  *
  * @param globe Globe database metadata (planet constants, model options).
  * @param evaluator Model evaluator validated against the database.

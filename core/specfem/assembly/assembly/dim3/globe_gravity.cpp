@@ -23,8 +23,7 @@ void specfem::assembly::dim3_impl::setup_gravity(
     const specfem::globe::ModelEvaluator &evaluator,
     specfem::assembly::assembly<specfem::element::dimension_tag::dim3>
         &assembly) {
-  assembly.gravity = {
-    evaluator,     *globe.planet_constants, globe.model_config.ellipticity,
-    assembly.mesh, assembly.element_types,  assembly.fields.buffer
-  };
+  assembly.gravity = { evaluator, *globe.planet_constants,
+                       globe.model_config.ellipticity, assembly.mesh,
+                       assembly.element_types };
 }

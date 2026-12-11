@@ -312,7 +312,7 @@ public:
       elem_in_crust(ispec) = context.element_in_crust;
       elem_in_mantle(ispec) = context.element_in_mantle;
     }
-    assign_gravity_tags(gravity_tag);
+    set_gravity_tag(gravity_tag);
   }
 
 private:
@@ -373,17 +373,18 @@ private:
                                                    boundary_tags, mpi_tags) };
   }
 
+public:
   /**
-   * @brief Assign @p gravity_tag to every element of a gravity-capable medium
-   * and rebuild the gravity index store.
+   * @brief Set the gravity tag of every element whose medium supports
+   * gravity (`attributes::has_gravity`) and rebuild the gravity index store.
    *
    * Gravity is uniform within a medium, so element ranges stay contiguous.
+   * Called by the globe constructor; containers built from these tags (the
+   * gravity data, interface coefficients) must be set up afterwards.
    *
    * @param gravity_tag Gravity approximation of the run.
    */
-  void assign_gravity_tags(const specfem::element::gravity_tag gravity_tag) {
-    if (gravity_tag == specfem::element::gravity_tag::none)
-      return;
+  void set_gravity_tag(const specfem::element::gravity_tag gravity_tag) {
     specfem::tag_dispatch::for_each(
         combinations_by_medium, [&]<typename TagsType>() {
           if constexpr (specfem::element::attributes<
@@ -400,7 +401,6 @@ private:
                                                           gravity_tags) };
   }
 
-public:
   // ── Accessors by medium ──────────────────────────────────────────────────
 
   /**
