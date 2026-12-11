@@ -163,7 +163,7 @@ public:
                                                   point_displacement);
 
                 PointGravityType point_gravity;
-                specfem::assembly::load_on_device(index, field, gravity,
+                specfem::assembly::load_on_device(index, mesh, gravity,
                                                   point_gravity);
 
                 auto point_stress =
@@ -224,7 +224,7 @@ public:
                     factor, point_property, velocity, acceleration);
 
                 add_gravity_force<gravity_tag, PointTags>(
-                    index, field, gravity, factor,
+                    index, field, mesh, gravity, factor,
                     stress_integrand.F(local_index), point_jacobian_matrix,
                     acceleration);
 
@@ -426,7 +426,7 @@ public:
                                                   point_displacement);
 
                 PointGravityType point_gravity;
-                specfem::assembly::load_on_device(index, field, gravity,
+                specfem::assembly::load_on_device(index, mesh, gravity,
                                                   point_gravity);
 
                 auto point_stress =
@@ -510,7 +510,7 @@ public:
                     factor, point_property, velocity, acceleration);
 
                 add_gravity_force_without_stress<gravity_tag, PointTags>(
-                    index, field, gravity, factor, acceleration);
+                    index, field, mesh, gravity, factor, acceleration);
 
                 specfem::boundary_conditions::apply_boundary_conditions(
                     point_boundary, point_property, velocity, acceleration);

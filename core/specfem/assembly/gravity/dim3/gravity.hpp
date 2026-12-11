@@ -1,8 +1,14 @@
 #pragma once
 
 #include "specfem/assembly/element_types.hpp"
+#include "specfem/datatype/element_index_range.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/macros/tag_dispatch.hpp"
+#include "specfem/medium_container/domain_gravity.hpp"
+#include "specfem/mesh_entity.hpp"
 #include "specfem/setup.hpp"
+#include "specfem/tag_dispatch.hpp"
+#include "specfem/tags.hpp"
 #include <Kokkos_Core.hpp>
 
 namespace specfem::globe {
@@ -14,33 +20,108 @@ namespace specfem::assembly {
 
 template <specfem::element::dimension_tag DimensionTag> struct Gravity;
 template <specfem::element::dimension_tag DimensionTag> struct mesh;
-template <specfem::element::dimension_tag DimensionTag,
-          specfem::simulation::field_type FieldType>
-struct simulation_field;
 
-/** @brief Globe gravity at medium-local assembled points. */
+namespace gravity_impl {
+
+/**
+ * @brief Element-wise gravity values for the elements of one
+ * (medium, gravity) combination.
+ *
+ * Adds the element range to the stored values, so a compute-domain element
+ * index maps to the container-local index
+ * `ispec - element_range.begin_index()`.
+ *
+ * @tparam DimensionTag Spatial dimension.
+ * @tparam MediumTag Medium owning the elements.
+ * @tparam GravityTag Gravity approximation.
+ */
+template <specfem::element::dimension_tag DimensionTag,
+          specfem::element::medium_tag MediumTag,
+          specfem::element::gravity_tag GravityTag>
+struct DomainGravity
+    : public specfem::medium_container::gravity::data_container<
+          DimensionTag, MediumTag, GravityTag> {
+  /// @brief Stored values.
+  using base_type =
+      specfem::medium_container::gravity::data_container<DimensionTag,
+                                                         MediumTag, GravityTag>;
+
+  /// @brief Compute-domain element range covered by this container.
+  specfem::datatype::ElementIndexRange element_range;
+
+  /// @brief Empty container.
+  DomainGravity() = default;
+
+  /**
+   * @brief Allocate storage for a range of elements.
+   * @param elements Contiguous compute-domain element range.
+   * @param grid GLL grid layout.
+   */
+  DomainGravity(const specfem::datatype::ElementIndexRange &elements,
+                const specfem::mesh_entity::element_grid<DimensionTag> &grid)
+      : base_type(elements.size(), grid), element_range(elements) {}
+};
+
+} // namespace gravity_impl
+
+/**
+ * @brief Globe gravity data of a 3D assembly.
+ *
+ * Holds one element-wise container per (medium, gravity) combination that
+ * carries gravity terms, covering the elements with that gravity tag in
+ * `element_types`, and the reference-model scalars of the core boundaries.
+ * Containers are empty when no element carries the tag.
+ */
 template <> struct Gravity<specfem::element::dimension_tag::dim3> {
   static constexpr auto dimension = specfem::element::dimension_tag::dim3;
+
+  /// @brief (medium, gravity) combinations with stored gravity data.
+  static constexpr auto combinations = DIMENSION_SET(dim3) *
+                                       MEDIUM_SET(elastic, acoustic) *
+                                       GRAVITY_SET(cowling);
+
+  /// @brief Container type of a combination.
+  template <typename TagsType>
+  using ContainerType =
+      gravity_impl::DomainGravity<TagsType::dimension_tag, TagsType::medium_tag,
+                                  TagsType::gravity_tag>;
 
   Gravity() = default;
 
   /**
    * @brief Prepare gravity from the final Cartesian positions of the GLL
    * points.
+   *
+   * Fills the containers of the elements tagged with gravity in
+   * @p element_types, so the gravity tags must be set before this runs.
+   *
    * @param evaluator Configured reference model oracle.
    * @param planet Validated SI planet constants.
    * @param ellipticity Whether to undo ellipticity for the table lookup.
    * @param mesh Assembly mesh with its host Cartesian GLL coordinates.
-   * @param element_types Compute-order medium tags.
-   * @param field Buffer field providing medium-local point numbering.
+   * @param element_types Compute-order element tags.
    */
-  Gravity(
-      const specfem::globe::ModelEvaluator &evaluator,
-      const specfem::globe::PlanetConstants &planet, bool ellipticity,
-      const specfem::assembly::mesh<dimension> &mesh,
-      const specfem::assembly::element_types<dimension> &element_types,
-      const simulation_field<dimension, specfem::simulation::field_type::buffer>
-          &field);
+  Gravity(const specfem::globe::ModelEvaluator &evaluator,
+          const specfem::globe::PlanetConstants &planet, bool ellipticity,
+          const specfem::assembly::mesh<dimension> &mesh,
+          const specfem::assembly::element_types<dimension> &element_types);
+
+  /**
+   * @brief Container of a (medium, gravity) combination.
+   * @tparam MediumTag Medium to query.
+   * @tparam GravityTag Gravity approximation to query.
+   * @return Element-wise gravity values of the combination.
+   */
+  template <specfem::element::medium_tag MediumTag,
+            specfem::element::gravity_tag GravityTag>
+  KOKKOS_INLINE_FUNCTION constexpr const auto &get_container() const {
+    return value
+        .template get<specfem::tags::Tags<dimension, MediumTag, GravityTag>>();
+  }
+
+  /// @brief Element-wise gravity values per (medium, gravity) combination.
+  specfem::tag_dispatch::TypedStorage<ContainerType, decltype(combinations)>
+      value;
 
   /// @brief Signed inward gravity at the CMB, m/s^2 (negative).
   type_real minus_g_cmb = 0;
@@ -50,14 +131,6 @@ template <> struct Gravity<specfem::element::dimension_tag::dim3> {
   type_real rho_top_oc = 0;
   /// @brief Reference outer-core density at the ICB, kg/m^3.
   type_real rho_bottom_oc = 0;
-  /// @brief Solid gravity vector times reference density, kg/(m^2 s^2).
-  Kokkos::View<type_real *[3], Kokkos::LayoutRight> solid_density_gravity;
-  /// @brief Solid gravity gradient times density, kg/(m^3 s^2), in
-  /// xx, yy, zz, xy, xz, yz order.
-  Kokkos::View<type_real *[6], Kokkos::LayoutRight>
-      solid_density_gravity_gradient;
-  /// @brief Fluid radial direction times -rho*g/kappa, 1/m.
-  Kokkos::View<type_real *[3], Kokkos::LayoutRight> fluid_gravity_vector;
 };
 
 } // namespace specfem::assembly

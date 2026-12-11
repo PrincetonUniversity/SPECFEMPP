@@ -83,8 +83,8 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
             specfem::point::gravity<Tags,
                                     specfem::element::gravity_tag::cowling>
                 point_gravity;
-            specfem::assembly::load_on_device(index, assembly.fields.buffer,
-                                              gravity, point_gravity);
+            specfem::assembly::load_on_device(index, assembly.mesh, gravity,
+                                              point_gravity);
             FieldDerivativesType point_field_derivatives(du);
             auto point_stress =
                 compute_stress<Tags>(point_property, point_field_derivatives);
@@ -124,8 +124,8 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
         if constexpr (gravity_enabled) {
           specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
               point_gravity;
-          specfem::assembly::load_on_device(index, assembly.fields.buffer,
-                                            gravity, point_gravity);
+          specfem::assembly::load_on_device(index, assembly.mesh, gravity,
+                                            point_gravity);
           specfem::point::displacement<Tags> point_chi;
           point_chi(0) =
               active_field(ielement, index.iz, index.iy, index.ix, 0);
