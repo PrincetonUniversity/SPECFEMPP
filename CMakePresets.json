@@ -80,7 +80,7 @@
     {
       "name": "release-cuda-trilinos",
       "displayName": "Release CUDA -- Trilinos implicit solvers (GPU, no MPI)",
-      "description": "Inherits 'release' and enables Trilinos. Load trilinos/17.1.1-cpu-native-nompi first so Trilinos_ROOT and Kokkos_ROOT are set in the environment.",
+      "description": "Inherits 'release-cuda' and enables Trilinos. Load trilinos/17.2.1-cuda-ampere80-nompi or trilinos/17.2.1-cuda-hopper90-nompi first, matching the GPU, so Trilinos_ROOT and Kokkos_ROOT are set in the environment.",
       "inherits": "release-cuda",
       "binaryDir": "build/release-cuda-trilinos",
       "cacheVariables": {
