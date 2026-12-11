@@ -327,6 +327,21 @@ TEST(ElementStiffnessKernel3D, SkippedWithoutTensorOps) {
 
 #endif // SPECFEM_ENABLE_TENSOROPS
 
+TEST(ElementStiffnessScope3D, RejectsGravityInBothScopes) {
+  const auto assembly =
+      build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource");
+  assembly->element_types.set_gravity_tag(
+      specfem::element::gravity_tag::cowling);
+
+  using Scope = specfem::linear_system::StiffnessScope;
+  for (const auto scope : { Scope::natural_boundaries, Scope::with_stacey }) {
+    EXPECT_THROW(
+        specfem::linear_system::validate_stiffness_scope<StiffnessTags>(
+            *assembly, scope),
+        std::runtime_error);
+  }
+}
+
 TEST(ElementStiffnessScope3D, RejectsStaceyBoundaries) {
   const auto stacey_assembly = build_assembly_3d("HomogeneousHalfSpaceStacey");
   EXPECT_THROW(specfem::linear_system::validate_stiffness_scope<StiffnessTags>(
