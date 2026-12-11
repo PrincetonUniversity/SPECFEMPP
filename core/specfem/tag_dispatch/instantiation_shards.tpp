@@ -12,8 +12,7 @@
 #include <utility>
 
 template <typename EnumType>
-std::string
-specfem::tag_dispatch::qualified_enumerator(const EnumType value) {
+std::string specfem::tag_dispatch::qualified_enumerator(const EnumType value) {
   int status = 0;
   const std::unique_ptr<char, decltype(&std::free)> type_name(
       abi::__cxa_demangle(typeid(EnumType).name(), nullptr, nullptr, &status),

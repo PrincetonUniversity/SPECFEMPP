@@ -19,6 +19,7 @@ void specfem::compute::compute_derivatives(
           PROPERTY_SET(isotropic, anisotropic) *
           ATTENUATION_SET(none, constant_isotropic),
       [&]<typename ElementTags>() {
-        specfem::compute::impl::compute_material_derivatives<NGLL, ElementTags>(assembly, dt);
+        specfem::compute::impl::compute_material_derivatives<NGLL, ElementTags>(
+            assembly, dt);
       });
 }
