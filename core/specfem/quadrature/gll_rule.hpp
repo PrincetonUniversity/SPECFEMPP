@@ -18,7 +18,11 @@ template <GllReal Real> class GllRule;
  * @param count Number of nodes, from 3 through 32.
  * @return The nodes, integration weights, and nodal derivatives.
  * @throws std::out_of_range The count is outside the supported range.
- * @throws std::runtime_error The node iteration failed.
+ * @throws std::runtime_error The built-in node iteration failed to converge,
+ * or either generator produced invalid output.
+ * @note Builds with `SPECFEM_ENABLE_TRILINOS` generate the nodes and weights
+ * with Intrepid2. An Intrepid2 convergence failure terminates the process
+ * through `Kokkos::abort` instead of throwing.
  */
 template <GllReal Real> GllRule<Real> make_gll(int count);
 

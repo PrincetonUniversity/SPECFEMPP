@@ -15,7 +15,12 @@ When enabled, SPECFEM++ links the following Trilinos packages:
 * **Belos** -- iterative linear solvers (e.g. GMRES, CG),
 * **Ifpack2** -- incomplete-factorization / relaxation preconditioners,
 * **MueLu** -- algebraic multigrid preconditioners,
-* **Amesos2** -- sparse direct solvers.
+* **Amesos2** -- sparse direct solvers,
+* **Intrepid2** -- Gauss-Lobatto-Legendre (GLL) quadrature nodes and weights.
+
+With Trilinos enabled, SPECFEM++ generates its GLL rule with Intrepid2 instead of
+its built-in generator. The Trilinos installation must therefore include
+Intrepid2, in the same installation as the solver packages.
 
 .. important::
 
@@ -49,6 +54,16 @@ Pre-built Trilinos installs are provided as Lmod modules. Loading one exports bo
       - Serial
       - ``NATIVE``
       - no
+    * - ``trilinos/17.2.1-cuda-ampere80-nompi``
+      - CUDA
+      - ``AMPERE80``
+      - no
+    * - ``trilinos/17.2.1-cuda-hopper90-nompi``
+      - CUDA
+      - ``HOPPER90``
+      - no
+
+All of these modules include Intrepid2.
 
 
 Configure and build
@@ -59,7 +74,7 @@ inherits the standard ``release`` presets and only set
 ``SPECFEM_ENABLE_TRILINOS=ON``. ``Trilinos_ROOT`` and ``Kokkos_ROOT`` are taken from
 the loaded module's environment, so the presets stay machine-independent.
 
-CPU (the only variant currently installed):
+CPU:
 
 .. code-block:: bash
 
@@ -80,7 +95,25 @@ by pointing at an install prefix explicitly):
     cmake --build build
 
 A successful configuration prints ``Found Trilinos <version>`` and reuses the
-module's Kokkos (no second Kokkos is downloaded).
+module's Kokkos (no second Kokkos is downloaded). The configure summary at the end
+reports the GLL generator:
+
+.. code-block:: text
+
+    TRILINOS CONFIGURATION
+    ----------------------
+      SPECFEM_ENABLE_TRILINOS                  | ON
+      GLL generator                            | Intrepid2
+
+With Trilinos disabled, the same line reads ``built-in``.
+
+Configuration stops with an error in two cases:
+
+* The Trilinos installation lacks Intrepid2. CMake reports
+  ``Could not find component 'Intrepid2'!``. Use an installation built with
+  ``-DTrilinos_ENABLE_Intrepid2=ON``.
+* Trilinos was built against a different Kokkos than ``Kokkos_ROOT`` selects.
+  CMake prints the Kokkos core library each one uses.
 
 .. note::
 

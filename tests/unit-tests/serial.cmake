@@ -172,6 +172,12 @@ specfem_add_test(optimization_tests
             Kokkos::kokkos
 )
 
+# In Trilinos builds the GLL rule comes from Intrepid2. The TRILINOS label
+# puts these tests in the Trilinos CI job, which selects tests with -L TRILINOS.
+set(_gll_test_labels "")
+if(SPECFEM_ENABLE_TRILINOS)
+  set(_gll_test_labels TRILINOS)
+endif()
 specfem_add_test(gll_tests
   SOURCES   gll/gll_tests.cpp
             gll/gll_rule_tests.cpp
@@ -180,6 +186,7 @@ specfem_add_test(gll_tests
             specfem_environment
             point
             -lpthread -lm
+  LABELS    ${_gll_test_labels}
 )
 
 specfem_add_test(lagrange_tests
