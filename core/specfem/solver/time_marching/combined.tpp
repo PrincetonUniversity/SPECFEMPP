@@ -61,7 +61,7 @@ void specfem::solver::time_marching<specfem::simulation::type::combined,
     }
 
     // Adjoint time step.
-    specfem::solver::impl::apply_adjoint_step<NGLL, adjoint, DimensionTag>(
+    specfem::solver::impl::apply_step<NGLL, adjoint, DimensionTag>(
         *time_scheme, assembly, mpi_buffers, istep);
 
     // Compute kernels using adjoint at t=(j+1)*dt and backward at
@@ -72,7 +72,7 @@ void specfem::solver::time_marching<specfem::simulation::type::combined,
         assembly, dt);
 
     // Backward (reverse-time) reconstruction step.
-    specfem::solver::impl::apply_backward_step<NGLL, backward, DimensionTag>(
+    specfem::solver::impl::apply_step<NGLL, backward, DimensionTag>(
         *time_scheme, assembly, mpi_buffers, istep);
 
     if (time_scheme->compute_seismogram(istep)) {
