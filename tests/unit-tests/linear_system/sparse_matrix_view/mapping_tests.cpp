@@ -11,9 +11,72 @@
 #include "specfem/tags.hpp"
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace sparse_matrix_view_mapping_test {
+
+using DofLayoutType = specfem::linear_system::DofLayout<long long>;
+
+static_assert(DofLayoutType(specfem::linear_system::DofOrdering::by_point, 4, 3)
+                      .offset(2, 1) == 7,
+              "by_point: point * ncomp + comp");
+static_assert(DofLayoutType(specfem::linear_system::DofOrdering::by_component,
+                            4, 3)
+                      .offset(2, 1) == 6,
+              "by_component: comp * npoints + point");
+
+TEST(DofLayout, ByPointOffsets) {
+  const DofLayoutType layout(specfem::linear_system::DofOrdering::by_point, 4,
+                             3);
+  ASSERT_EQ(layout.size(), 12);
+  ASSERT_EQ(layout.number_of_points(), 4);
+  ASSERT_EQ(layout.number_of_components(), 3);
+  ASSERT_EQ(layout.ordering(), specfem::linear_system::DofOrdering::by_point);
+  ASSERT_EQ(layout.offset(0, 0), 0);
+  ASSERT_EQ(layout.offset(0, 2), 2);
+  ASSERT_EQ(layout.offset(1, 0), 3);
+  ASSERT_EQ(layout.offset(3, 2), 11);
+}
+
+TEST(DofLayout, ByComponentOffsets) {
+  const DofLayoutType layout(specfem::linear_system::DofOrdering::by_component,
+                             4, 3);
+  ASSERT_EQ(layout.size(), 12);
+  ASSERT_EQ(layout.ordering(),
+            specfem::linear_system::DofOrdering::by_component);
+  ASSERT_EQ(layout.offset(0, 0), 0);
+  ASSERT_EQ(layout.offset(1, 0), 1);
+  ASSERT_EQ(layout.offset(0, 1), 4);
+  ASSERT_EQ(layout.offset(3, 2), 11);
+}
+
+TEST(DofLayout, OrderingsAreOneTypeAndPermuteEachOther) {
+  const DofLayoutType by_point(specfem::linear_system::DofOrdering::by_point, 4,
+                               3);
+  const DofLayoutType by_component(
+      specfem::linear_system::DofOrdering::by_component, 4, 3);
+  static_assert(std::is_same_v<decltype(by_point), decltype(by_component)>);
+
+  std::vector<bool> seen(by_point.size(), false);
+  for (long long point = 0; point < 4; ++point) {
+    for (int component = 0; component < 3; ++component) {
+      const auto id = by_component.offset(point, component);
+      ASSERT_FALSE(seen[id]);
+      seen[id] = true;
+    }
+  }
+  for (const bool hit : seen) {
+    ASSERT_TRUE(hit);
+  }
+}
+
+TEST(DofLayout, OffsetsExceedThirtyTwoBits) {
+  const DofLayoutType layout(specfem::linear_system::DofOrdering::by_component,
+                             3000000000LL, 3);
+  ASSERT_EQ(layout.offset(0, 2), 6000000000LL);
+  ASSERT_EQ(layout.size(), 9000000000LL);
+}
 
 constexpr auto dim3_tag = specfem::element::dimension_tag::dim3;
 constexpr auto elastic_tag = specfem::element::medium_tag::elastic;

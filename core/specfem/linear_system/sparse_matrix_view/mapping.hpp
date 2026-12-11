@@ -4,7 +4,7 @@
 #include "specfem/datatype/element_index_range.hpp"
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
-#include "specfem/linear_system/sparse_matrix_view/dof_index.hpp"
+#include "specfem/linear_system/sparse_matrix_view/dof_layout.hpp"
 #include "specfem/linear_system/sparse_matrix_view/dof_set.hpp"
 #include "specfem/tags.hpp"
 #include <Kokkos_Core.hpp>
@@ -25,7 +25,7 @@ namespace linear_system {
  * @ref DofSet), and the mesh points an absorbing boundary acts at
  * (@ref is_damping_point).
  *
- * The global dof id comes from @ref dof_index under the mapping's
+ * The global dof id comes from the mapping's @ref DofLayout, numbered by its
  * @ref DofOrdering. The default is `by_point`, which keeps the components of a
  * mesh point adjacent; `by_component` is the order in which a field is
  * stored.
@@ -82,7 +82,8 @@ public:
                 .dof_ranges
                 .template get<specfem::tags::Tags<DimensionTag, MediumTag>>()
                 .begin_index()),
-        mapping_(forward_field(assembly).h_index_mapping), ordering_(ordering),
+        mapping_(forward_field(assembly).h_index_mapping),
+        dof_layout_(ordering, nglob_, ncomponents),
         damping_mask_(build_damping_mask(assembly)) {}
 
   /**
@@ -94,9 +95,7 @@ public:
    */
   inline global_ordinal_type operator()(const int iglob,
                                         const int icomp) const {
-    return specfem::linear_system::dof_index(
-        ordering_, static_cast<global_ordinal_type>(iglob), icomp,
-        static_cast<global_ordinal_type>(nglob_), ncomponents);
+    return dof_layout_.offset(static_cast<global_ordinal_type>(iglob), icomp);
   }
 
   /**
@@ -198,7 +197,12 @@ public:
   inline int ncomp() const { return ncomponents; }
 
   /// How the degrees of freedom are numbered
-  inline DofOrdering ordering() const { return ordering_; }
+  inline DofOrdering ordering() const { return dof_layout_.ordering(); }
+
+  /// Numbering of the degrees of freedom
+  inline const DofLayout<global_ordinal_type> &dof_layout() const {
+    return dof_layout_;
+  }
 
   /// Number of elements of the medium
   inline int nelements() const { return elements_.size(); }
@@ -217,7 +221,7 @@ public:
 
   /// Total number of degrees of freedom: `ncomp * nglob`
   inline global_ordinal_type num_global_dofs() const {
-    return static_cast<global_ordinal_type>(ncomponents) * nglob_;
+    return dof_layout_.size();
   }
 
 private:
@@ -296,7 +300,7 @@ private:
   int dof_base_; ///< All-media base offset of this medium's points
 
   index_view_type mapping_; ///< (ispec, iz, iy, ix) -> all-media point index
-  DofOrdering ordering_;    ///< How (iglob, icomp) maps to a global dof id
+  DofLayout<global_ordinal_type> dof_layout_; ///< (iglob, icomp) -> dof id
 
   // Declared after everything build_damping_mask reads, so that the
   // member-initializer list fills it from complete state.
