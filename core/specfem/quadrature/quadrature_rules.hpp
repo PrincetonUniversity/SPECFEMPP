@@ -1,6 +1,6 @@
 #pragma once
 
-#include "specfem/quadrature/gll_rule.hpp"
+#include "specfem/quadrature/rule.hpp"
 
 namespace specfem::quadrature {
 
@@ -8,7 +8,7 @@ namespace specfem::quadrature {
  * @brief Instantiated host quadrature rules for a simulation.
  * @tparam Real Storage precision, float or double.
  */
-template <GllReal Real> struct QuadratureRules {
+template <RuleReal Real> struct QuadratureRules {
   GllRule<Real> gll; ///< Rule shared by the mesh axes.
 };
 

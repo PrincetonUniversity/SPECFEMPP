@@ -180,7 +180,7 @@ if(SPECFEM_ENABLE_TRILINOS)
 endif()
 specfem_add_test(gll_tests
   SOURCES   gll/gll_tests.cpp
-            gll/gll_rule_tests.cpp
+            gll/rule_tests.cpp
   LIBRARIES gtest_main
             specfem::quadrature
             specfem_environment
