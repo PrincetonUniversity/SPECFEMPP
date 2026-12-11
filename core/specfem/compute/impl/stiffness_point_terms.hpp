@@ -40,6 +40,7 @@ recover_physical_stress(const StressIntegrandType &F,
  * @tparam PointTags Point tags.
  * @param index Point index.
  * @param field Simulation field.
+ * @param mesh Assembly mesh holding the GLL coordinates.
  * @param gravity Gravity container from @c assembly::kernel_gravity.
  * @param factor Integration factor \f$ w\, J \f$.
  * @param F Stress integrand at the point.
@@ -47,13 +48,14 @@ recover_physical_stress(const StressIntegrandType &F,
  * @param[in,out] acceleration Negated divergence at the point.
  */
 template <specfem::element::gravity_tag GravityTag, typename PointTags,
-          typename IndexType, typename FieldType, typename GravityContainer,
-          typename FactorType, typename StressIntegrandType,
-          typename PointJacobianMatrixType, typename AccelerationType>
+          typename IndexType, typename FieldType, typename MeshType,
+          typename GravityContainer, typename FactorType,
+          typename StressIntegrandType, typename PointJacobianMatrixType,
+          typename AccelerationType>
 KOKKOS_INLINE_FUNCTION void
 add_gravity_force(const IndexType &index, const FieldType &field,
-                  const GravityContainer &gravity, const FactorType &factor,
-                  const StressIntegrandType &F,
+                  const MeshType &mesh, const GravityContainer &gravity,
+                  const FactorType &factor, const StressIntegrandType &F,
                   const PointJacobianMatrixType &point_jacobian_matrix,
                   AccelerationType &acceleration) {
   using PointGravityType = specfem::point::gravity<PointTags, GravityTag>;
@@ -62,7 +64,7 @@ add_gravity_force(const IndexType &index, const FieldType &field,
     specfem::point::displacement<PointTags> displacement;
     specfem::assembly::load_on_device(index, field, displacement);
     PointGravityType point_gravity;
-    specfem::assembly::load_on_device(index, gravity, point_gravity);
+    specfem::assembly::load_on_device(index, mesh, gravity, point_gravity);
     if constexpr (PointGravityType::force_uses_stress) {
       specfem::medium_physics::compute_gravity_force(
           factor, point_gravity, displacement,
@@ -132,25 +134,26 @@ KOKKOS_INLINE_FUNCTION void accumulate_gravity_force_with_stress(
  * @tparam PointTags Point tags.
  * @param index Point index.
  * @param field Simulation field.
+ * @param mesh Assembly mesh holding the GLL coordinates.
  * @param gravity Gravity container from @c assembly::kernel_gravity.
  * @param factor Integration factor \f$ w\, J \f$.
  * @param[in,out] acceleration Point acceleration.
  */
 template <specfem::element::gravity_tag GravityTag, typename PointTags,
-          typename IndexType, typename FieldType, typename GravityContainer,
-          typename FactorType, typename AccelerationType>
-KOKKOS_INLINE_FUNCTION void
-add_gravity_force_without_stress(const IndexType &index, const FieldType &field,
-                                 const GravityContainer &gravity,
-                                 const FactorType &factor,
-                                 AccelerationType &acceleration) {
+          typename IndexType, typename FieldType, typename MeshType,
+          typename GravityContainer, typename FactorType,
+          typename AccelerationType>
+KOKKOS_INLINE_FUNCTION void add_gravity_force_without_stress(
+    const IndexType &index, const FieldType &field, const MeshType &mesh,
+    const GravityContainer &gravity, const FactorType &factor,
+    AccelerationType &acceleration) {
   using PointGravityType = specfem::point::gravity<PointTags, GravityTag>;
   if constexpr (PointGravityType::is_enabled &&
                 !PointGravityType::force_uses_stress) {
     specfem::point::displacement<PointTags> displacement;
     specfem::assembly::load_on_device(index, field, displacement);
     PointGravityType point_gravity;
-    specfem::assembly::load_on_device(index, gravity, point_gravity);
+    specfem::assembly::load_on_device(index, mesh, gravity, point_gravity);
     specfem::medium_physics::compute_gravity_force(
         factor, point_gravity, displacement,
         specfem::point::stress<PointTags>{}, acceleration);

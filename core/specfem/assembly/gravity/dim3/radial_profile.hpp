@@ -59,51 +59,52 @@ inline vector_type radial_direction(const vector_type &position,
   return { position[0] / radius, position[1] / radius, position[2] / radius };
 }
 
-inline void fill_solid_point(const RadialProfile &profile, int point,
-                             const vector_type &position, double radius,
-                             const auto &vector, const auto &tensor) {
-  // Use the linear central field rather than Globe's 100 m radius clamp.
+/**
+ * @brief Radial coefficients of the solid gravity terms at a point.
+ *
+ * With position \f$ \mathbf{x} \f$, \f$ \rho\mathbf{g} = b\,\mathbf{x} \f$
+ * and \f$ \rho\nabla\mathbf{g} = b\,\mathbf{I} + d\,\mathbf{x}\mathbf{x}^T
+ * \f$, with \f$ b = \rho g/r \f$ and \f$ d = \rho (g' - g/r)/r^2 \f$.
+ * Below 100 m the linear central field is used rather than Globe's 100 m
+ * radius clamp: @c b is constant and @c d is zero.
+ *
+ * @param profile Radial tables.
+ * @param position Cartesian position, m.
+ * @param radius Norm of @p position, m.
+ * @return {b, d}.
+ */
+inline std::array<double, 2>
+solid_radial_coefficients(const RadialProfile &profile,
+                          const vector_type &position, double radius) {
   constexpr double center_threshold_m = 100.0;
   const auto &radial = profile.radial;
   if (radius < center_threshold_m) {
-    const double center_weight = radial.center_density * radial.center_gradient;
-    for (int component = 0; component < 3; ++component) {
-      vector(point, component) = center_weight * position[component];
-      tensor(point, component) = center_weight;
-      tensor(point, component + 3) = 0.0;
-    }
-    return;
+    return { radial.center_density * radial.center_gradient, 0.0 };
   }
-
   const auto direction = radial_direction(position, radius);
   const int sample = profile.table_sample(radius, direction[2]);
   const double rho = radial.density[sample];
-  const double minus_gravity = radial.minus_gravity[sample];
-  const double minus_gravity_derivative = radial.minus_deriv_gravity[sample];
-  const double g_over_r = minus_gravity / radius;
-  const double slope = minus_gravity_derivative - g_over_r;
-  for (int component = 0; component < 3; ++component) {
-    vector(point, component) = rho * minus_gravity * direction[component];
-    tensor(point, component) =
-        rho * (g_over_r + slope * direction[component] * direction[component]);
-  }
-  tensor(point, 3) = rho * slope * direction[0] * direction[1];
-  tensor(point, 4) = rho * slope * direction[0] * direction[2];
-  tensor(point, 5) = rho * slope * direction[1] * direction[2];
+  const double g_over_r = radial.minus_gravity[sample] / radius;
+  const double slope = radial.minus_deriv_gravity[sample] - g_over_r;
+  return { rho * g_over_r, rho * slope / (radius * radius) };
 }
 
-inline void fill_fluid_point(const RadialProfile &profile, int point,
-                             const vector_type &position, double radius,
-                             const auto &vector, const auto &scalar) {
+/**
+ * @brief Radial coefficient of the fluid gravity vector at a point.
+ *
+ * The fluid gravity vector is the returned value times the position.
+ *
+ * @param profile Radial tables.
+ * @param position Cartesian position, m.
+ * @param radius Norm of @p position, m (non-zero in the fluid).
+ * @return \f$ -\rho g/(\kappa r) \f$, 1/m^2.
+ */
+inline std::array<double, 1>
+fluid_radial_coefficient(const RadialProfile &profile,
+                         const vector_type &position, double radius) {
   const auto direction = radial_direction(position, radius);
   const int sample = profile.table_sample(radius, direction[2]);
-  const double factor = profile.radial.minus_rho_g_over_kappa_fluid[sample];
-  for (int component = 0; component < 3; ++component) {
-    vector(point, component) = factor * direction[component];
-  }
-  if (scalar.extent(0) != 0) {
-    scalar(point) = factor;
-  }
+  return { profile.radial.minus_rho_g_over_kappa_fluid[sample] / radius };
 }
 
 /**

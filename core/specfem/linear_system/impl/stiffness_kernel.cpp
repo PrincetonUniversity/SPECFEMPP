@@ -113,7 +113,8 @@ template <int NGLL, typename Tags>
 specfem::linear_system_impl::StiffnessKernel<NGLL, Tags>::StiffnessKernel(
     const AssemblyType &assembly)
     : assembly_(assembly) {
-  if (assembly.gravity.is_enabled()) {
+  if (assembly.element_types.get_number_of_elements(
+          specfem::element::gravity_tag::cowling) > 0) {
     throw std::runtime_error(
         "specfem::linear_system_impl::StiffnessKernel: the element stiffness "
         "does not include gravity terms.");

@@ -54,8 +54,11 @@ specfem::assembly::dim3_impl::make_element_types(
     const specfem::mesh::globe3d_mesh &mesh,
     const specfem::assembly::mesh<specfem::element::dimension_tag::dim3>
         &assembly_mesh) {
-  return { mesh.nspec, assembly_mesh.element_grid, assembly_mesh, mesh.tags,
-           mesh.globe.element_context };
+  const auto gravity = mesh.globe.model_config.gravity
+                           ? specfem::element::gravity_tag::cowling
+                           : specfem::element::gravity_tag::none;
+  return { mesh.nspec, assembly_mesh.element_grid, assembly_mesh,
+           mesh.tags,  mesh.globe.element_context, gravity };
 }
 
 specfem::mesh::control_nodes<

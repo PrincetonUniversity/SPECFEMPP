@@ -3,7 +3,6 @@
 #include "specfem/chunk_element.hpp"
 #include "specfem/compute/impl/compute_coupling.hpp"
 #include "specfem/compute/impl/compute_coupling.tpp"
-#include "specfem/compute/impl/physics_policies.hpp"
 #include "specfem/compute/impl/stiffness_kernels.hpp"
 #include "specfem/compute/initialize_mass_matrix.hpp"
 #include "specfem/element.hpp"
@@ -127,6 +126,48 @@ HostField copy_acceleration(const AssemblyType &assembly) {
   return host;
 }
 
+// Gravity terms rebuilt on the host at every GLL point of a medium, stored by
+// medium-local assembled point. Columns: rho*g (3) then rho*grad(g) (6) for
+// the solid, the fluid gravity vector (3) for the fluid.
+template <specfem::element::medium_tag MediumTag>
+HostField host_gravity(const AssemblyType &assembly) {
+  constexpr bool is_elastic = MediumTag == elastic_tag;
+  using PointGravity =
+      specfem::point::gravity<specfem::tags::Tags<dim3_tag, MediumTag, false>,
+                              specfem::element::gravity_tag::cowling>;
+  const auto &field =
+      assembly.fields.template get_simulation_field<forward_tag>();
+  const auto &grid = assembly.mesh.element_grid;
+  HostField values("host_gravity", field.template get_nglob<MediumTag>(),
+                   is_elastic ? 9 : 3);
+  const auto elements = assembly.element_types.get_elements_on_host(MediumTag);
+  for (int i = 0; i < elements.size(); ++i) {
+    const int ispec = elements(i);
+    for (int iz = 0; iz < grid.ngllz; ++iz) {
+      for (int iy = 0; iy < grid.nglly; ++iy) {
+        for (int ix = 0; ix < grid.ngllx; ++ix) {
+          PointGravity point;
+          specfem::assembly::load_on_host(
+              specfem::point::index<dim3_tag, false>(ispec, iz, iy, ix),
+              assembly.mesh, assembly.gravity, point);
+          const int iglob =
+              field.template get_iglob<false, MediumTag>(ispec, iz, iy, ix);
+          if constexpr (is_elastic) {
+            for (int c = 0; c < 3; ++c)
+              values(iglob, c) = point.density_gravity[c];
+            for (int c = 0; c < 6; ++c)
+              values(iglob, 3 + c) = point.density_gravity_gradient[c];
+          } else {
+            for (int c = 0; c < 3; ++c)
+              values(iglob, c) = point.fluid_gravity[c];
+          }
+        }
+      }
+    }
+  }
+  return values;
+}
+
 template <template <int, typename> class Kernel, typename Tags>
 int run_stiffness_kernel(const AssemblyType &assembly) {
   const auto elements = assembly.element_types.get_elements_on_device(
@@ -139,7 +180,7 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
 
   // Select the gravity variant the same way compute_stiffness_interaction
   // does: enumerate GRAVITY_SET (filtered by is_valid at compile time), then
-  // keep the variant whose gravity tag matches the assembly at runtime.
+  // launch the variant whose gravity element range is not empty.
   constexpr auto combinations =
       specfem::tag_dispatch::dimension_set<Tags::dimension_tag>{} *
       specfem::tag_dispatch::medium_set<Tags::medium_tag>{} *
@@ -152,9 +193,13 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
 
   int variants_launched = 0;
   specfem::tag_dispatch::for_each(combinations, [&]<typename KernelTags>() {
-    if (!specfem::compute::impl::stiffness_physics_matches<KernelTags>(
-            assembly))
+    const auto variant_elements = assembly.element_types.get_elements_on_device(
+        KernelTags::medium_tag, KernelTags::property_tag,
+        KernelTags::attenuation_tag, KernelTags::boundary_tag,
+        KernelTags::mpi_tag, KernelTags::gravity_tag);
+    if (variant_elements.size() == 0)
       return;
+    EXPECT_EQ(variant_elements.size(), nelements);
     ++variants_launched;
     using KernelType = Kernel<NGLL, KernelTags>;
     specfem::mesh_entity::element_grid<dim3_tag,
@@ -402,10 +447,11 @@ void check_solid_stiffness(const bool anisotropic) {
   const auto &field_impl = field.template get_field<elastic_tag>();
   const auto h_disp = Kokkos::create_mirror_view_and_copy(
       Kokkos::HostSpace(), field_impl.get_field());
-  const auto h_g = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), grav->gravity.solid_density_gravity);
-  const auto h_H = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), grav->gravity.solid_density_gravity_gradient);
+  const auto h_solid_gravity = host_gravity<elastic_tag>(*grav);
+  const auto h_g =
+      Kokkos::subview(h_solid_gravity, Kokkos::ALL, std::make_pair(0, 3));
+  const auto h_H =
+      Kokkos::subview(h_solid_gravity, Kokkos::ALL, std::make_pair(3, 9));
 
   HostField ref_delta("ref_delta", h_disp.extent(0), 3);
   Kokkos::deep_copy(ref_delta, static_cast<type_real>(0));
@@ -592,8 +638,7 @@ TEST(Dim3CowlingGravity, FluidStiffnessGatherScatterAndReference) {
   const auto &field_impl = field.template get_field<acoustic_tag>();
   const auto h_chi = Kokkos::create_mirror_view_and_copy(
       Kokkos::HostSpace(), field_impl.get_field());
-  const auto h_v = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), grav->gravity.fluid_gravity_vector);
+  const auto h_v = host_gravity<acoustic_tag>(*grav);
 
   HostField ref_acc("ref_fluid_acc", h_chi.extent(0), 1);
   Kokkos::deep_copy(ref_acc, static_cast<type_real>(0));
@@ -706,13 +751,14 @@ TEST(Dim3CowlingGravity, FluidStiffnessGatherScatterAndReference) {
 using WavefieldHostView =
     Kokkos::View<type_real *****, Kokkos::LayoutRight, Kokkos::HostSpace>;
 
+template <specfem::element::gravity_tag GravityTag>
 WavefieldHostView
-eval_acoustic_wavefield(const AssemblyType &assembly,
-                        const specfem::enums::wavefield wavefield_type,
-                        const int n_eval_elements) {
-  using Tags =
-      specfem::tags::Tags<dim3_tag, acoustic_tag,
-                          specfem::element::property_tag::isotropic, false>;
+eval_acoustic_wavefield_impl(const AssemblyType &assembly,
+                             const specfem::enums::wavefield wavefield_type,
+                             const int n_eval_elements) {
+  using Tags = specfem::tags::Tags<dim3_tag, acoustic_tag,
+                                   specfem::element::property_tag::isotropic,
+                                   GravityTag, false>;
   using no_simd = specfem::datatype::simd<type_real, false>;
   using ParallelConfig = specfem::parallel_configuration::chunk_config<
       dim3_tag, 1, 1, 1, 1, no_simd, Kokkos::DefaultExecutionSpace>;
@@ -782,6 +828,21 @@ eval_acoustic_wavefield(const AssemblyType &assembly,
   return h_out;
 }
 
+// Pick the gravity variant from the element tags, as the seismogram and
+// snapshot kernels do.
+WavefieldHostView
+eval_acoustic_wavefield(const AssemblyType &assembly,
+                        const specfem::enums::wavefield wavefield_type,
+                        const int n_eval_elements) {
+  if (assembly.element_types.get_number_of_elements(
+          acoustic_tag, specfem::element::gravity_tag::cowling) > 0) {
+    return eval_acoustic_wavefield_impl<specfem::element::gravity_tag::cowling>(
+        assembly, wavefield_type, n_eval_elements);
+  }
+  return eval_acoustic_wavefield_impl<specfem::element::gravity_tag::none>(
+      assembly, wavefield_type, n_eval_elements);
+}
+
 TEST(Dim3CowlingGravity, FluidWavefieldMatchesPhysicalGradientsAndPressure) {
   auto nograv = build_globe_assembly(false, false);
   auto grav = build_globe_assembly(true, false);
@@ -815,8 +876,7 @@ TEST(Dim3CowlingGravity, FluidWavefieldMatchesPhysicalGradientsAndPressure) {
       Kokkos::HostSpace(), field_impl.get_field_dot());
   const auto h_acc = Kokkos::create_mirror_view_and_copy(
       Kokkos::HostSpace(), field_impl.get_field_dot_dot());
-  const auto h_v = Kokkos::create_mirror_view_and_copy(
-      Kokkos::HostSpace(), grav->gravity.fluid_gravity_vector);
+  const auto h_v = host_gravity<acoustic_tag>(*grav);
 
   const auto elements = grav->element_types.get_elements_on_host(
       acoustic_tag, specfem::element::property_tag::isotropic);
@@ -1021,9 +1081,9 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
   ASSERT_GT(field_l2_norm(fluid_acc_gr), 0.0);
   EXPECT_LT(relative_l2_error(fluid_acc_gr, fluid_acc_no), tol);
 
-  // Reconfigure just the interfaces. With the coefficients reset to 1 and 0,
-  // the traction must not depend on solid displacement, even though gravity is
-  // still enabled on the assembly.
+  // Reconfigure just the interfaces with zero boundary scalars. The traction
+  // must then not depend on solid displacement, even though the elements still
+  // carry the Cowling tag.
   grav->conforming_interfaces.configure_gravity(grav->element_intersections,
                                                 grav->element_types, {});
   fill_smooth_field<acoustic_tag>(*grav, false, true);
