@@ -163,6 +163,19 @@ const std::string specfem::element::to_string(
 }
 
 const std::string
+specfem::element::to_string(const specfem::element::gravity_tag &gravity) {
+
+  switch (gravity) {
+  case specfem::element::gravity_tag::none:
+    return "none";
+  case specfem::element::gravity_tag::cowling:
+    return "cowling";
+  default:
+    return "unknown";
+  }
+}
+
+const std::string
 specfem::element::to_string(const specfem::element::mpi_tag &mpi) {
 
   switch (mpi) {

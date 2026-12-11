@@ -72,6 +72,20 @@ template <specfem::element::boundary_tag... Vs> struct boundary_set {
 };
 
 /**
+ * @brief Tag-set type for gravity approximation values.
+ *
+ * Combos are filtered by `is_valid_gravity_combo`: `cowling` survives only for
+ * gravity-capable media.
+ *
+ * @tparam Vs  One or more `gravity_tag` enumerators to include.
+ */
+template <specfem::element::gravity_tag... Vs> struct gravity_set {
+  using tag_enum = specfem::element::gravity_tag;
+  static constexpr std::array<specfem::element::gravity_tag, sizeof...(Vs)>
+      values{ { Vs... } };
+};
+
+/**
  * @brief Tag-set type for MPI partition classification values.
  *
  * @tparam Vs  One or more `mpi_tag` enumerators to include.
@@ -160,11 +174,17 @@ template <typename Tuple> constexpr bool is_valid(const Tuple &t) {
   } else if constexpr (Tuple::template contains<D>() &&
                        Tuple::template contains<M>()) {
     // Element combinations: dispatch on which material tags are present.
+    using G = specfem::element::gravity_tag;
     const auto d = t.template get_by_type<D>();
     const auto m = t.template get_by_type<M>();
     constexpr bool has_p = Tuple::template contains<P>();
     constexpr bool has_a = Tuple::template contains<A>();
     constexpr bool has_b = Tuple::template contains<B>();
+
+    if constexpr (Tuple::template contains<G>()) {
+      if (!is_valid_gravity_combo({ d, m, t.template get_by_type<G>() }))
+        return false;
+    }
 
     if constexpr (has_p && has_a && has_b)
       return is_valid_full_combo({ d, m, t.template get_by_type<P>(),

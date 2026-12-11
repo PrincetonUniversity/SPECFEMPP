@@ -108,6 +108,15 @@ struct TagMember<specfem::element::attenuation_tag, AttenuationTag> {
 };
 
 /**
+ * @brief Gravity tag specialization for the gravity approximation
+ * (none, cowling).
+ */
+template <specfem::element::gravity_tag GravityTag>
+struct TagMember<specfem::element::gravity_tag, GravityTag> {
+  static constexpr specfem::element::gravity_tag gravity_tag = GravityTag;
+};
+
+/**
  * @brief MPI partition tag specialization for inner/outer element
  * classification.
  */
@@ -214,5 +223,23 @@ struct expand_impl<Tags<TagMembers...>, NewTag> {
 
 template <typename TagsType, auto NewTag>
 using expand = typename expand_impl<TagsType, NewTag>::type;
+
+/**
+ * @brief Gravity tag carried by @p TagsType, or `gravity_tag::none` when the
+ * bundle has no gravity tag.
+ *
+ * Kernels instantiated without a gravity tag (for example the element
+ * stiffness of the linear system) run without gravity terms.
+ *
+ * @tparam TagsType Compile-time tag bundle (`specfem::tags::Tags<...>`).
+ */
+template <typename TagsType>
+inline constexpr specfem::element::gravity_tag gravity_tag_of = []() {
+  if constexpr (requires { TagsType::gravity_tag; }) {
+    return TagsType::gravity_tag;
+  } else {
+    return specfem::element::gravity_tag::none;
+  }
+}();
 
 } // namespace specfem::tags

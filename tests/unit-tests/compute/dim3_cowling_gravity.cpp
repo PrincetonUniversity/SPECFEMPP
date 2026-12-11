@@ -11,12 +11,14 @@
 #include "specfem/enums.hpp"
 #include "specfem/execution.hpp"
 #include "specfem/io.hpp"
+#include "specfem/macros/tag_dispatch.hpp"
 #include "specfem/medium_physics.hpp"
 #include "specfem/mesh.hpp"
 #include "specfem/mesh_entity.hpp"
 #include "specfem/parallel_configuration.hpp"
 #include "specfem/point.hpp"
 #include "specfem/quadrature.hpp"
+#include "specfem/tag_dispatch.hpp"
 #include "specfem/tags.hpp"
 #include <Kokkos_Core.hpp>
 #include <algorithm>
@@ -124,8 +126,7 @@ HostField copy_acceleration(const AssemblyType &assembly) {
   return host;
 }
 
-template <template <int, typename, specfem::element::gravity_tag> class Kernel,
-          typename Tags>
+template <template <int, typename> class Kernel, typename Tags>
 int run_stiffness_kernel(const AssemblyType &assembly) {
   const auto elements = assembly.element_types.get_elements_on_device(
       Tags::medium_tag, Tags::property_tag, Tags::attenuation_tag,
@@ -135,8 +136,30 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
     return 0;
   }
 
-  auto launch = [&]<specfem::element::gravity_tag GravityTag>() {
-    using KernelType = Kernel<NGLL, Tags, GravityTag>;
+  // Select the gravity variant the same way compute_stiffness_interaction
+  // does: enumerate GRAVITY_SET (filtered by is_valid at compile time), then
+  // launch the variant whose gravity element range is not empty.
+  constexpr auto combinations =
+      specfem::tag_dispatch::dimension_set<Tags::dimension_tag>{} *
+      specfem::tag_dispatch::medium_set<Tags::medium_tag>{} *
+      specfem::tag_dispatch::wavefield_set<Tags::wavefield_tag>{} *
+      specfem::tag_dispatch::mpi_set<Tags::mpi_tag>{} *
+      specfem::tag_dispatch::property_set<Tags::property_tag>{} *
+      specfem::tag_dispatch::attenuation_set<Tags::attenuation_tag>{} *
+      specfem::tag_dispatch::boundary_set<Tags::boundary_tag>{} *
+      GRAVITY_SET(none, cowling);
+
+  int variants_launched = 0;
+  specfem::tag_dispatch::for_each(combinations, [&]<typename KernelTags>() {
+    const auto variant_elements = assembly.element_types.get_elements_on_device(
+        KernelTags::medium_tag, KernelTags::property_tag,
+        KernelTags::attenuation_tag, KernelTags::boundary_tag,
+        KernelTags::mpi_tag, KernelTags::gravity_tag);
+    if (variant_elements.size() == 0)
+      return;
+    EXPECT_EQ(variant_elements.size(), nelements);
+    ++variants_launched;
+    using KernelType = Kernel<NGLL, KernelTags>;
     specfem::mesh_entity::element_grid<dim3_tag,
                                        specfem::mesh_entity::Grid<NGLL>>
         element_grid{};
@@ -146,13 +169,10 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
         KernelType::shmem_size() <= chunk.scratch_size_max(0) ? 0 : 1;
     KernelType{ assembly, 0, scratch_level }(chunk.set_scratch_size(
         scratch_level, Kokkos::PerTeam(KernelType::shmem_size())));
-  };
+  });
+  EXPECT_EQ(variants_launched, 1)
+      << "exactly one gravity variant must run per element set";
 
-  if (assembly.gravity.is_enabled()) {
-    launch.template operator()<specfem::element::gravity_tag::cowling>();
-  } else {
-    launch.template operator()<specfem::element::gravity_tag::none>();
-  }
   Kokkos::fence();
   return nelements;
 }
@@ -689,13 +709,14 @@ TEST(Dim3CowlingGravity, FluidStiffnessGatherScatterAndReference) {
 using WavefieldHostView =
     Kokkos::View<type_real *****, Kokkos::LayoutRight, Kokkos::HostSpace>;
 
+template <specfem::element::gravity_tag GravityTag>
 WavefieldHostView
-eval_acoustic_wavefield(const AssemblyType &assembly,
-                        const specfem::enums::wavefield wavefield_type,
-                        const int n_eval_elements) {
-  using Tags =
-      specfem::tags::Tags<dim3_tag, acoustic_tag,
-                          specfem::element::property_tag::isotropic, false>;
+eval_acoustic_wavefield_impl(const AssemblyType &assembly,
+                             const specfem::enums::wavefield wavefield_type,
+                             const int n_eval_elements) {
+  using Tags = specfem::tags::Tags<dim3_tag, acoustic_tag,
+                                   specfem::element::property_tag::isotropic,
+                                   GravityTag, false>;
   using no_simd = specfem::datatype::simd<type_real, false>;
   using ParallelConfig = specfem::parallel_configuration::chunk_config<
       dim3_tag, 1, 1, 1, 1, no_simd, Kokkos::DefaultExecutionSpace>;
@@ -763,6 +784,21 @@ eval_acoustic_wavefield(const AssemblyType &assembly,
   WavefieldHostView h_out("h_wf_out", count, NGLL, NGLL, NGLL, ncomp);
   Kokkos::deep_copy(h_out, d_out);
   return h_out;
+}
+
+// Pick the gravity variant from the element tags, as the seismogram and
+// snapshot kernels do.
+WavefieldHostView
+eval_acoustic_wavefield(const AssemblyType &assembly,
+                        const specfem::enums::wavefield wavefield_type,
+                        const int n_eval_elements) {
+  if (assembly.element_types.get_number_of_elements(
+          acoustic_tag, specfem::element::gravity_tag::cowling) > 0) {
+    return eval_acoustic_wavefield_impl<specfem::element::gravity_tag::cowling>(
+        assembly, wavefield_type, n_eval_elements);
+  }
+  return eval_acoustic_wavefield_impl<specfem::element::gravity_tag::none>(
+      assembly, wavefield_type, n_eval_elements);
 }
 
 TEST(Dim3CowlingGravity, FluidWavefieldMatchesPhysicalGradientsAndPressure) {
@@ -1004,9 +1040,9 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
   ASSERT_GT(field_l2_norm(fluid_acc_gr), 0.0);
   EXPECT_LT(relative_l2_error(fluid_acc_gr, fluid_acc_no), tol);
 
-  // Reconfigure just the interfaces. With the coefficients reset to 1 and 0,
-  // the traction must not depend on solid displacement, even though gravity is
-  // still enabled on the assembly.
+  // Reconfigure just the interfaces with zero boundary scalars. The traction
+  // must then not depend on solid displacement, even though the elements still
+  // carry the Cowling tag.
   grav->conforming_interfaces.configure_gravity(grav->element_intersections,
                                                 grav->element_types, {});
   fill_smooth_field<acoustic_tag>(*grav, false, true);

@@ -62,7 +62,7 @@ add_gravity_force(const IndexType &index, const FieldType &field,
     specfem::point::displacement<PointTags> displacement;
     specfem::assembly::load_on_device(index, field, displacement);
     PointGravityType point_gravity;
-    specfem::assembly::load_on_device(index, gravity, point_gravity);
+    specfem::assembly::load_on_device(index, field, gravity, point_gravity);
     if constexpr (PointGravityType::force_uses_stress) {
       specfem::medium_physics::compute_gravity_force(
           factor, point_gravity, displacement,
@@ -150,7 +150,7 @@ add_gravity_force_without_stress(const IndexType &index, const FieldType &field,
     specfem::point::displacement<PointTags> displacement;
     specfem::assembly::load_on_device(index, field, displacement);
     PointGravityType point_gravity;
-    specfem::assembly::load_on_device(index, gravity, point_gravity);
+    specfem::assembly::load_on_device(index, field, gravity, point_gravity);
     specfem::medium_physics::compute_gravity_force(
         factor, point_gravity, displacement,
         specfem::point::stress<PointTags>{}, acceleration);

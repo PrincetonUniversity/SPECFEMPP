@@ -116,8 +116,8 @@ public:
    * @brief Configure per-face Cowling boundary gravity factors.
    *
    * Populates @c gravity_factor on elastic-acoustic CMB/ICB faces from the
-   * precomputed Globe boundary gravity scalars, or resets it to 0 when
-   * gravity is disabled.
+   * precomputed Globe boundary gravity scalars, on faces whose solid element
+   * carries `gravity_tag::cowling`. Other faces are reset to 0.
    *
    * @param element_intersections Element intersections for face element lookup.
    * @param element_types Compute-order region tags (crust_mantle vs

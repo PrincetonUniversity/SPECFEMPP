@@ -23,7 +23,23 @@ void specfem::compute::impl::compute_seismograms(
   constexpr auto medium_tag = Tags::medium_tag;
   constexpr auto property_tag = Tags::property_tag;
   constexpr auto wavefield_simulation_field = Tags::wavefield_tag;
+  constexpr auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
   constexpr int ngll = NGLL;
+
+  // Gravity changes the acoustic displacement and pressure output. It is an
+  // element tag, uniform within a medium, so select the Cowling variant when
+  // this medium's elements carry it.
+  if constexpr (!requires { Tags::gravity_tag; } &&
+                specfem::element::attributes<dimension_tag,
+                                             medium_tag>::has_gravity) {
+    if (assembly.element_types.get_number_of_elements(
+            medium_tag, specfem::element::gravity_tag::cowling) > 0) {
+      compute_seismograms<
+          NGLL, specfem::tags::expand<Tags, specfem::element::gravity_tag::cowling>>(
+          assembly, isig_step);
+      return;
+    }
+  }
 
   const auto [elements, receiver_indices] =
       assembly.receivers.get_indices_on_device(medium_tag, property_tag);
@@ -151,9 +167,12 @@ void specfem::compute::impl::compute_seismograms(
 
           team.team_barrier();
 
-          using PointTags =
+          using PointTags = std::conditional_t<
+              gravity_tag == specfem::element::gravity_tag::none,
               specfem::tags::Tags<dimension_tag, medium_tag, property_tag,
-                                  using_simd>;
+                                  using_simd>,
+              specfem::tags::Tags<dimension_tag, medium_tag, property_tag,
+                                  gravity_tag, using_simd>>;
           specfem::medium_physics::compute_wavefield<PointTags>(
               chunk_index, assembly, lagrange_derivative, displacement, velocity,
               acceleration, wavefield_type, wavefield);

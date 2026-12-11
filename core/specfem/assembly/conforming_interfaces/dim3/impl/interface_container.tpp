@@ -113,12 +113,6 @@ void specfem::assembly::conforming_interfaces_impl::interface_container<
         const specfem::assembly::Gravity<dimension_tag> &gravity) {
   if constexpr (has_gravity_coefficients) {
     const int N = gravity_factor.extent(0);
-    if (!gravity.is_enabled()) {
-      Kokkos::deep_copy(h_gravity_factor, static_cast<type_real>(0));
-      Kokkos::deep_copy(gravity_factor, h_gravity_factor);
-      return;
-    }
-
     const auto [self_faces, coupled_faces] =
         element_intersections.get_intersections_on_host(
             specfem::element_connections::type::weakly_conforming, InterfaceTag,
@@ -127,7 +121,15 @@ void specfem::assembly::conforming_interfaces_impl::interface_container<
 
     for (int i = 0; i < N; ++i) {
       const auto face = self_faces(i);
-      const auto region = element_types.get_region_tag(face(0, 0).ispec);
+      const int ispec = face(0, 0).ispec;
+      // Faces of solid elements without Cowling gravity keep the plain
+      // pressure traction.
+      if (element_types.get_gravity_tag(ispec) !=
+          specfem::element::gravity_tag::cowling) {
+        h_gravity_factor(i) = static_cast<type_real>(0);
+        continue;
+      }
+      const auto region = element_types.get_region_tag(ispec);
       if (region == specfem::element::region_tag::crust_mantle) {
         // CMB: self-outward normal points along -r_hat (opposite n_top_oc).
         // Two minus signs cancel on (u_s . N_s) * N_s, so the factor is

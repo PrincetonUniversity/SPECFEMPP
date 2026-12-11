@@ -19,11 +19,13 @@ namespace specfem::compute::impl {
  * @brief Compute stiffness interaction for a single element-tag combination.
  *
  * Dispatches the appropriate stiffness kernel (gather or scatter) for all
- * elements matching the compile-time tag combination in Tags.
+ * elements matching the compile-time tag combination in Tags. Gravity is an
+ * element tag, so a combination whose gravity tag no element carries has an
+ * empty element range and is skipped.
  *
  * @tparam NGLL Number of GLL points per element edge
  * @tparam Tags Compile-time tags (dimension, medium, property, attenuation,
- *              boundary, wavefield, and mpi)
+ *              boundary, gravity, wavefield, and mpi)
  * @param assembly The assembly object containing the mesh
  * @param istep Current time step
  * @return Number of elements processed
@@ -39,9 +41,11 @@ int compute_stiffness_interaction_core(
   constexpr auto attenuation_tag = Tags::attenuation_tag;
   constexpr auto dimension_tag = Tags::dimension_tag;
   constexpr auto mpi_tag = Tags::mpi_tag;
+  constexpr auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
 
   const auto elements = assembly.element_types.get_elements_on_device(
-      medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag);
+      medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag,
+      gravity_tag);
 
   const int nelements = elements.extent(0);
 
@@ -101,46 +105,30 @@ int compute_stiffness_interaction_core(
     // (global-memory scratch) when neither kernel fits in level 0. The same
     // level is passed to the policy and to the kernel so that every scratch
     // view is built on the level that was actually reserved.
-    auto launch_with_gravity = [&]<specfem::element::gravity_tag GravityTag>() {
-      using Gather = gather_kernel<NGLL, Tags, GravityTag>;
-      using Scatter = scatter_kernel<NGLL, Tags, GravityTag>;
+    using Gather = gather_kernel<NGLL, Tags>;
+    using Scatter = scatter_kernel<NGLL, Tags>;
 
-      auto launch = [&]<typename Kernel>(const int level) {
-        Kernel{ assembly, istep, level }(chunk.set_scratch_size(
-            level, Kokkos::PerTeam(Kernel::shmem_size())));
-      };
-
-      if (Gather::shmem_size() <= chunk.scratch_size_max(0)) {
-        launch.template operator()<Gather>(0);
-      } else if (Scatter::shmem_size() <= chunk.scratch_size_max(0)) {
-        launch.template operator()<Scatter>(0);
-      } else if (Gather::shmem_size() <= chunk.scratch_size_max(1)) {
-        launch.template operator()<Gather>(1);
-      } else if (Scatter::shmem_size() <= chunk.scratch_size_max(1)) {
-        launch.template operator()<Scatter>(1);
-      } else {
-        throw std::runtime_error(
-            "Not enough scratch memory for stiffness interaction kernels "
-            "(gather needs " +
-            std::to_string(Gather::shmem_size()) + " B, scatter needs " +
-            std::to_string(Scatter::shmem_size()) + " B; level-0 max " +
-            std::to_string(chunk.scratch_size_max(0)) + " B, level-1 max " +
-            std::to_string(chunk.scratch_size_max(1)) + " B).");
-      }
+    auto launch = [&]<typename Kernel>(const int level) {
+      Kernel{ assembly, istep, level }(
+          chunk.set_scratch_size(level, Kokkos::PerTeam(Kernel::shmem_size())));
     };
 
-    using attrs = specfem::element::attributes<dimension_tag, medium_tag>;
-    if constexpr (attrs::has_gravity) {
-      if (assembly.gravity.is_enabled()) {
-        launch_with_gravity
-            .template operator()<specfem::element::gravity_tag::cowling>();
-      } else {
-        launch_with_gravity
-            .template operator()<specfem::element::gravity_tag::none>();
-      }
+    if (Gather::shmem_size() <= chunk.scratch_size_max(0)) {
+      launch.template operator()<Gather>(0);
+    } else if (Scatter::shmem_size() <= chunk.scratch_size_max(0)) {
+      launch.template operator()<Scatter>(0);
+    } else if (Gather::shmem_size() <= chunk.scratch_size_max(1)) {
+      launch.template operator()<Gather>(1);
+    } else if (Scatter::shmem_size() <= chunk.scratch_size_max(1)) {
+      launch.template operator()<Scatter>(1);
     } else {
-      launch_with_gravity
-          .template operator()<specfem::element::gravity_tag::none>();
+      throw std::runtime_error(
+          "Not enough scratch memory for stiffness interaction kernels "
+          "(gather needs " +
+          std::to_string(Gather::shmem_size()) + " B, scatter needs " +
+          std::to_string(Scatter::shmem_size()) + " B; level-0 max " +
+          std::to_string(chunk.scratch_size_max(0)) + " B, level-1 max " +
+          std::to_string(chunk.scratch_size_max(1)) + " B).");
     }
   }
 
@@ -177,7 +165,8 @@ int compute_stiffness_interaction(
       PROPERTY_SET(isotropic, anisotropic, isotropic_cosserat) *
       ATTENUATION_SET(none, constant_isotropic) *
       BOUNDARY_SET(none, stacey, acoustic_free_surface,
-                   composite_stacey_dirichlet);
+                   composite_stacey_dirichlet) *
+      GRAVITY_SET(none, cowling);
 
   auto compute_stiffness = [&]<typename ElementTags>() {
     // Append the wavefield tag, then the mpi (inner/outer) tag, to the
