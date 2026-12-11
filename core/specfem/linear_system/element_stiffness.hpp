@@ -17,8 +17,8 @@ namespace linear_system {
 /**
  * @brief Local degree-of-freedom index within one element.
  *
- * Component-blocked ordering, deliberately matching the global DOF layout
- * `gid = icomp * nglob + iglob` used by the linear system:
+ * Component-major order of the dense element block the stiffness kernel
+ * writes, independent of the global dof ordering:
  * \f$ \mathrm{ldof} = \mathrm{icomp} \cdot \mathrm{NGLL}^3 +
  * (iz \cdot \mathrm{NGLL} + iy) \cdot \mathrm{NGLL} + ix \f$.
  *

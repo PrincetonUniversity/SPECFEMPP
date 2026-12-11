@@ -4,11 +4,11 @@
 #include "specfem/datatype/element_index_range.hpp"
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/linear_system/sparse_matrix_view/dof_layout.hpp"
 #include "specfem/linear_system/sparse_matrix_view/dof_set.hpp"
 #include "specfem/tags.hpp"
 #include <Kokkos_Core.hpp>
 #include <concepts>
-#include <cstddef>
 #include <type_traits>
 #include <vector>
 
@@ -25,11 +25,12 @@ namespace linear_system {
  * @ref DofSet), and the mesh points an absorbing boundary acts at
  * (@ref is_damping_point).
  *
- * The global dof id is the `Kokkos::layout_left` offset of `(iglob, icomp)`
- * over the extents `(nglob, ncomponents)`, which is exactly how SPECFEM++
- * stores a field, so a solver vector maps 1:1 onto field memory. One instance
- * describes one medium. Names no linear-algebra library type; the maps and
- * sparsity graphs built from it live in @ref FEAssembly.
+ * The global dof id comes from the mapping's @ref DofLayout, numbered by its
+ * @ref DofOrdering. The default is `by_point`, which keeps the components of a
+ * mesh point adjacent; `by_component` is the order in which a field is
+ * stored.
+ * One instance describes one medium. Names no linear-algebra library type;
+ * the maps and sparsity graphs built from it live in @ref FEAssembly.
  *
  * @tparam DimensionTag Spatial dimension; must be `dim3`
  * @tparam MediumTag Medium whose degrees of freedom are numbered
@@ -66,8 +67,11 @@ public:
    * at construction.
    *
    * @param assembly Assembly with constructed fields
+   * @param ordering How the degrees of freedom are numbered; `by_point` by
+   *        default, `by_component` is the order a field is stored in
    */
-  explicit Mapping(const AssemblyType &assembly)
+  explicit Mapping(const AssemblyType &assembly,
+                   const DofOrdering ordering = DofOrdering::by_point)
       : elements_(assembly.element_types.get_elements_on_host(medium_tag)),
         ngllz_(assembly.element_types.element_grid.ngllz),
         nglly_(assembly.element_types.element_grid.nglly),
@@ -79,7 +83,7 @@ public:
                 .template get<specfem::tags::Tags<DimensionTag, MediumTag>>()
                 .begin_index()),
         mapping_(forward_field(assembly).h_index_mapping),
-        component_layout_(extents_type(nglob_, ncomponents)),
+        dof_layout_(ordering, nglob_, ncomponents),
         damping_mask_(build_damping_mask(assembly)) {}
 
   /**
@@ -91,7 +95,7 @@ public:
    */
   inline global_ordinal_type operator()(const int iglob,
                                         const int icomp) const {
-    return static_cast<global_ordinal_type>(component_layout_(iglob, icomp));
+    return dof_layout_.offset(static_cast<global_ordinal_type>(iglob), icomp);
   }
 
   /**
@@ -192,6 +196,14 @@ public:
   /// Number of field components per mesh point
   inline int ncomp() const { return ncomponents; }
 
+  /// How the degrees of freedom are numbered
+  inline DofOrdering ordering() const { return dof_layout_.ordering(); }
+
+  /// Numbering of the degrees of freedom
+  inline const DofLayout<global_ordinal_type> &dof_layout() const {
+    return dof_layout_;
+  }
+
   /// Number of elements of the medium
   inline int nelements() const { return elements_.size(); }
 
@@ -209,7 +221,7 @@ public:
 
   /// Total number of degrees of freedom: `ncomp * nglob`
   inline global_ordinal_type num_global_dofs() const {
-    return static_cast<global_ordinal_type>(ncomponents) * nglob_;
+    return dof_layout_.size();
   }
 
 private:
@@ -218,12 +230,6 @@ private:
   using index_view_type =
       Kokkos::View<int ****, Kokkos::LayoutLeft,
                    Kokkos::DefaultExecutionSpace>::host_mirror_type;
-
-  /// Extents of the dof grid: `(nglob, ncomponents)`
-  using extents_type = Kokkos::dextents<std::size_t, 2>;
-
-  /// Layout that turns `(iglob, icomp)` into a global dof id
-  using component_layout_type = Kokkos::layout_left::mapping<extents_type>;
 
   /// Forward simulation field of `assembly`
   static const auto &forward_field(const AssemblyType &assembly) {
@@ -294,7 +300,7 @@ private:
   int dof_base_; ///< All-media base offset of this medium's points
 
   index_view_type mapping_; ///< (ispec, iz, iy, ix) -> all-media point index
-  component_layout_type component_layout_; ///< (iglob, icomp) -> global dof id
+  DofLayout<global_ordinal_type> dof_layout_; ///< (iglob, icomp) -> dof id
 
   // Declared after everything build_damping_mask reads, so that the
   // member-initializer list fills it from complete state.
