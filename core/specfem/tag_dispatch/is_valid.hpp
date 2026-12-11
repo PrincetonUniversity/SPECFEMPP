@@ -338,6 +338,37 @@ constexpr bool is_valid_full_combo(ElementTagTuple t) {
          is_valid_boundary_combo({ d, m, p, b });
 }
 
+/** @brief Tuple of (dimension, medium, gravity) used by
+ * `is_valid_gravity_combo`. */
+using GravityComboTuple =
+    TagValueTuple<specfem::element::dimension_tag, specfem::element::medium_tag,
+                  specfem::element::gravity_tag>;
+
+/**
+ * @brief Check whether a gravity tag applies to a (dimension, medium) pair.
+ *
+ * Media without gravity terms (`attributes::has_gravity == false`) take only
+ * `gravity_tag::none`. Gravity-capable media (dim3 elastic and acoustic) take
+ * both `none` and `cowling`.
+ *
+ * @param t  A `GravityComboTuple` holding (dimension, medium, gravity).
+ * @return   `true` if kernels for this gravity variant should be compiled.
+ */
+constexpr bool is_valid_gravity_combo(GravityComboTuple t) {
+  using D = specfem::element::dimension_tag;
+  using M = specfem::element::medium_tag;
+  using G = specfem::element::gravity_tag;
+  const auto d = t.get<0>();
+  const auto m = t.get<1>();
+  const auto g = t.get<2>();
+
+  // Keep in sync with specfem::element::attributes<D, M>::has_gravity.
+  const bool has_gravity =
+      d == D::dim3 && (m == M::elastic || m == M::acoustic);
+
+  return has_gravity || g == G::none;
+}
+
 // ── Interface / coupling combinations ────────────────────────────────────────
 
 using InterfaceSystemTuple =

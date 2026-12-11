@@ -84,6 +84,14 @@ const std::string to_string(const boundary_tag &boundary);
 const std::string to_string(const attenuation_tag &attenuation);
 
 /**
+ * @brief Convert gravity tag to string.
+ *
+ * @param gravity Gravity approximation
+ * @return String representation
+ */
+const std::string to_string(const gravity_tag &gravity);
+
+/**
  * @brief Convert MPI partition tag to string.
  *
  * @param mpi MPI partition classification
