@@ -1,0 +1,11 @@
+specfem3d_globe commit: 9c312cb2c991b47484a7f302775f4f01ed9470f8
+describe: v8.1.0-323-g9c312cb2c
+remote: https://github.com/SPECFEM/specfem3d_globe.git
+configure:   $ ./configure
+fortran compiler: FC='gfortran' (GNU Fortran (Homebrew GCC 15.2.0_1) 15.2.0)
+fortran flags: FCFLAGS='-g -O2'
+precision: CUSTOM_REAL='SIZE_REAL'
+mpirun: mpirun (Open MPI) 5.0.9
+platform: Darwin 27.2.0 arm64
+generated: 2026-12-10T19:59:40Z
+ranks: 1
