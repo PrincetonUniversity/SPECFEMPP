@@ -107,13 +107,9 @@ reports the GLL generator:
 
 With Trilinos disabled, the same line reads ``built-in``.
 
-Configuration stops with an error in two cases:
-
-* The Trilinos installation lacks Intrepid2. CMake reports
-  ``Could not find component 'Intrepid2'!``. Use an installation built with
-  ``-DTrilinos_ENABLE_Intrepid2=ON``.
-* Trilinos was built against a different Kokkos than ``Kokkos_ROOT`` selects.
-  CMake prints the Kokkos core library each one uses.
+If the Trilinos installation lacks Intrepid2, configuration stops with
+``Could not find component 'Intrepid2'!``. Use an installation built with
+``-DTrilinos_ENABLE_Intrepid2=ON``.
 
 .. note::
 
