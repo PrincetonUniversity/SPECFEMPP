@@ -114,26 +114,16 @@ void specfem::assembly::gravity_impl::fill_medium(const auto &mesh,
 specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
     const specfem::globe::ModelEvaluator &evaluator,
     const specfem::globe::PlanetConstants &planet, const bool ellipticity,
-    const bool full_gravity, const specfem::assembly::mesh<dimension> &mesh,
+    const specfem::assembly::mesh<dimension> &mesh,
     const specfem::assembly::element_types<dimension> &element_types,
     const simulation_field<dimension, specfem::simulation::field_type::buffer>
         &field) {
   using Medium = specfem::element::medium_tag;
   const auto radial = evaluator.gravity_tables();
-  enabled = true;
   minus_g_cmb = static_cast<type_real>(radial.minus_g_cmb);
   minus_g_icb = static_cast<type_real>(radial.minus_g_icb);
   rho_top_oc = static_cast<type_real>(radial.rho_top_oc);
   rho_bottom_oc = static_cast<type_real>(radial.rho_bottom_oc);
-  index_mapping = field.index_mapping;
-  elastic_offset =
-      field.dof_ranges
-          .template get<specfem::tags::Tags<dimension, Medium::elastic>>()
-          .begin_index();
-  acoustic_offset =
-      field.dof_ranges
-          .template get<specfem::tags::Tags<dimension, Medium::acoustic>>()
-          .begin_index();
   if (mesh.nspec == 0) {
     return;
   }
@@ -178,23 +168,14 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
             gravity_impl::check_smooth_fluid_density(radial, planet.r_planet());
           }
           fluid_gravity_vector = { "fluid_gravity_vector", nglob };
-          if (full_gravity) {
-            fluid_minus_rho_g_over_kappa = { "fluid_minus_rho_g_over_kappa",
-                                             nglob };
-          }
           const auto vector = Kokkos::create_mirror_view(fluid_gravity_vector);
-          const auto scalar =
-              Kokkos::create_mirror_view(fluid_minus_rho_g_over_kappa);
           gravity_impl::fill_medium<medium>(
               mesh, elements, field,
               [&](int point, const auto &position, double radius) {
                 gravity_impl::fill_fluid_point(profile, point, position, radius,
-                                               vector, scalar);
+                                               vector);
               });
           Kokkos::deep_copy(fluid_gravity_vector, vector);
-          if (full_gravity) {
-            Kokkos::deep_copy(fluid_minus_rho_g_over_kappa, scalar);
-          }
         }
       });
 }

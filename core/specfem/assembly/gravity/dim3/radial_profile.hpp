@@ -94,15 +94,12 @@ inline void fill_solid_point(const RadialProfile &profile, int point,
 
 inline void fill_fluid_point(const RadialProfile &profile, int point,
                              const vector_type &position, double radius,
-                             const auto &vector, const auto &scalar) {
+                             const auto &vector) {
   const auto direction = radial_direction(position, radius);
   const int sample = profile.table_sample(radius, direction[2]);
   const double factor = profile.radial.minus_rho_g_over_kappa_fluid[sample];
   for (int component = 0; component < 3; ++component) {
     vector(point, component) = factor * direction[component];
-  }
-  if (scalar.extent(0) != 0) {
-    scalar(point) = factor;
   }
 }
 

@@ -26,22 +26,19 @@ load_on_device(const specfem::point::assembly_index<false> &index,
 }
 
 /**
- * @brief Load fluid gravity and the full-gravity scalar when present.
+ * @brief Load the fluid gravity vector.
  * @param index Acoustic medium-local index from simulation_field::get_iglob.
  * @param gravity Device gravity container.
- * @param vector Output Cartesian vector.
- * @param factor Scalar output (zero when full gravity is disabled).
+ * @param vector Output Cartesian vector \f$ -\rho g/\kappa\,\hat{\mathbf{r}}
+ * \f$.
  */
 KOKKOS_INLINE_FUNCTION void
 load_on_device(const specfem::point::assembly_index<false> &index,
                const Gravity<specfem::element::dimension_tag::dim3> &gravity,
-               type_real (&vector)[3], type_real &factor) {
+               type_real (&vector)[3]) {
   for (int component = 0; component < 3; ++component) {
     vector[component] = gravity.fluid_gravity_vector(index.iglob, component);
   }
-  factor = gravity.fluid_minus_rho_g_over_kappa.data()
-               ? gravity.fluid_minus_rho_g_over_kappa(index.iglob)
-               : 0;
 }
 
 } // namespace specfem::assembly
