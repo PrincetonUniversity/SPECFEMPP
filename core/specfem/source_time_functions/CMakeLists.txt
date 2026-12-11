@@ -8,7 +8,8 @@ add_library(specfem::source_time_functions ALIAS source_time_functions)
 
 target_link_libraries(
         source_time_functions
-        specfem::io
+        specfem::seismogram
+        yaml-cpp::yaml-cpp
         Kokkos::kokkos
         specfem::point
         specfem::utilities

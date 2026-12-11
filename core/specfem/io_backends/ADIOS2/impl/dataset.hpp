@@ -6,8 +6,12 @@
 
 #include "datasetbase.hpp"
 #include "native_type.hpp"
+#include "specfem/io_backends/impl/file_extents.hpp"
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
+#include <type_traits>
 
 namespace specfem {
 namespace io_backends {
@@ -48,8 +52,6 @@ template <typename OpType> class File;
 template <typename ViewType, typename OpType>
 class Dataset : public DatasetBase<OpType> {
 public:
-  // static_assert(ViewType::is_contiguous, "ViewType must be contiguous");
-
   constexpr static int rank = ViewType::rank(); ///< Rank of the View
   using value_type =
       typename ViewType::non_const_value_type; ///< Underlying type of the View
@@ -117,23 +119,51 @@ private:
   /**
    * @brief Convert Kokkos view dimensions to ADIOS2 format
    * @param data The Kokkos view
+   * @param name Name of the dataset, used in error messages
    * @return Tuple of (shape, start, count) vectors
+   * @throws std::invalid_argument if @p data is not a contiguous LayoutLeft or
+   * LayoutRight buffer
    */
-  auto convert_dimensions(const ViewType &data) {
+  auto convert_dimensions(const ViewType &data, const std::string &name) {
     std::vector<std::size_t> shape(rank);
     std::vector<std::size_t> start(rank, 0);
     std::vector<std::size_t> count(rank);
 
+    const auto extents = specfem::io_backends::impl::file_extents(
+        data, specfem::io_backends::impl::require_contiguous_storage_order(
+                  data, name));
     for (int i = 0; i < rank; ++i) {
-      shape[i] = data.extent(i);
-      count[i] = data.extent(i);
+      shape[i] = extents[i];
+      count[i] = extents[i];
     }
 
     return std::make_tuple(shape, start, count);
   }
 
-  ViewType data; ///< Data to be written/read
-  adios2::Variable<decltype(native_type::type())> variable; ///< ADIOS2 variable
+  static void append_string_size(std::vector<std::uint8_t> &bytes,
+                                 std::uint64_t value) {
+    for (int shift = 0; shift < 64; shift += 8)
+      bytes.push_back(static_cast<std::uint8_t>(value >> shift));
+  }
+
+  static std::uint64_t take_string_size(std::span<const std::uint8_t> &bytes,
+                                        const std::string &name) {
+    if (bytes.size() < sizeof(std::uint64_t))
+      throw std::runtime_error("Truncated string dataset: " + name);
+
+    std::uint64_t value = 0;
+    for (int shift = 0; shift < 64; shift += 8)
+      value |= static_cast<std::uint64_t>(bytes[shift / 8]) << shift;
+    bytes = bytes.subspan(sizeof(value));
+    return value;
+  }
+
+  static constexpr bool is_string = std::is_same_v<value_type, std::string>;
+  using storage_type = std::conditional_t<is_string, std::uint8_t,
+                                          decltype(native_type::type())>;
+
+  ViewType data;                           ///< Data to be written/read
+  adios2::Variable<storage_type> variable; ///< ADIOS2 variable
 };
 #endif
 } // namespace ADIOS2

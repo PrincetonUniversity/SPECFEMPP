@@ -25,6 +25,8 @@
     ellipticity/index
     enums/index
     execution/index
+    experimental/index
+    injection/index
     io/index
     jacobian/index
     linear_system/index
@@ -37,11 +39,13 @@
     optimization/index
     parallel_configuration/index
     periodic_tasks/index
+    plugin/index
     point/index
     program/index
     quadrature/index
     receivers/index
     runtime_configuration/index
+    seismogram/index
     simulation/index
     solver/index
     source_time_functions/index

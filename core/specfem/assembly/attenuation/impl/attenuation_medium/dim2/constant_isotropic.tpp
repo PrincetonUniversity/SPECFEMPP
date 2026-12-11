@@ -3,8 +3,9 @@
 #include "specfem/assembly/attenuation/impl/attenuation_medium.hpp"
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/attenuation/compute_factors.hpp"
-#include "specfem/attenuation/compute_tau_eps.hpp"
 #include "specfem/attenuation/compute_tau_sigma.hpp"
+#include "specfem/attenuation/quality_factor_fit.hpp"
+#include "specfem/logger.hpp"
 #include "specfem/constants.hpp"
 #include "specfem/data_access/container.hpp"
 #include "specfem/datatype/element_index_range.hpp"
@@ -107,35 +108,41 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
     h_Qmu = q_view_type("h_Qmu", nspec_attn, ngllz, ngllx);
     kappa_relaxation_rate =
         view_type("kappa_relaxation_rate", nspec_attn, ngllz, ngllx, N_SLS);
-    h_kappa_relaxation_rate =
-        specfem::datatype::create_mirror_view(kappa_relaxation_rate);
+    h_kappa_relaxation_rate = specfem::experimental::layout::create_mirror_view(
+        kappa_relaxation_rate);
     mu_relaxation_rate =
         view_type("mu_relaxation_rate", nspec_attn, ngllz, ngllx, N_SLS);
     h_mu_relaxation_rate =
-        specfem::datatype::create_mirror_view(mu_relaxation_rate);
+        specfem::experimental::layout::create_mirror_view(mu_relaxation_rate);
     memory_variable_kappa =
         view_type("mem_kappa", nspec_attn, ngllz, ngllx, N_SLS);
-    h_memory_variable_kappa =
-        specfem::datatype::create_mirror_view(memory_variable_kappa);
+    h_memory_variable_kappa = specfem::experimental::layout::create_mirror_view(
+        memory_variable_kappa);
     memory_variable_Rxx = view_type("mem_Rxx", nspec_attn, ngllz, ngllx, N_SLS);
     h_memory_variable_Rxx =
-        specfem::datatype::create_mirror_view(memory_variable_Rxx);
+        specfem::experimental::layout::create_mirror_view(memory_variable_Rxx);
     memory_variable_Rxz = view_type("mem_Rxz", nspec_attn, ngllz, ngllx, N_SLS);
     h_memory_variable_Rxz =
-        specfem::datatype::create_mirror_view(memory_variable_Rxz);
+        specfem::experimental::layout::create_mirror_view(memory_variable_Rxz);
 
     epsilon_xx_att =
         scalar_view_type("epsilon_xx_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_xx_att = specfem::datatype::create_mirror_view(epsilon_xx_att);
-    Kokkos::deep_copy(epsilon_xx_att, static_cast<type_real>(0));
+    h_epsilon_xx_att =
+        specfem::experimental::layout::create_mirror_view(epsilon_xx_att);
+    specfem::experimental::layout::fill(epsilon_xx_att,
+                                        static_cast<type_real>(0));
     epsilon_zz_att =
         scalar_view_type("epsilon_zz_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_zz_att = specfem::datatype::create_mirror_view(epsilon_zz_att);
-    Kokkos::deep_copy(epsilon_zz_att, static_cast<type_real>(0));
+    h_epsilon_zz_att =
+        specfem::experimental::layout::create_mirror_view(epsilon_zz_att);
+    specfem::experimental::layout::fill(epsilon_zz_att,
+                                        static_cast<type_real>(0));
     epsilon_xz_att =
         scalar_view_type("epsilon_xz_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_xz_att = specfem::datatype::create_mirror_view(epsilon_xz_att);
-    Kokkos::deep_copy(epsilon_xz_att, static_cast<type_real>(0));
+    h_epsilon_xz_att =
+        specfem::experimental::layout::create_mirror_view(epsilon_xz_att);
+    specfem::experimental::layout::fill(epsilon_xz_att,
+                                        static_cast<type_real>(0));
 
     element_range = elements;
 
@@ -188,13 +195,11 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
       // Per-GLL fill
       for (int j = 0; j < N_SLS; ++j) {
 
-        // Compute per element relaxation rates (modulus included, matching
-        // SPECFEM3D's factor_loc = modulus * factor_common)
-        const type_real tauinv_j = 1.0 / tau_sigma(j);
-        auto kappa_rr_j = kappa_sc * kappa_props.beta(j) * tauinv_j /
-                          kappa_props.one_minus_sum_beta;
-        auto mu_rr_j = mu_sc * 2.0 * mu_props.beta(j) * tauinv_j /
-                       mu_props.one_minus_sum_beta;
+        // Per element relaxation rates from the unrelaxed moduli.
+        const type_real kappa_rr_j =
+            kappa_props.relaxation_rate(kappa_sc, j, tau_sigma(j));
+        const type_real mu_rr_j =
+            2 * mu_props.relaxation_rate(mu_sc, j, tau_sigma(j));
 
         // Assigning relaxation rates to all GLL points
         for (int iz = 0; iz < ngllz; ++iz) {
@@ -258,6 +263,25 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
   }
 
   /**
+   * @brief Visit the host views that hold the checkpointed restart state.
+   *
+   * Calls `f(dataset_name, host_view)` for every memory variable and previous
+   * strain view. Every wavefield checkpoint writer and reader uses this list.
+   *
+   * @tparam FunctorType Callable `(const std::string &, const View &)`
+   * @param f Functor applied to each view
+   */
+  template <typename FunctorType>
+  void for_each_checkpoint_view(FunctorType f) const {
+    f("Rkappa", h_memory_variable_kappa);
+    f("Rxx", h_memory_variable_Rxx);
+    f("Rxz", h_memory_variable_Rxz);
+    f("EpsilonXX", h_epsilon_xx_att);
+    f("EpsilonZZ", h_epsilon_zz_att);
+    f("EpsilonXZ", h_epsilon_xz_att);
+  }
+
+  /**
    * @brief Recompute runtime attenuation state after a model read.
    *
    * The property reader leaves the physical (relaxed) moduli from the file in
@@ -268,10 +292,11 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
    * from them (pushed to device). The per-element scale factors are refreshed
    * so a subsequent write stays consistent with the read model. Q is sampled
    * at every GLL point, so a GLL-varying Q model is honoured; the (expensive,
-   * Nelder-Mead) tau_epsilon solve is memoized and only redone when Q changes
-   * from the previous point, so element-constant Q costs one solve per
-   * element. No-op when there are no attenuating elements. Host-only; const
-   * because only view data is mutated.
+   * Nelder-Mead) tau_epsilon solve is memoized by a
+   * specfem::attenuation::QualityFactorTable, once per Q bucket, and the
+   * stored Q is replaced by its bucket's representative. No-op when there
+   * are no attenuating elements. Host-only; const because only view data is
+   * mutated.
    *
    * @tparam PropsContainer Property data container type (exposes h_kappa,
    *                        h_mu and element_range)
@@ -296,36 +321,30 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
         element_range.begin_index() - props.element_range.begin_index();
     const int l_ngllz = h_Qkappa.extent(1);
     const int l_ngllx = h_Qkappa.extent(2);
+    using Fit = specfem::attenuation::QualityFactorFit<N_SLS>;
+    const auto fit = [&](const type_real q) {
+      return specfem::attenuation::fit_quality_factor<N_SLS>(
+          q, tau_sigma, band, fc.raw(), f0.raw());
+    };
+    // 2D uses Q as given, as SPECFEM2D does.
+    specfem::attenuation::QualityFactorFitTables<N_SLS> tables(0);
+    auto &kappa_table = tables.bulk;
+    auto &mu_table = tables.shear;
     for (int i = 0; i < nspec_attn; ++i) {
-      type_real last_Qkappa = -1, last_Qmu = -1, kappa_scale = 0, mu_scale = 0;
-      specfem::attenuation::AttenuationPropertyValues<N_SLS> kappa_props,
-          mu_props;
+      type_real kappa_scale = 0, mu_scale = 0;
       for (int iz = 0; iz < l_ngllz; ++iz) {
         for (int ix = 0; ix < l_ngllx; ++ix) {
-          const type_real Qkappa = h_Qkappa(i, iz, ix);
-          const type_real Qmu = h_Qmu(i, iz, ix);
-          if (Qkappa != last_Qkappa) {
-            const auto tau_eps = specfem::attenuation::compute_tau_eps<N_SLS>(
-                Qkappa, tau_sigma, band);
-            kappa_scale =
-                specfem::attenuation::get_attenuation_scale_factor<N_SLS>(
-                    fc.raw(), tau_eps, tau_sigma, Qkappa, f0.raw());
-            kappa_props =
-                specfem::attenuation::get_attenuation_property_values<N_SLS>(
-                    tau_sigma, tau_eps);
-            last_Qkappa = Qkappa;
-          }
-          if (Qmu != last_Qmu) {
-            const auto tau_eps = specfem::attenuation::compute_tau_eps<N_SLS>(
-                Qmu, tau_sigma, band);
-            mu_scale =
-                specfem::attenuation::get_attenuation_scale_factor<N_SLS>(
-                    fc.raw(), tau_eps, tau_sigma, Qmu, f0.raw());
-            mu_props =
-                specfem::attenuation::get_attenuation_property_values<N_SLS>(
-                    tau_sigma, tau_eps);
-            last_Qmu = Qmu;
-          }
+          const type_real Qkappa =
+              kappa_table.representative(h_Qkappa(i, iz, ix));
+          const type_real Qmu = mu_table.representative(h_Qmu(i, iz, ix));
+          h_Qkappa(i, iz, ix) = Qkappa;
+          h_Qmu(i, iz, ix) = Qmu;
+          const Fit &kappa_fit = kappa_table.fit(Qkappa, fit);
+          const Fit &mu_fit = mu_table.fit(Qmu, fit);
+          const auto &kappa_props = kappa_fit.properties;
+          const auto &mu_props = mu_fit.properties;
+          kappa_scale = kappa_fit.scales.unrelaxed();
+          mu_scale = mu_fit.scales.unrelaxed();
           const type_real kappa_unrelaxed =
               props.h_kappa(offset + i, iz, ix) * kappa_scale;
           const type_real mu_unrelaxed =
@@ -333,13 +352,10 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
           props.h_kappa(offset + i, iz, ix) = kappa_unrelaxed;
           props.h_mu(offset + i, iz, ix) = mu_unrelaxed;
           for (int j = 0; j < N_SLS; ++j) {
-            const type_real tauinv_j = 1.0 / tau_sigma(j);
             h_kappa_relaxation_rate(i, iz, ix, j) =
-                kappa_unrelaxed * kappa_props.beta(j) * tauinv_j /
-                kappa_props.one_minus_sum_beta;
-            h_mu_relaxation_rate(i, iz, ix, j) = mu_unrelaxed * 2.0 *
-                                                 mu_props.beta(j) * tauinv_j /
-                                                 mu_props.one_minus_sum_beta;
+                kappa_props.relaxation_rate(kappa_unrelaxed, j, tau_sigma(j));
+            h_mu_relaxation_rate(i, iz, ix, j) =
+                2 * mu_props.relaxation_rate(mu_unrelaxed, j, tau_sigma(j));
           }
         }
       }
@@ -348,30 +364,49 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
       h_kappa_scale(i) = kappa_scale;
       h_mu_scale(i) = mu_scale;
     }
-    Kokkos::deep_copy(kappa_relaxation_rate, h_kappa_relaxation_rate);
-    Kokkos::deep_copy(mu_relaxation_rate, h_mu_relaxation_rate);
+    specfem::experimental::layout::deep_copy(kappa_relaxation_rate,
+                                             h_kappa_relaxation_rate);
+    specfem::experimental::layout::deep_copy(mu_relaxation_rate,
+                                             h_mu_relaxation_rate);
+    specfem::Logger::debug(
+        [&](std::ostringstream &message) {
+          message << "Attenuation recompute (2D): " << tables.fits()
+                  << " Q fits for " << nspec_attn * l_ngllz * l_ngllx
+                  << " GLL points";
+        },
+        false);
   }
 
   void copy_to_host() {
-    Kokkos::deep_copy(h_kappa_relaxation_rate, kappa_relaxation_rate);
-    Kokkos::deep_copy(h_mu_relaxation_rate, mu_relaxation_rate);
-    Kokkos::deep_copy(h_memory_variable_kappa, memory_variable_kappa);
-    Kokkos::deep_copy(h_memory_variable_Rxx, memory_variable_Rxx);
-    Kokkos::deep_copy(h_memory_variable_Rxz, memory_variable_Rxz);
-    Kokkos::deep_copy(h_epsilon_xx_att, epsilon_xx_att);
-    Kokkos::deep_copy(h_epsilon_zz_att, epsilon_zz_att);
-    Kokkos::deep_copy(h_epsilon_xz_att, epsilon_xz_att);
+    specfem::experimental::layout::deep_copy(h_kappa_relaxation_rate,
+                                             kappa_relaxation_rate);
+    specfem::experimental::layout::deep_copy(h_mu_relaxation_rate,
+                                             mu_relaxation_rate);
+    specfem::experimental::layout::deep_copy(h_memory_variable_kappa,
+                                             memory_variable_kappa);
+    specfem::experimental::layout::deep_copy(h_memory_variable_Rxx,
+                                             memory_variable_Rxx);
+    specfem::experimental::layout::deep_copy(h_memory_variable_Rxz,
+                                             memory_variable_Rxz);
+    specfem::experimental::layout::deep_copy(h_epsilon_xx_att, epsilon_xx_att);
+    specfem::experimental::layout::deep_copy(h_epsilon_zz_att, epsilon_zz_att);
+    specfem::experimental::layout::deep_copy(h_epsilon_xz_att, epsilon_xz_att);
   }
 
   void copy_to_device() {
-    Kokkos::deep_copy(kappa_relaxation_rate, h_kappa_relaxation_rate);
-    Kokkos::deep_copy(mu_relaxation_rate, h_mu_relaxation_rate);
-    Kokkos::deep_copy(memory_variable_kappa, h_memory_variable_kappa);
-    Kokkos::deep_copy(memory_variable_Rxx, h_memory_variable_Rxx);
-    Kokkos::deep_copy(memory_variable_Rxz, h_memory_variable_Rxz);
-    Kokkos::deep_copy(epsilon_xx_att, h_epsilon_xx_att);
-    Kokkos::deep_copy(epsilon_zz_att, h_epsilon_zz_att);
-    Kokkos::deep_copy(epsilon_xz_att, h_epsilon_xz_att);
+    specfem::experimental::layout::deep_copy(kappa_relaxation_rate,
+                                             h_kappa_relaxation_rate);
+    specfem::experimental::layout::deep_copy(mu_relaxation_rate,
+                                             h_mu_relaxation_rate);
+    specfem::experimental::layout::deep_copy(memory_variable_kappa,
+                                             h_memory_variable_kappa);
+    specfem::experimental::layout::deep_copy(memory_variable_Rxx,
+                                             h_memory_variable_Rxx);
+    specfem::experimental::layout::deep_copy(memory_variable_Rxz,
+                                             h_memory_variable_Rxz);
+    specfem::experimental::layout::deep_copy(epsilon_xx_att, h_epsilon_xx_att);
+    specfem::experimental::layout::deep_copy(epsilon_zz_att, h_epsilon_zz_att);
+    specfem::experimental::layout::deep_copy(epsilon_xz_att, h_epsilon_xz_att);
   }
 
   /**

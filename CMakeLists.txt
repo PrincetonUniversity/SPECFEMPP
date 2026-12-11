@@ -32,7 +32,7 @@ option(SPECFEM_BUILD_MESHFEM3D_GLOBE "Build the SPECFEM3D_GLOBE meshfem3D execut
 option(SPECFEM_BUILD_BENCHMARKS "Benchmarks included" ON)
 option(SPECFEM_NIGHTLY_BENCHMARKS "Include nightly benchmarks" OFF)
 option(SPECFEM_ENABLE_UNITY_BUILD "Enable unity build to speed up compilation" ON)
-option(SPECFEMPP_CONFIGURE_TESTS "Configure test files used to generate data for unit tesats" OFF)
+option(SPECFEMPP_CONFIGURE_TESTS "Configure test files used to generate data for unit tests" OFF)
 set(SPECFEMPP_UNITY_BUILD_BATCH_SIZE 8 CACHE STRING "Set the batch size for unity builds (only used if SPECFEM_ENABLE_UNITY_BUILD is ON)")
 
 if (SPECFEM_ENABLE_MPI)
@@ -97,24 +97,25 @@ if(SPECFEM_ENABLE_UNITY_BUILD)
     endif()
 endif()
 
+# Preserve user/preset compiler flags when adding defaults.
 if (SPECFEM_BINDING_PYTHON)
     message(STATUS "Adding -fPIC flag for Python binding.")
     if(CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
-            set(CMAKE_CXX_FLAGS "-fp-model=precise -fPIC")
+            string(APPEND CMAKE_CXX_FLAGS " -fp-model=precise -fPIC")
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
             message(STATUS "Detected Intel classic compiler which will be deprecated soon.")
             message(STATUS "It is recommended you use IntelLLVM compiler.")
-            set(CMAKE_CXX_FLAGS "-diag-disable=10441 -fp-model=precise -fPIC")
+            string(APPEND CMAKE_CXX_FLAGS " -diag-disable=10441 -fp-model=precise -fPIC")
     else()
-            set(CMAKE_CXX_FLAGS "-fPIC")
+            string(APPEND CMAKE_CXX_FLAGS " -fPIC")
     endif()
 else (SPECFEM_BINDING_PYTHON)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
-            set(CMAKE_CXX_FLAGS "-fp-model=precise")
+            string(APPEND CMAKE_CXX_FLAGS " -fp-model=precise")
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
             message(STATUS "Detected Intel classic compiler which will be deprecated soon.")
             message(STATUS "It is recommended you use IntelLLVM compiler.")
-            set(CMAKE_CXX_FLAGS "-diag-disable=10441 -fp-model=precise")
+            string(APPEND CMAKE_CXX_FLAGS " -diag-disable=10441 -fp-model=precise")
     endif()
 endif (SPECFEM_BINDING_PYTHON)
 
@@ -160,6 +161,7 @@ include("${CMAKE_SOURCE_DIR}/cmake/kokkos.cmake")
 
 # Configure SPECFEM++ build variables based on Kokkos settings
 include("${CMAKE_SOURCE_DIR}/cmake/variables.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/globe_database_format.cmake")
 
 # Load CMake configuration summary function
 include("${CMAKE_SOURCE_DIR}/cmake/cmake_summary.cmake")
@@ -310,6 +312,14 @@ endif()
 
 # Add module subdirectories
 add_subdirectory(core)
+
+# Header-only SDK for injection plugins (independent of core targets)
+add_subdirectory(sdk)
+
+# FK injection plugin. Plugins are loadable modules, so Linux and macOS only.
+if (UNIX)
+    add_subdirectory(plugins/fk-injection)
+endif()
 
 # Include tests
 if (SPECFEM_BUILD_TESTS)

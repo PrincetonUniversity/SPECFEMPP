@@ -19,8 +19,8 @@
 #   * Every test's WORKING_DIRECTORY is that one absolute directory, so a test
 #     resolves its data the same way no matter where ctest was invoked from.
 #
-#   * Test binaries stay in the build tree. gtest_discover_tests() already writes
-#     discovery files holding absolute paths to them, so nothing needs copying.
+#   * External runs and script-driven tests place their binaries in the test
+#     output directory. In-tree GoogleTest binaries stay in the build tree.
 # ==============================================================================
 
 # Launcher every multi-rank MPI test runs under, resolved once here at file scope so it
@@ -103,6 +103,8 @@ macro(specfem_init_tests)
     file(MAKE_DIRECTORY "${SPECFEM_TEST_OUTPUT_DIR}")
 
     set_property(GLOBAL PROPERTY SPECFEM_TEST_TARGETS "")
+    set_property(GLOBAL PROPERTY SPECFEM_TEST_FIXTURES "")
+    set_property(GLOBAL PROPERTY SPECFEM_SCRIPT_TEST_FILES "")
 
     message(STATUS "SPECFEM++ tests run in ${SPECFEM_TEST_OUTPUT_DIR} "
                    "(${SPECFEM_TEST_DATA_MODE} mode)")
@@ -118,6 +120,9 @@ endmacro()
 #     PROPERTIES  <key> <value>...     # raw set_target_properties escape hatch
 #     LABELS      <label>...           # ctest -L
 #     PARAM_CASES <Suite>.<Case>/<instance>...   # expand a TEST_P, MPI only
+#     TEST_PROPERTIES <key> <value>... # extra CTest properties, MPI only
+#                                      # (e.g. FIXTURES_REQUIRED, see
+#                                      # specfem_add_mpi_fixture)
 #     MPI_RANKS   <n>                  # run under `mpirun -n <n>`
 #     TIMEOUT     <seconds>            # per-test TIMEOUT property
 #     NO_UNITY                         # UNITY_BUILD OFF for this target
@@ -132,7 +137,8 @@ endmacro()
 function(specfem_add_test name)
     set(_options NO_UNITY NO_CTEST)
     set(_one_value MPI_RANKS TIMEOUT)
-    set(_multi_value SOURCES LIBRARIES DEFINITIONS INCLUDES PROPERTIES LABELS PARAM_CASES)
+    set(_multi_value SOURCES LIBRARIES DEFINITIONS INCLUDES PROPERTIES LABELS PARAM_CASES
+        TEST_PROPERTIES)
     cmake_parse_arguments(PARSE_ARGV 1 T "${_options}" "${_one_value}" "${_multi_value}")
 
     if(T_UNPARSED_ARGUMENTS)
@@ -151,6 +157,11 @@ function(specfem_add_test name)
         message(FATAL_ERROR
             "specfem_add_test(${name}): PARAM_CASES requires MPI_RANKS. Non-MPI tests are "
             "registered by gtest_discover_tests(), which already expands TEST_P instances.")
+    endif()
+    # Same reasoning: only the MPI branch below applies TEST_PROPERTIES.
+    if(T_TEST_PROPERTIES AND NOT T_MPI_RANKS)
+        message(FATAL_ERROR
+            "specfem_add_test(${name}): TEST_PROPERTIES requires MPI_RANKS.")
     endif()
 
     add_executable(${name} ${T_SOURCES})
@@ -279,13 +290,15 @@ function(specfem_add_test name)
         # SKIP_REGULAR_EXPRESSION -- that only ever existed to neutralize the "[  SKIPPED ]"
         # default gtest_discover_tests() sets, which under merged rank stdout let a
         # GTEST_SKIP() on an excluded rank mask a real failure on an active one.
+        # LABELS is set in its own call: _labels is itself a list, which would
+        # split into separate arguments inside _mpi_properties.
         set(_mpi_properties
             WORKING_DIRECTORY "${SPECFEM_TEST_OUTPUT_DIR}"
             PROCESSORS ${_ranks}
             RUN_SERIAL ON
             TIMEOUT ${T_TIMEOUT}
-            LABELS "${_labels}"
-            FAIL_REGULAR_EXPRESSION "did not match any test")
+            FAIL_REGULAR_EXPRESSION "did not match any test"
+            ${T_TEST_PROPERTIES})
 
         # The same registrations are also written into SPECFEM_TEST_OUTPUT_DIR so that
         # directory stands on its own (see specfem_finalize_tests). file(GENERATE) rather
@@ -313,11 +326,13 @@ function(specfem_add_test name)
                 COMMAND ${SPECFEM_MPI_LAUNCH_COMMAND} ${_ranks}
                         $<TARGET_FILE:${name}> --gtest_filter=${_filter})
             set_tests_properties(${_test} PROPERTIES ${_mpi_properties})
+            set_tests_properties(${_test} PROPERTIES LABELS "${_labels}")
 
             string(APPEND _standalone
                 "add_test([==[${_test}]==]${_standalone_launch} [==[${_ranks}]==]"
                 " [==[$<TARGET_FILE:${name}>]==] [==[--gtest_filter=${_filter}]==])\n"
-                "set_tests_properties([==[${_test}]==] PROPERTIES${_standalone_props})\n")
+                "set_tests_properties([==[${_test}]==] PROPERTIES${_standalone_props})\n"
+                "set_tests_properties([==[${_test}]==] PROPERTIES LABELS [==[${_labels}]==])\n")
         endforeach()
 
         file(GENERATE
@@ -376,6 +391,72 @@ function(specfem_add_test name)
     set_property(GLOBAL APPEND PROPERTY SPECFEM_TEST_TARGETS ${name})
 endfunction()
 
+# Register an MPI program as a CTest fixture-setup step.
+#
+#   specfem_add_mpi_fixture(<name>
+#     MPI_RANKS         <n>              # required
+#     WORKING_DIRECTORY <dir>            # required, absolute
+#     COMMAND           <exe> <arg>...   # required; generator expressions allowed
+#     TIMEOUT           <seconds>        # default 300
+#   )
+#
+# For inputs too large to commit that are cheap to generate, e.g. a multi-rank
+# mesher run. The program runs under the same launcher as MPI tests -- so at
+# test time on a compute node, never during the build -- and CTest runs it
+# once before any test declaring
+#
+#   specfem_add_test(... TEST_PROPERTIES FIXTURES_REQUIRED <name>)
+#
+# Like specfem_add_test(), the registration is also written into
+# SPECFEM_TEST_OUTPUT_DIR so that directory stands on its own.
+function(specfem_add_mpi_fixture name)
+    cmake_parse_arguments(F "" "MPI_RANKS;WORKING_DIRECTORY;TIMEOUT" "COMMAND" ${ARGN})
+    if(F_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "specfem_add_mpi_fixture(${name}): unrecognized arguments: ${F_UNPARSED_ARGUMENTS}")
+    endif()
+    if(NOT F_MPI_RANKS OR NOT F_WORKING_DIRECTORY OR NOT F_COMMAND)
+        message(FATAL_ERROR
+            "specfem_add_mpi_fixture(${name}): MPI_RANKS, WORKING_DIRECTORY and COMMAND are required")
+    endif()
+    if(NOT SPECFEM_ENABLE_MPI)
+        message(FATAL_ERROR "specfem_add_mpi_fixture(${name}): requires SPECFEM_ENABLE_MPI")
+    endif()
+    if(NOT F_TIMEOUT)
+        set(F_TIMEOUT 300)
+    endif()
+
+    set(_test ${name}.setup)
+    set(_properties
+        WORKING_DIRECTORY "${F_WORKING_DIRECTORY}"
+        PROCESSORS ${F_MPI_RANKS}
+        RUN_SERIAL ON
+        TIMEOUT ${F_TIMEOUT}
+        LABELS MPI
+        FIXTURES_SETUP ${name})
+
+    add_test(NAME ${_test}
+        COMMAND ${SPECFEM_MPI_LAUNCH_COMMAND} ${F_MPI_RANKS} ${F_COMMAND})
+    set_tests_properties(${_test} PROPERTIES ${_properties})
+
+    set(_args "")
+    foreach(_arg IN LISTS SPECFEM_MPI_LAUNCH_COMMAND ITEMS ${F_MPI_RANKS} ${F_COMMAND})
+        string(APPEND _args " [==[${_arg}]==]")
+    endforeach()
+    set(_props "")
+    foreach(_prop IN LISTS _properties)
+        string(APPEND _props " [==[${_prop}]==]")
+    endforeach()
+    set(_standalone "# Generated by specfem_add_mpi_fixture(${name}). Do not edit.\n")
+    string(APPEND _standalone
+        "add_test([==[${_test}]==]${_args})\n"
+        "set_tests_properties([==[${_test}]==] PROPERTIES${_props})\n")
+    file(GENERATE
+        OUTPUT "${SPECFEM_TEST_OUTPUT_DIR}/${name}_fixture.cmake"
+        CONTENT "${_standalone}")
+
+    set_property(GLOBAL APPEND PROPERTY SPECFEM_TEST_FIXTURES ${name})
+endfunction()
+
 # Make test data directories (given relative to the calling suite) available under
 # SPECFEM_TEST_OUTPUT_DIR: symlinked for an in-tree run, installed for an external one.
 #
@@ -402,6 +483,31 @@ function(specfem_add_test_data)
     endforeach()
 endfunction()
 
+# Run a CMake script with PROGRAM set to the path of a build-only test target.
+# Both CTest entry points include the same registration and use the staged files.
+function(specfem_add_script_test name target script timeout expected)
+    set(_script "${SPECFEM_TEST_OUTPUT_DIR}/${name}_runner.cmake")
+    set(_registration "${SPECFEM_TEST_OUTPUT_DIR}/${name}_test.cmake")
+    set(_program "${SPECFEM_TEST_OUTPUT_DIR}/$<TARGET_FILE_NAME:${target}>")
+    configure_file("${script}" "${_script}" COPYONLY)
+    # Link in the build tree so the CUDA compiler wrapper never sees the
+    # standalone directory in its linker arguments.
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:${target}>" "${_program}"
+        VERBATIM)
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${_registration}")
+
+    string(CONCAT _test_definition
+        "add_test([==[${name}]==] [==[${CMAKE_COMMAND}]==]\n"
+        "    [==[-DPROGRAM=${_program}]==] [==[-DEXPECTED=${expected}]==] -P [==[${_script}]==])\n"
+        "set_tests_properties([==[${name}]==] PROPERTIES\n"
+        "    WORKING_DIRECTORY [==[${SPECFEM_TEST_OUTPUT_DIR}]==] TIMEOUT ${timeout})\n")
+    file(GENERATE OUTPUT "${_registration}" CONTENT "${_test_definition}")
+    set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_registration}")
+    set_property(GLOBAL APPEND PROPERTY SPECFEM_SCRIPT_TEST_FILES "${_registration}")
+endfunction()
+
 # Finalize the test tree. Call once, from tests/CMakeLists.txt, after every suite
 # has been added. The CTestTestfile and the install target are per-output-directory,
 # not per-suite, so emitting them inside a suite would redefine them as soon as a
@@ -419,6 +525,16 @@ function(specfem_finalize_tests)
     # Each <name>_tests.cmake is copied in by the POST_BUILD step in specfem_add_test();
     # a target that failed to build simply has none, hence the NOT_BUILT fallback.
     set(_ctest_content "# Generated by specfem_finalize_tests(). Do not edit.\n")
+    # Fixture-setup steps first, so the tests that require them see them defined.
+    get_property(_fixtures GLOBAL PROPERTY SPECFEM_TEST_FIXTURES)
+    foreach(_fixture IN LISTS _fixtures)
+        string(APPEND _ctest_content
+            "include(\"${SPECFEM_TEST_OUTPUT_DIR}/${_fixture}_fixture.cmake\")\n")
+    endforeach()
+    get_property(_script_tests GLOBAL PROPERTY SPECFEM_SCRIPT_TEST_FILES)
+    foreach(_script_test IN LISTS _script_tests)
+        string(APPEND _ctest_content "include(\"${_script_test}\")\n")
+    endforeach()
     foreach(test_target IN LISTS _targets)
         string(APPEND _ctest_content
             "if(EXISTS \"${SPECFEM_TEST_OUTPUT_DIR}/${test_target}_tests.cmake\")\n"

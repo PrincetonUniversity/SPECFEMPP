@@ -1,0 +1,11 @@
+# No-op workflow: the reference traces for this test are all zeros (a force
+# source on an acoustic free surface produces no wavefield), so they are
+# committed directly instead of being generated. The inputs below already
+# exist in the repository; this module only satisfies the parent workflow.
+
+
+rule all:
+    input:
+        trace_list="<cwd>/traces/trace_list.txt",
+        database="<cwd>/database.bin",
+    localrule: True

@@ -9,25 +9,39 @@
   BOOST_PP_CAT(_, BOOST_PP_SEQ_ELEM(0, elem))(index)
 
 #define _ACCESS_ELEMENT_ON_DEVICE(elem, index)                                 \
-  BOOST_PP_SEQ_ELEM(0, elem).data()[index]
+  BOOST_PP_SEQ_ELEM(0, elem).at_offset(index)
 
 #define _ACCESS_ELEMENT_ON_HOST(elem, index)                                   \
-  BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem)).data()[index]
+  BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem)).at_offset(index)
 
+// A raw offset computed from the first field is reused by every field, so
+// builds with checks require each field to share the first field's layout.
+#define _REQUIRE_SAME_LAYOUT(first, view)                                      \
+  specfem::experimental::layout::require_same_layout(first, view);
+
+// data is (functor, raw offset, first field).
 #define _CALL_FUNCTOR_ON_DEVICE_CONST(r, _d, elem)                             \
+  _REQUIRE_SAME_LAYOUT(BOOST_PP_TUPLE_ELEM(2, _d), BOOST_PP_SEQ_ELEM(0, elem)) \
   BOOST_PP_TUPLE_ELEM(0, _d)                                                   \
-  (BOOST_PP_SEQ_ELEM(0, elem).data()[BOOST_PP_TUPLE_ELEM(1, _d)],              \
+  (_ACCESS_ELEMENT_ON_DEVICE(elem, BOOST_PP_TUPLE_ELEM(1, _d)),                \
    static_cast<std::size_t>(BOOST_PP_SEQ_ELEM(1, elem)));
 
 #define _CALL_FUNCTOR_ON_DEVICE(r, data, elem)                                 \
+  _REQUIRE_SAME_LAYOUT(BOOST_PP_TUPLE_ELEM(2, data),                           \
+                       BOOST_PP_SEQ_ELEM(0, elem))                             \
   BOOST_PP_TUPLE_ELEM(0, data)                                                 \
   (_ACCESS_ELEMENT_ON_DEVICE(elem, BOOST_PP_TUPLE_ELEM(1, data)),              \
    BOOST_PP_SEQ_ELEM(1, elem));
 
 #define _CALL_FUNCTOR_ON_HOST(r, data, elem)                                   \
+  _REQUIRE_SAME_LAYOUT(BOOST_PP_TUPLE_ELEM(2, data),                           \
+                       BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem)))           \
   BOOST_PP_TUPLE_ELEM(0, data)                                                 \
   (_ACCESS_ELEMENT_ON_HOST(elem, BOOST_PP_TUPLE_ELEM(1, data)),                \
    BOOST_PP_SEQ_ELEM(1, elem));
+
+// The first field of the sequence, whose layout gives the raw offset.
+#define _FIRST_VIEW(seq) BOOST_PP_SEQ_ELEM(0, BOOST_PP_SEQ_ELEM(0, seq))
 
 #define _DATA_ACCESSOR_2D(seq)                                                 \
   template <typename FunctorType, typename IndexType>                          \
@@ -36,11 +50,11 @@
        IndexType::dimension_tag == specfem::element::dimension_tag::dim2),     \
       void>                                                                    \
   for_each_on_device(const IndexType &index, FunctorType f) const {            \
-    const auto &mapping =                                                      \
-        BOOST_PP_SEQ_ELEM(0, BOOST_PP_SEQ_ELEM(0, seq)).mapping();             \
     const std::size_t _index =                                                 \
-        specfem::medium_container::impl::get_flat_index(mapping, index);       \
-    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE_CONST, (f, _index), seq)     \
+        specfem::medium_container::impl::get_flat_index(_FIRST_VIEW(seq),      \
+                                                        index);                \
+    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE_CONST,                       \
+                          (f, _index, _FIRST_VIEW(seq)), seq)                  \
   }                                                                            \
   template <typename FunctorType, typename IndexType>                          \
   KOKKOS_INLINE_FUNCTION std::enable_if_t<                                     \
@@ -49,22 +63,22 @@
        IndexType::dimension_tag == specfem::element::dimension_tag::dim2),     \
       void>                                                                    \
   for_each_on_device(const IndexType &index, FunctorType f) const {            \
-    const auto &mapping =                                                      \
-        BOOST_PP_SEQ_ELEM(0, BOOST_PP_SEQ_ELEM(0, seq)).mapping();             \
     const std::size_t _index =                                                 \
-        specfem::medium_container::impl::get_flat_index(mapping, index);       \
-    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE, (f, _index), seq)           \
+        specfem::medium_container::impl::get_flat_index(_FIRST_VIEW(seq),      \
+                                                        index);                \
+    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE,                             \
+                          (f, _index, _FIRST_VIEW(seq)), seq)                  \
   }                                                                            \
   template <typename FunctorType, typename IndexType,                          \
             std::enable_if_t<(IndexType::dimension_tag ==                      \
                               specfem::element::dimension_tag::dim2),          \
                              int> = 0>                                         \
   void for_each_on_host(const IndexType &index, FunctorType f) const {         \
-    const auto &mapping =                                                      \
-        BOOST_PP_SEQ_ELEM(0, BOOST_PP_SEQ_ELEM(0, seq)).mapping();             \
     const std::size_t _index =                                                 \
-        specfem::medium_container::impl::get_flat_index(mapping, index);       \
-    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_HOST, (f, _index), seq)             \
+        specfem::medium_container::impl::get_flat_index(_FIRST_VIEW(seq),      \
+                                                        index);                \
+    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_HOST,                               \
+                          (f, _index, _FIRST_VIEW(seq)), seq)                  \
   }
 
 #define _DATA_ACCESSOR_3D(seq)                                                 \
@@ -74,11 +88,11 @@
        IndexType::dimension_tag == specfem::element::dimension_tag::dim3),     \
       void>                                                                    \
   for_each_on_device(const IndexType &index, FunctorType f) const {            \
-    const auto &mapping =                                                      \
-        BOOST_PP_SEQ_ELEM(0, BOOST_PP_SEQ_ELEM(0, seq)).mapping();             \
     const std::size_t _index =                                                 \
-        mapping(index.ispec, index.iz, index.iy, index.ix);                    \
-    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE_CONST, (f, _index), seq)     \
+        specfem::medium_container::impl::get_flat_index(_FIRST_VIEW(seq),      \
+                                                        index);                \
+    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE_CONST,                       \
+                          (f, _index, _FIRST_VIEW(seq)), seq)                  \
   }                                                                            \
   template <typename FunctorType, typename IndexType>                          \
   KOKKOS_INLINE_FUNCTION std::enable_if_t<                                     \
@@ -87,22 +101,22 @@
        IndexType::dimension_tag == specfem::element::dimension_tag::dim3),     \
       void>                                                                    \
   for_each_on_device(const IndexType &index, FunctorType f) const {            \
-    const auto &mapping =                                                      \
-        BOOST_PP_SEQ_ELEM(0, BOOST_PP_SEQ_ELEM(0, seq)).mapping();             \
     const std::size_t _index =                                                 \
-        mapping(index.ispec, index.iz, index.iy, index.ix);                    \
-    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE, (f, _index), seq)           \
+        specfem::medium_container::impl::get_flat_index(_FIRST_VIEW(seq),      \
+                                                        index);                \
+    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_DEVICE,                             \
+                          (f, _index, _FIRST_VIEW(seq)), seq)                  \
   }                                                                            \
   template <typename FunctorType, typename IndexType,                          \
             std::enable_if_t<(IndexType::dimension_tag ==                      \
                               specfem::element::dimension_tag::dim3),          \
                              int> = 0>                                         \
   void for_each_on_host(const IndexType &index, FunctorType f) const {         \
-    const auto &mapping =                                                      \
-        BOOST_PP_SEQ_ELEM(0, BOOST_PP_SEQ_ELEM(0, seq)).mapping();             \
     const std::size_t _index =                                                 \
-        mapping(index.ispec, index.iz, index.iy, index.ix);                    \
-    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_HOST, (f, _index), seq)             \
+        specfem::medium_container::impl::get_flat_index(_FIRST_VIEW(seq),      \
+                                                        index);                \
+    BOOST_PP_SEQ_FOR_EACH(_CALL_FUNCTOR_ON_HOST,                               \
+                          (f, _index, _FIRST_VIEW(seq)), seq)                  \
   }
 
 #define _DEFINE_DOMAIN_VIEW(r, data, elem)                                     \
@@ -122,12 +136,12 @@
 
 #define _INSTANCE_HOST_VIEW(r, data, elem)                                     \
   BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem))                                 \
-  (specfem::datatype::create_mirror_view(BOOST_PP_SEQ_ELEM(0, elem)))
+  (specfem::experimental::layout::create_mirror_view(                          \
+      BOOST_PP_SEQ_ELEM(0, elem)))
 
 #define _DATA_DEFINITION(seq)                                                  \
   using domain_view_type = specfem::datatype::DomainView<                      \
-      dimension_tag, type_real,                                                \
-      specfem::element::dimension<dimension_tag>::dim + 1,                     \
+      type_real, specfem::element::dimension<dimension_tag>::dim + 1,          \
       Kokkos::DefaultExecutionSpace::memory_space>;                            \
   BOOST_PP_SEQ_FOR_EACH(_DEFINE_DOMAIN_VIEW, _, seq)
 
@@ -153,12 +167,14 @@
             BOOST_PP_SEQ_TRANSFORM(_INSTANCE_HOST_VIEW, _, seq)) {}
 
 #define _SYNC_DEVICE(r, data, elem)                                            \
-  specfem::datatype::deep_copy(BOOST_PP_SEQ_ELEM(0, elem),                     \
-                               BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem)));
+  specfem::experimental::layout::deep_copy(                                    \
+      BOOST_PP_SEQ_ELEM(0, elem),                                              \
+      BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem)));
 
 #define _SYNC_HOST(r, data, elem)                                              \
-  specfem::datatype::deep_copy(BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem)),   \
-                               BOOST_PP_SEQ_ELEM(0, elem));
+  specfem::experimental::layout::deep_copy(                                    \
+      BOOST_PP_CAT(h_, BOOST_PP_SEQ_ELEM(0, elem)),                            \
+      BOOST_PP_SEQ_ELEM(0, elem));
 
 #define _DATA_SYNCHRONIZE(seq)                                                 \
   void copy_to_device() { BOOST_PP_SEQ_FOR_EACH(_SYNC_DEVICE, _, seq) }        \
@@ -222,44 +238,50 @@
  * @code
  * DATA_CONTAINER(rho, kappa)
  * @endcode
- * Generated code :
+ * Generated code, with `hl` standing for `specfem::experimental::layout`:
  * @code
- * DomainView rho;
- * DomainView kappa;
+ * using domain_view_type = specfem::datatype::DomainView<
+ *     type_real, dim + 1, Kokkos::DefaultExecutionSpace::memory_space>;
+ * domain_view_type rho;
+ * domain_view_type kappa;
  * typename decltype(rho)::host_mirror_type h_rho;
  * typename decltype(kappa)::host_mirror_type h_kappa;
  * data_container() = default;
  * data_container(const int nspec, const specfem::mesh_entity::element_grid<U>&
  * grid) : rho("rho", nspec, grid.ngllz, grid.ngllx), kappa("kappa", nspec,
- * grid.ngllz, grid.ngllx), h_rho(specfem::datatype::create_mirror_view(rho)),
- *       h_kappa(specfem::datatype::create_mirror_view(kappa)) {}
+ * grid.ngllz, grid.ngllx), h_rho(hl::create_mirror_view(rho)),
+ *       h_kappa(hl::create_mirror_view(kappa)) {}
  * data_container(const int nspec, const specfem::mesh_entity::element_grid<U>&
  * grid) : rho("rho", nspec, grid.ngllz, grid.nglly, grid.ngllx), kappa("kappa",
  * nspec, grid.ngllz, grid.nglly, grid.ngllx),
- *       h_rho(specfem::datatype::create_mirror_view(rho)),
- *       h_kappa(specfem::datatype::create_mirror_view(kappa)) {}
+ *       h_rho(hl::create_mirror_view(rho)),
+ *       h_kappa(hl::create_mirror_view(kappa)) {}
  * template <typename FunctorType, typename IndexType>
  * KOKKOS_INLINE_FUNCTION
  * void for_each_on_device(const IndexType &index, FunctorType f) const {
- *   const auto mapping = rho.mapping();
- *   const std::size_t _index = mapping(index.ispec, index.iz, index.ix);
- *   f(rho.data()[_index], "rho");
- *   f(kappa.data()[_index], "kappa");
+ *   const std::size_t _index =
+ *       specfem::medium_container::impl::get_flat_index(rho, index);
+ *   hl::require_same_layout(rho, rho);
+ *   f(rho.at_offset(_index), 0);
+ *   hl::require_same_layout(rho, kappa);
+ *   f(kappa.at_offset(_index), 1);
  * }
  * template <typename FunctorType, typename IndexType>
  * void for_each_on_host(const IndexType &index, FunctorType f) const {
- *   const auto mapping = rho.mapping();
- *   const std::size_t _index = mapping(index.ispec, index.iz, index.ix);
- *   f(h_rho.data()[_index], "rho");
- *   f(h_kappa.data()[_index], "kappa");
+ *   const std::size_t _index =
+ *       specfem::medium_container::impl::get_flat_index(rho, index);
+ *   hl::require_same_layout(rho, h_rho);
+ *   f(h_rho.at_offset(_index), 0);
+ *   hl::require_same_layout(rho, h_kappa);
+ *   f(h_kappa.at_offset(_index), 1);
  * }
  * void copy_to_device() {
- *   specfem::datatype::deep_copy(rho, h_rho);
- *   specfem::datatype::deep_copy(kappa, h_kappa);
+ *   hl::deep_copy(rho, h_rho);
+ *   hl::deep_copy(kappa, h_kappa);
  * }
  * void copy_to_host() {
- *   specfem::datatype::deep_copy(h_rho, rho);
- *   specfem::datatype::deep_copy(h_kappa, kappa);
+ *   hl::deep_copy(h_rho, rho);
+ *   hl::deep_copy(h_kappa, kappa);
  * }
  * template <typename FunctorType>
  * void for_each_device_view(FunctorType f) const {
@@ -268,8 +290,8 @@
  * }
  * template <typename FunctorType>
  * void for_each_host_view(FunctorType f) const {
- *   f(h_rho, "h_rho");
- *   f(h_kappa, "h_kappa");
+ *   f(h_rho, "rho");
+ *   f(h_kappa, "kappa");
  * }
  * @endcode
  *

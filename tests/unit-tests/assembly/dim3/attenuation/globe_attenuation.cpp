@@ -221,7 +221,7 @@ TEST_F(GlobeAttenuation, AllocatesNothingWhenAttenuationIsOff) {
   EXPECT_EQ(container.element_range.size(), 0);
   EXPECT_EQ(container.h_Qmu.size(), 0);
   EXPECT_EQ(container.h_Qkappa.size(), 0);
-  EXPECT_EQ(container.mu_relaxation_rate.size(), 0);
+  EXPECT_EQ(container.mu_relaxation_rate.storage_span_size(), 0);
   EXPECT_EQ(elastic->element_types.get_number_of_elements(
                 test::Medium::elastic, test::Property::isotropic,
                 test::Attenuation::constant_isotropic),
@@ -237,7 +237,10 @@ TEST_F(GlobeAttenuation, RejectsASecondRecompute) {
   const auto &properties =
       attenuating->properties
           .get_container<test::Medium::elastic, test::Property::isotropic>();
-  EXPECT_THROW(container.recompute(properties, attenuation.fc, attenuation.f0,
-                                   attenuation.band, attenuation.tau_sigma),
+  EXPECT_THROW(container.recompute(
+                   properties, attenuation.fc, attenuation.f0, attenuation.band,
+                   attenuation.tau_sigma, attenuating->mesh.h_spherical_coord,
+                   specfem::assembly::impl::AssemblyAttenuationContext{
+                       attenuating->element_types }),
                std::runtime_error);
 }

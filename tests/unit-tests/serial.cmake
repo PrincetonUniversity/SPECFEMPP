@@ -22,6 +22,7 @@ specfem_add_test(test_mesh_utilities_mapping_3d
 
 specfem_add_test(io_framework_tests
   SOURCES     io/io_framework_tests.cpp
+              datatype/domain_view_io_tests.cpp
   LIBRARIES   specfem::io
               ${BOOST_LIBS}
               gtest_main
@@ -33,6 +34,39 @@ specfem_add_test(io_framework_tests
   DEFINITIONS $<$<NOT:$<BOOL:${SPECFEM_ENABLE_NPZ}>>:NO_NPZ>
               $<$<NOT:$<BOOL:${SPECFEM_ENABLE_HDF5}>>:NO_HDF5>
               $<$<NOT:$<BOOL:${SPECFEM_ENABLE_ADIOS2}>>:NO_ADIOS2>
+)
+
+specfem_add_test(io_sub_block_tests
+  SOURCES     io/sub_block_tests.cpp
+  LIBRARIES   specfem::io
+              ${BOOST_LIBS}
+              gtest_main
+              Kokkos::kokkos
+              specfem_environment
+              $<$<BOOL:${SPECFEM_ENABLE_NPZ}>:zlib>
+              $<$<BOOL:${SPECFEM_ENABLE_HDF5}>:hdf5>
+              $<$<BOOL:${SPECFEM_ENABLE_ADIOS2}>:adios2>
+  DEFINITIONS $<$<NOT:$<BOOL:${SPECFEM_ENABLE_NPZ}>>:NO_NPZ>
+              $<$<NOT:$<BOOL:${SPECFEM_ENABLE_HDF5}>>:NO_HDF5>
+              $<$<NOT:$<BOOL:${SPECFEM_ENABLE_ADIOS2}>>:NO_ADIOS2>
+)
+
+specfem_add_test(io_sub_cell_connectivity_tests
+  SOURCES     io/sub_cell_connectivity_tests.cpp
+  LIBRARIES   specfem::io
+              ${BOOST_LIBS}
+              gtest_main
+              Kokkos::kokkos
+              specfem_environment
+)
+
+specfem_add_test(io_xdmf_tests
+  SOURCES     io/xdmf_tests.cpp
+  LIBRARIES   specfem::io
+              ${BOOST_LIBS}
+              gtest_main
+              Kokkos::kokkos
+              specfem_environment
 )
 
 specfem_add_test(io_mesh_dim3_globe_tests
@@ -98,6 +132,13 @@ specfem_add_test(source_frame_rotation_tests
             Kokkos::kokkos
 )
 
+specfem_add_test(enums_tests
+  SOURCES   enums/wavefield_tests.cpp
+  LIBRARIES specfem::enums
+            gtest_main
+            Kokkos::kokkos
+)
+
 specfem_add_test(units_tests
   SOURCES   units/quantity_tests.cpp
             units/unit_cast_tests.cpp
@@ -116,6 +157,8 @@ specfem_add_test(attenuation_tests
             attenuation/compute_tau_eps_tests.cpp
             attenuation/compute_factors_tests.cpp
             attenuation/compute_integration_factors_tests.cpp
+            attenuation/formulation_tests.cpp
+            attenuation/quality_factor_table_tests.cpp
   LIBRARIES gtest_main
             specfem::attenuation
             Kokkos::kokkos
@@ -124,6 +167,7 @@ specfem_add_test(attenuation_tests
 specfem_add_test(optimization_tests
   SOURCES   optimization/runner.cpp
             optimization/neldermead_tests.cpp
+            optimization/nelder_mead_fminsearch_tests.cpp
             optimization/steepestdescent_tests.cpp
   LIBRARIES gtest_main
             Kokkos::kokkos
@@ -135,6 +179,14 @@ specfem_add_test(gll_tests
             specfem::quadrature
             specfem_environment
             point
+            -lpthread -lm
+)
+
+specfem_add_test(quadrature_basis_tests
+  SOURCES   quadrature/runner.cpp
+            quadrature/evaluate_basis_tests.cpp
+  LIBRARIES specfem::quadrature
+            specfem_environment
             -lpthread -lm
 )
 
@@ -194,8 +246,141 @@ specfem_add_test(datatype_operators_tests
 
 specfem_add_test(domain_view_tests
   SOURCES   datatype/domain_view_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+# Forces checks on for require_same_layout, raw-offset bounds and overflow
+# aborts in release builds. Links only Kokkos, so no SPECFEM library holds a
+# second copy of the layout functions.
+specfem_add_test(domain_view_debug_tests
+  SOURCES   datatype/domain_view_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+include(experimental/layout/compile_fail/tests.cmake)
+include(datatype/compile_fail/tests.cmake)
+
+specfem_add_test(hierarchical_layout_tests
+  SOURCES   experimental/layout/layout_tests.cpp
+  LIBRARIES gtest_main Kokkos::kokkos
+)
+
+# Keep NDEBUG overrides isolated from all other translation units.
+specfem_add_test(hierarchical_layout_diagnostic_tests
+  SOURCES   experimental/layout/diagnostic_tests.cpp
+  LIBRARIES gtest_main Kokkos::kokkos
+  NO_UNITY
+)
+
+# Certification checks run only without NDEBUG, which this suite forces.
+specfem_add_test(hierarchical_layout_certification_tests
+  SOURCES   experimental/layout/certification_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_kokkos_tests
+  SOURCES   experimental/layout/kokkos_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_kokkos_diagnostic_tests
+  SOURCES   experimental/layout/kokkos_tests.cpp
+            experimental/layout/kokkos_diagnostic_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_transform_tests
+  SOURCES experimental/layout/transform_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_transform_debug_tests
+  SOURCES experimental/layout/transform_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_transform_device_abort
+  SOURCES experimental/layout/transform_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(TransformDeviceDebug.InvalidCoordinate
+  hierarchical_layout_transform_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout transformed coordinate out of bounds")
+
+specfem_add_test(hierarchical_layout_derived_mapping_tests
+  SOURCES experimental/layout/derived_mapping_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_derived_mapping_debug_tests
+  SOURCES experimental/layout/derived_mapping_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_subview_tests
+  SOURCES experimental/layout/subview_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_subview_debug_tests
+  SOURCES experimental/layout/subview_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_subview_device_abort
+  SOURCES experimental/layout/subview_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(SubviewDeviceDebug.InvalidSelection
+  hierarchical_layout_subview_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout subview coordinate out of bounds")
+
+specfem_add_test(hierarchical_layout_tile_tests
+  SOURCES experimental/layout/tile_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_tile_debug_tests
+  SOURCES experimental/layout/tile_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_tile_device_abort
+  SOURCES experimental/layout/tile_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+specfem_add_script_test(TileDeviceDebug.InvalidCoordinate
+  hierarchical_layout_tile_device_abort
+  "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+  120 "layout tile coordinate out of bounds")
+
+specfem_add_test(collapse_failures_tests
+  SOURCES   collapse_failures_tests.cpp
   LIBRARIES gtest_main
-            Kokkos::kokkos
 )
 
 specfem_add_test(fortranio_test
@@ -280,6 +465,7 @@ specfem_add_test(mesh_dim3_tests
             mesh/dim3/globe_reader.cpp
             mesh/dim3/globe_checks.cpp
             mesh/dim3/model_aniso.cpp
+            mesh/dim3/anisotropic_materials.cpp
             mesh/dim3/test.cpp
   LIBRARIES gtest_main
             specfem::mesh
@@ -333,6 +519,7 @@ specfem_add_test(assembly_tests
             assembly/runner.cpp
             assembly/kernels/kernels.cpp
             assembly/properties/properties.cpp
+            assembly/properties/properties_xdmf.cpp
             assembly/compute_wavefield/compute_wavefield.cpp
             assembly/sources/sources.cpp
             assembly/check_jacobian/dim2/check_jacobian.cpp
@@ -355,12 +542,16 @@ specfem_add_test(assembly_tests
             assembly/dim3/mesh/spherical_coordinates.cpp
             assembly/dim3/mesh/control_nodes.cpp
             assembly/dim3/globe_source_placement.cpp
+            assembly/dim3/globe_receiver_rotation.cpp
             assembly/dim3/jacobian_matrix/jacobian_matrix.cpp
             assembly/dim3/properties/properties.cpp
             assembly/dim3/fields/simulation_field.cpp
             assembly/dim3/element_types/element_context.cpp
+            assembly/attenuation/wavefield_checkpoint.cpp
             assembly/dim3_globe/assembly.cpp
             assembly/dim3/attenuation/recompute.cpp
+            assembly/dim3/attenuation/cartesian_setup.cpp
+            assembly/dim3/attenuation/checkpoint_views.cpp
             assembly/dim3/attenuation/globe_attenuation.cpp
             assembly/dim3/element_intersections/globe_fluid_solid.cpp
   LIBRARIES specfem::mesh
@@ -373,16 +564,27 @@ specfem_add_test(assembly_tests
             specfem::enums
             specfem::element
             shape_functions
+            globe_evaluator::test_reference
             ${BOOST_LIBS}
             -lpthread -lm
             gtest_main
+            $<$<BOOL:${SPECFEM_ENABLE_NPZ}>:zlib>
+            $<$<BOOL:${SPECFEM_ENABLE_HDF5}>:hdf5>
+            $<$<BOOL:${SPECFEM_ENABLE_ADIOS2}>:adios2>
+  DEFINITIONS $<$<NOT:$<BOOL:${SPECFEM_ENABLE_NPZ}>>:NO_NPZ>
+              $<$<NOT:$<BOOL:${SPECFEM_ENABLE_HDF5}>>:NO_HDF5>
+              $<$<NOT:$<BOOL:${SPECFEM_ENABLE_ADIOS2}>>:NO_ADIOS2>
 )
 
 specfem_add_test(assembly_receivers_tests
   SOURCES   assembly/receivers/receivers_tests.cpp
             assembly/receivers/dim2/receivers_tests.cpp
+            assembly/receivers/dim2/interpolant_tests.cpp
+            assembly/receivers/dim3/interpolant_tests.cpp
             assembly/receivers/impl/receiver_iterator_tests.cpp
             assembly/receivers/impl/dim2/seismogram_iterator_tests.cpp
+            assembly/receivers/impl/rotate_components_tests.cpp
+            assembly/receivers/impl/seismogram_types_tests.cpp
   LIBRARIES specfem::mesh
             specfem::assembly
             specfem::quadrature
@@ -436,12 +638,11 @@ specfem_add_test(timing_tests
 )
 
 specfem_add_test(seismogram_writer_tests
-  SOURCES   io/seismogram/seismogram_writer_tests.cpp
-  LIBRARIES specfem::io
-            specfem::enums
-            specfem::element
+  SOURCES   seismogram/seismogram_writer_tests.cpp
+  LIBRARIES specfem::seismogram
+            specfem::runtime_configuration
             specfem::program
-            gtest_main
+            gtest
 )
 
 specfem_add_test(inside_outside_tests
@@ -620,6 +821,15 @@ specfem_add_test(frechet_derivatives_tests
             gtest_main
 )
 
+specfem_add_test(compute_derivatives_tests
+  SOURCES   compute/derivatives/runner.cpp
+            compute/derivatives/derivatives.cpp
+  LIBRARIES specfem::compute
+            specfem::io
+            specfem_environment
+            gtest_main
+)
+
 specfem_add_test(strain_tests
   SOURCES   medium/strain/main.cpp
             medium/strain/dim2/elastic_isotropic.cpp
@@ -675,6 +885,12 @@ specfem_add_test(source_class_tests
             source_time_functions
             specfem_environment
             -lpthread -lm
+)
+
+specfem_add_test(external_seismogram_tests
+  SOURCES   source_time_function/external_seismogram_tests.cpp
+  LIBRARIES specfem::source_time_functions
+            gtest
 )
 
 specfem_add_test(source_time_function_tests
@@ -763,6 +979,25 @@ specfem_add_test(stiffness_kernel_tests
   SOURCES linear_system/stiffness_kernel_tests.cpp
   LIBRARIES specfem::linear_system
             specfem::quadrature
+            specfem::mesh
+            yaml-cpp
+            specfem_environment
+            specfem::assembly
+            specfem::runtime_configuration
+            timescheme
+            point
+            specfem::algorithms
+            specfem::solver
+            specfem::periodic_tasks
+            ${BOOST_LIBS}
+            -lpthread -lm
+)
+
+# Stiffness kernels launched on level-0 and level-1 scratch must agree; the
+# level-1 path is the fallback when neither kernel fits team shared memory.
+specfem_add_test(stiffness_scratch_level_tests
+  SOURCES linear_system/stiffness_scratch_level_tests.cpp
+  LIBRARIES specfem::quadrature
             specfem::mesh
             yaml-cpp
             specfem_environment
@@ -943,7 +1178,54 @@ specfem_add_test(seismogram_sampling_tests
 specfem_add_test(globe_properties_tests
   LABELS unit assembly globe
   SOURCES assembly/dim3/properties/globe_properties.cpp
+          assembly/dim3/attenuation/anisotropic.cpp
           assembly/element_types/runner.cpp
   LIBRARIES specfem::assembly specfem::globe specfem::io
-            specfem::mesh specfem::quadrature specfem_environment gtest_main
+            specfem::mesh specfem::quadrature specfem_environment
+            globe_evaluator::test_reference gtest_main
+)
+
+specfem_add_test(tag_dispatch_tests
+  SOURCES tag_dispatch/is_valid_tests.cpp
+  LIBRARIES specfem::element gtest_main
+)
+
+specfem_add_test(domain_layout_tests
+  SOURCES datatype/domain_layout_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+specfem_add_test(domain_layout_debug_tests
+  SOURCES datatype/domain_layout_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+specfem_add_test(domain_layout_device_abort
+  SOURCES datatype/domain_layout_device_abort.cpp
+  LIBRARIES Kokkos::kokkos
+  NO_UNITY
+  NO_CTEST
+)
+add_test(NAME DomainLayoutDeviceDebug.InvalidCoordinate
+  COMMAND ${CMAKE_COMMAND}
+    "-DPROGRAM=$<TARGET_FILE:domain_layout_device_abort>"
+    "-DEXPECTED=layout coordinate out of bounds"
+    -P "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake")
+set_tests_properties(DomainLayoutDeviceDebug.InvalidCoordinate PROPERTIES TIMEOUT 120)
+
+specfem_add_test(hierarchical_layout_physical_tests
+  SOURCES experimental/layout/physical_tests.cpp
+          experimental/layout/descriptor_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+
+specfem_add_test(hierarchical_layout_physical_debug_tests
+  SOURCES experimental/layout/physical_tests.cpp
+          experimental/layout/descriptor_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
 )

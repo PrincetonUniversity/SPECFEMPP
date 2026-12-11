@@ -1,6 +1,9 @@
 #pragma once
 
+#include <exception>
+#include <source_location>
 #include <string>
+#include <utility>
 
 namespace specfem::program {
 
@@ -20,6 +23,34 @@ namespace specfem::program {
 [[noreturn]]
 void abort(const std::string &message = "", int error_code = 30,
            const int line = -1, const char *file = "");
+
+/**
+ * @brief Call `f`, or end the run on every rank if it throws.
+ *
+ * Use this where an exception would leave other MPI ranks waiting in a
+ * collective call, such as source and receiver setup.
+ * specfem::program::execute catches exceptions and returns false, so a throw
+ * on one rank never reaches the others.
+ *
+ * @tparam F Callable with no arguments
+ * @param context Start of the abort message, followed by ": " and the
+ * exception's `what()`
+ * @param f Callable to run
+ * @param location Call site reported with the abort message
+ * @return Whatever `f` returns
+ */
+template <typename F>
+decltype(auto) abort_on_exception(
+    const std::string &context, F &&f,
+    const std::source_location location = std::source_location::current()) {
+  try {
+    return std::forward<F>(f)();
+  } catch (const std::exception &e) {
+    specfem::program::abort(context + ": " + e.what(), 30,
+                            static_cast<int>(location.line()),
+                            location.file_name());
+  }
+}
 
 #define STRINGIFY(x) #x
 #define TOSTRING(x) STRINGIFY(x)
