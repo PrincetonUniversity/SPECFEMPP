@@ -1076,6 +1076,7 @@ specfem_add_test(globe_properties_tests
 
 specfem_add_test(tag_dispatch_tests
   SOURCES tag_dispatch/is_valid_tests.cpp
+          tag_dispatch/instantiation_shards_tests.cpp
   LIBRARIES specfem::element gtest_main
 )
 
