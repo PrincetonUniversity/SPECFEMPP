@@ -268,6 +268,44 @@ specfem_add_test(hierarchical_layout_tests
   LIBRARIES gtest_main Kokkos::kokkos
 )
 
+specfem_add_test(hierarchical_layout_valid_intervals_tests
+  SOURCES experimental/layout/valid_intervals_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  NO_UNITY
+)
+specfem_add_test(hierarchical_layout_valid_intervals_debug_tests
+  SOURCES experimental/layout/valid_intervals_tests.cpp
+  LIBRARIES gtest Kokkos::kokkos
+  DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+  NO_UNITY
+)
+
+# The CuTe bridge exists only in CUDA builds configured with
+# SPECFEM_CUTLASS_ROOT. No CI job sets it, so these run manually.
+if(TARGET specfem::cute)
+  specfem_add_test(hierarchical_layout_cute_tests
+    SOURCES experimental/layout/cute_tests.cpp
+    LIBRARIES gtest Kokkos::kokkos specfem::cute
+    NO_UNITY
+  )
+  specfem_add_test(hierarchical_layout_cute_debug_tests
+    SOURCES experimental/layout/cute_tests.cpp
+    LIBRARIES gtest Kokkos::kokkos specfem::cute
+    DEFINITIONS SPECFEM_LAYOUT_FORCE_DEBUG
+    NO_UNITY
+  )
+  specfem_add_test(hierarchical_layout_cute_device_abort
+    SOURCES experimental/layout/cute_device_abort.cpp
+    LIBRARIES Kokkos::kokkos specfem::cute
+    NO_UNITY
+    NO_CTEST
+  )
+  specfem_add_script_test(LayoutCuteDeviceDebug.ModeExtentOverflow
+    hierarchical_layout_cute_device_abort
+    "${CMAKE_CURRENT_LIST_DIR}/experimental/layout/check_device_failure.cmake"
+    120 "mode extent exceeds int range")
+endif()
+
 # Keep NDEBUG overrides isolated from all other translation units.
 specfem_add_test(hierarchical_layout_diagnostic_tests
   SOURCES   experimental/layout/diagnostic_tests.cpp

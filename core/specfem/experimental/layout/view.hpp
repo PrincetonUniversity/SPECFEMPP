@@ -50,6 +50,18 @@ concept AllocatingStorage =
 
 struct ViewAccess;
 
+// cute.hpp specializes this for void. Without that header, View::to_cute
+// instantiates the primary template and fails with a diagnostic.
+template <typename Bridge> struct CuteBridge {
+  template <typename View>
+  KOKKOS_INLINE_FUNCTION static constexpr void convert(const View &) {
+    static_assert(
+        !std::is_same_v<Bridge, Bridge>,
+        "layout to_cute: include specfem/experimental/layout/cute.hpp "
+        "in a CUDA build with SPECFEM_CUTLASS_ROOT");
+  }
+};
+
 // Base of View that supplies its public host_mirror_type. It is empty here;
 // kokkos.hpp defines the member for roots over Kokkos-backed storage, the only
 // views with a memory space to mirror from.
@@ -272,6 +284,20 @@ public:
   {
     return storage_.label();
   }
+  /**
+   * @brief Export the view as a CuTe tensor and its valid box.
+   *
+   * Requires `specfem/experimental/layout/cute.hpp`, which is available only
+   * in CUDA builds configured with SPECFEM_CUTLASS_ROOT. Without that include
+   * the call fails to compile. See layout::CuteExport for the result.
+   * @tparam Bridge Leave as the default. It delays the lookup of the bridge
+   * until the call is instantiated.
+   * @return layout::CuteExport borrowing this view's storage.
+   */
+  template <typename Bridge = void>
+  [[nodiscard]] KOKKOS_INLINE_FUNCTION auto to_cute() const {
+    return layout_impl::CuteBridge<Bridge>::convert(*this);
+  }
   /** @brief Declared backing region. @return Number of storage elements. */
   KOKKOS_INLINE_FUNCTION constexpr std::size_t storage_span_size() const {
     return storage_.size();
@@ -320,6 +346,21 @@ template <typename T, typename Mapping>
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto
 make_view(T *data, std::size_t capacity, const Mapping &mapping) {
   return View<T, Mapping>(data, capacity, mapping);
+}
+
+/**
+ * @brief Return the exact valid box of a view without accessing its storage.
+ * @tparam T View element type.
+ * @tparam Mapping Mapping type with a certified interval rule.
+ * @tparam Storage Backing handle type.
+ * @param view View to query.
+ * @return An aggregate with `begin` and `end` tuples of std::size_t, one
+ * half-open interval per top-level mode.
+ */
+template <typename T, typename Mapping, typename Storage>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto
+valid_intervals(const View<T, Mapping, Storage> &view) {
+  return valid_intervals(view.layout());
 }
 
 } // namespace specfem::experimental::layout

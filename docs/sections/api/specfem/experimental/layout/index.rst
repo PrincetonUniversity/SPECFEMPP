@@ -46,6 +46,8 @@ type. Hierarchy topology and rank are compile-time properties; nesting has no
 fixed depth limit beyond compiler resources.
 
 ``is_tuple_v<T>`` identifies metadata tuples constructed by ``make_tuple``.
+``is_static_leaf_v<T>`` is true for an integral-constant leaf such as
+``c<4>`` and false for runtime integers, ``bool`` constants and tuples.
 ``tuple_size_v<T>`` counts a tuple's immediate children, including zero for an
 empty tuple. Both queries ignore const and reference qualifiers. Query arity only
 after establishing that the node is a tuple. Leaves include runtime integers and
@@ -291,6 +293,8 @@ Reference
 .. doxygenfunction:: specfem::experimental::layout::make_tuple
 
 .. doxygenfunction:: specfem::experimental::layout::get
+
+.. doxygenvariable:: specfem::experimental::layout::is_static_leaf_v
 
 Permuting and regrouping
 ------------------------
@@ -560,6 +564,83 @@ leaves is 20 bytes with GCC, and stays 20 bytes after ``permute``, ``group``
 and ``ungroup``. Tiling a ``(7, 3)`` layout by four, permuting, taking a
 subview and permuting again gives 72, 72, 112 and 112 bytes. Derived mappings
 are not default-constructible.
+
+Valid intervals and the CuTe bridge
+-----------------------------------
+
+``valid_intervals(view)`` returns the exact box of valid coordinates without
+reading storage. ``begin`` and ``end`` are tuples of ``std::size_t`` with one
+half-open interval per top-level mode, using the scalar first-leaf-fastest
+coordinate of that mode. The query works on host and device, takes O(rank)
+time, and needs no CuTe or CUDA dependency.
+
+.. code-block:: cpp
+
+    namespace hl = specfem::experimental::layout;
+    using Extents = Kokkos::extents<std::size_t, Kokkos::dynamic_extent, 5>;
+    const specfem::datatype::DomainLayout<Extents, 4> mapping(10, 5);
+    const auto box = hl::valid_intervals(mapping);
+    // The envelope of mode 0 has 12 positions; the box is [0, 10) x [0, 5).
+
+A root ``Layout`` reports ``[0, extent)`` in every mode, or its logical bounds
+when it has them. A named mapping with ``layout_type``, such as
+``DomainLayout``, uses its ``Layout``'s rule. A top-level ``permute`` moves the
+intervals with their modes. ``group``, ``ungroup`` and a nested ``permute``
+accept only modes without logical bounds, because a bounded mode would no
+longer be a rectangle. An empty mapping reports ``[0, 0)`` in every mode.
+
+A group or ungroup that keeps a mode's scalar order, such as wrapping one mode
+or regrouping leaves inside a mode, carries that mode's interval unchanged.
+Every other case fails to compile with a message that names the cause: a
+reorganization that merges, splits or reorders a bounded mode, rank zero, a custom root without
+an interval rule (directly or through a derived view), and ``subview`` and
+``tile`` until #2273 adds their rules. The rule is conservative, so it also
+rejects some rectangular cases, such as a regroup whose bound equals its
+envelope. A custom root mapping opts in by specializing
+``specfem::experimental::layout_impl::IntervalRule`` with a static ``apply``
+that returns one ``FullInterval`` or ``RuntimeInterval`` per mode.
+
+``View::to_cute()`` exports a view to CuTe. It needs a CUDA build configured
+with ``SPECFEM_CUTLASS_ROOT`` (a CMake cache path or an environment variable
+pointing at a CUTLASS checkout) and an explicit include of
+``specfem/experimental/layout/cute.hpp``. Only targets that link
+``specfem::cute`` see that header. Without the include, the call fails a
+``static_assert`` that names the header. Including it without CuTe support is
+an ``#error``. Builds without the root, and non-CUDA builds, are unchanged.
+
+.. code-block:: cpp
+
+    #include "specfem/experimental/layout/cute.hpp"
+
+    const auto [tensor, begin, end] = view.to_cute();
+
+The result is a ``CuteExport``. ``tensor`` covers the envelope, padding
+included. Static leaves become ``cute::Int``, or a 64-bit ``cute::C`` for a
+static stride above ``INT_MAX``. Runtime shape leaves become ``int`` and
+runtime strides become ``std::int64_t``, so offsets past ``INT_MAX`` stay
+exact. The pointer is ``cute::make_gmem_ptr`` of the backing pointer plus the
+displacement. For every valid coordinate ``c``, the tensor offset plus the
+displacement equals ``view.offset(c)``. ``begin`` and ``end`` are
+``cute::tuple`` of ``int`` taken from ``valid_intervals``. The export borrows
+storage and keeps element constness. The caller keeps the allocation alive
+until asynchronous work completes.
+
+An empty view exports a null pointer, zero runtime leaves, unchanged static
+leaves and ``[0, 0)`` in every mode. Never dereference the tensor when any
+``begin`` equals its ``end``. Rank zero, an empty tuple mode and a static
+shape leaf above ``INT_MAX`` fail to compile. Every export on the host checks
+that each top-level mode extent fits in ``int``; exports in device code check
+it only in debug builds. Debug builds also check that the displaced envelope
+span fits the backing capacity. ``cute::size`` of the whole tensor can exceed
+``int``, so iterate the box mode by mode. An empty view with static leaves
+skips the extent check, so never take ``cute::size`` of an empty export.
+
+.. doxygenfunction:: specfem::experimental::layout::valid_intervals(const Object &)
+
+.. doxygenfunction:: specfem::experimental::layout::valid_intervals(const View<T, Mapping, Storage> &)
+
+.. doxygenstruct:: specfem::experimental::layout::CuteExport
+    :members:
 
 Managed storage
 ---------------

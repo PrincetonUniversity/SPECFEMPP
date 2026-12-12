@@ -8,6 +8,14 @@
 
 namespace hl = specfem::experimental::layout;
 
+static_assert(hl::is_static_leaf_v<decltype(hl::c<4>)>);
+static_assert(
+    hl::is_static_leaf_v<const volatile std::integral_constant<int, 4> &>);
+static_assert(!hl::is_static_leaf_v<int>);
+static_assert(!hl::is_static_leaf_v<bool>);
+static_assert(!hl::is_static_leaf_v<std::true_type>);
+static_assert(!hl::is_static_leaf_v<decltype(hl::make_tuple(hl::c<4>))>);
+
 namespace specfem::testing::hierarchical_layout_impl {
 template <typename Node>
 KOKKOS_INLINE_FUNCTION constexpr std::size_t metadata_total(const Node &node);

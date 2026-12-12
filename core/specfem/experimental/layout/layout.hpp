@@ -1,6 +1,6 @@
 #pragma once
 
-#include "specfem/experimental/layout/tuple.hpp"
+#include "specfem/experimental/layout/valid_intervals.hpp"
 #include <concepts>
 #include <limits>
 
@@ -1030,6 +1030,35 @@ template <typename T> KOKKOS_INLINE_FUNCTION constexpr bool layout_root() {
 
 template <typename T>
 inline constexpr bool is_layout_v = layout_root<std::remove_cv_t<T>>();
+
+template <typename Shape, typename Strides, typename Displacement,
+          typename Bounds>
+struct IntervalRule<layout::Layout<Shape, Strides, Displacement, Bounds>> {
+  using Root = layout::Layout<Shape, Strides, Displacement, Bounds>;
+
+  template <std::size_t... I>
+  KOKKOS_INLINE_FUNCTION static constexpr auto
+  bounded(const Root &root, std::index_sequence<I...>) {
+    return tuple_make(RuntimeInterval{ 0, root.template extent<I>() }...);
+  }
+
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Root &root) {
+    if constexpr (std::is_void_v<Bounds>) {
+      return full_intervals(root.shape());
+    } else {
+      return bounded(root, tuple_indices<Shape>);
+    }
+  }
+};
+
+template <typename Root>
+  requires(is_layout_v<Root> && !is_exact_layout_v<Root>)
+struct IntervalRule<Root> {
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Root &root) {
+    using Base = typename Root::layout_type;
+    return IntervalRule<Base>::apply(static_cast<const Base &>(root));
+  }
+};
 
 } // namespace specfem::experimental::layout_impl
 /** @endcond */

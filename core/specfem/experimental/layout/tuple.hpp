@@ -147,6 +147,14 @@ template <auto Value>
 inline constexpr std::integral_constant<decltype(Value), Value> c{};
 
 /**
+ * @brief Whether a type is a non-boolean integral constant leaf.
+ * @tparam T Type to inspect, with any cv and reference qualifiers.
+ */
+template <typename T>
+inline constexpr bool is_static_leaf_v =
+    layout_impl::Constant<std::remove_cvref_t<T>>;
+
+/**
  * @brief Whether a type is metadata constructed by make_tuple.
  * @tparam T Metadata type, possibly const or a reference.
  */

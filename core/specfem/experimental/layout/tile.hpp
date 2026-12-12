@@ -229,6 +229,18 @@ template <typename Selectors, typename ParentShape> struct TileStep {
   }
 };
 
+template <typename Selectors, typename ParentShape>
+struct IntervalRule<TileStep<Selectors, ParentShape>> {
+  template <std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Steps &,
+                                                     const Shape &) {
+    static_assert(!std::is_same_v<Steps, Steps>,
+                  "layout valid_intervals: TileStep requires "
+                  "PrincetonUniversity/SPECFEMPP#2273");
+    return OpaqueIntervals{};
+  }
+};
+
 struct TileKind {
   static constexpr SpanRule span_rule = SpanRule::parent;
   KOKKOS_INLINE_FUNCTION static constexpr const char *message() {

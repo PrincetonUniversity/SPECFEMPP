@@ -1,0 +1,22 @@
+# CUDA builds can opt into the CuTe bridge with a CUTLASS checkout.
+set(SPECFEM_CUTLASS_ROOT "" CACHE PATH "CUTLASS checkout providing CuTe headers")
+set(_cutlass_root "${SPECFEM_CUTLASS_ROOT}")
+if(_cutlass_root STREQUAL "")
+    set(_cutlass_root "$ENV{SPECFEM_CUTLASS_ROOT}")
+endif()
+
+if(NOT _cutlass_root STREQUAL "")
+    if(NOT Kokkos_ENABLE_CUDA)
+        message(STATUS "Ignoring SPECFEM_CUTLASS_ROOT because Kokkos CUDA is disabled.")
+    elseif(NOT EXISTS "${_cutlass_root}/include/cute/tensor.hpp")
+        message(FATAL_ERROR
+            "SPECFEM_CUTLASS_ROOT (${_cutlass_root}) is missing include/cute/tensor.hpp.")
+    else()
+        add_library(specfem_cute INTERFACE)
+        add_library(specfem::cute ALIAS specfem_cute)
+        target_include_directories(specfem_cute SYSTEM INTERFACE "${_cutlass_root}/include")
+        target_compile_definitions(specfem_cute INTERFACE SPECFEM_ENABLE_CUTE)
+        message(STATUS "Found CuTe at ${_cutlass_root}")
+    endif()
+endif()
+unset(_cutlass_root)

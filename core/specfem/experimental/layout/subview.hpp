@@ -573,6 +573,18 @@ template <typename Selectors, typename ParentShape> struct SubviewStep {
   }
 };
 
+template <typename Selectors, typename ParentShape>
+struct IntervalRule<SubviewStep<Selectors, ParentShape>> {
+  template <std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Steps &,
+                                                     const Shape &) {
+    static_assert(!std::is_same_v<Steps, Steps>,
+                  "layout valid_intervals: SubviewStep requires "
+                  "PrincetonUniversity/SPECFEMPP#2273");
+    return OpaqueIntervals{};
+  }
+};
+
 struct SubviewKind {
   static constexpr SpanRule span_rule = SpanRule::bounded;
   KOKKOS_INLINE_FUNCTION static constexpr const char *message() {
