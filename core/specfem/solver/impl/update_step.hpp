@@ -154,11 +154,14 @@ std::pair<int, int> apply_forward_step(
 
 /**
  * @brief Advance the adjoint wavefield through one predictor/corrector step
- * across all media, honoring the acoustic/elastic/poroelastic coupling order.
+ * across all media.
  *
- * Shared by the @c combined and @c combined_undoatt solvers. Unlike the
- * forward step this excludes @c elastic_psv_t, which the combined solvers do
- * not support.
+ * Shared by the @c combined and @c combined_undoatt solvers. The solid media
+ * are updated before the fluid, the reverse of the forward step. The adjoint
+ * coupling terms read the adjoint potential on the solid side, which the
+ * predictor has already finalised, and the solid adjoint acceleration on the
+ * fluid side, which the predictor zeroes and only the solid update restores.
+ * Excludes @c elastic_psv_t, which the combined solvers do not support.
  *
  * @tparam NGLL Number of GLL points per element edge
  * @tparam FieldType Wavefield tag to update (adjoint)
@@ -188,9 +191,9 @@ apply_adjoint_step(specfem::time_scheme::time_scheme &time_scheme,
 
   elements_updated +=
       update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, acoustic>>(
+                    specfem::tags::Tags<DimensionTag, FieldType, poroelastic>>(
           assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_adjoint(acoustic);
+  dofs_updated += time_scheme.apply_corrector_phase_adjoint(poroelastic);
 
   elements_updated +=
       update_medium<NGLL,
@@ -210,9 +213,9 @@ apply_adjoint_step(specfem::time_scheme::time_scheme &time_scheme,
 
   elements_updated +=
       update_medium<NGLL,
-                    specfem::tags::Tags<DimensionTag, FieldType, poroelastic>>(
+                    specfem::tags::Tags<DimensionTag, FieldType, acoustic>>(
           assembly, mpi_buffers, istep);
-  dofs_updated += time_scheme.apply_corrector_phase_adjoint(poroelastic);
+  dofs_updated += time_scheme.apply_corrector_phase_adjoint(acoustic);
 
   check_medium_step_update(assembly, dofs_updated, elements_updated, "adjoint");
 

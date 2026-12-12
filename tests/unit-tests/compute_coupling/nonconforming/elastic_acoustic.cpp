@@ -53,10 +53,43 @@ TEST(NonconformingElasticAcoustic, Asymm4to5_HigherOrder) {
       Asymm4to5_HigherOrder>();
 }
 
+TEST(NonconformingElasticAcoustic, GLL2_Constant_Adjoint) {
+  specfem::compute_coupling_test::nonconforming::run_case<
+      specfem::element_coupling::interface_tag::elastic_acoustic,
+      specfem::element_coupling::flux_scheme_tag::natural, GLL2_Constant,
+      specfem::simulation::field_type::adjoint>();
+}
+
 TEST(NonconformingElasticAcoustic, InitialSimple3D) {
   // TODO finalize namespace of this execute.
   specfem::compute_coupling_test::compute_coupling::execute<
       specfem::element_coupling::interface_tag::elastic_acoustic>(
+      NoisyFaceQuadraturePoints3D<1, 4>(-1, 0, 0, 1),
+      specfem::test_fixture::FaceFunction3D<
+          specfem::test_fixture::FaceFunctionInitializer3D::
+              FromAnalyticalFunction<
+                  specfem::test_fixture::AnalyticalFunctionType::Power2D<1, 1>,
+                  specfem::test_fixture::QuadraturePoints::GLL2>>({}),
+      specfem::test_fixture::FaceFunction3D<
+          specfem::test_fixture::FaceFunctionInitializer3D::
+              FromAnalyticalFunction<
+                  specfem::test_fixture::AnalyticalFunctionType::Chain<
+                      specfem::test_fixture::AnalyticalFunctionType::Power2D<1,
+                                                                             0>,
+                      specfem::test_fixture::AnalyticalFunctionType::Power2D<0,
+                                                                             1>,
+                      specfem::test_fixture::AnalyticalFunctionType::Power2D<
+                          0, 0>>,
+                  specfem::test_fixture::QuadraturePoints::
+                      Asymm4Point /*TODO change*/>>({}),
+      "Sample 4-point uniform on upper-left corner of GLL2-point-defined "
+      "field: x^2 * y (in local coordinates)");
+}
+
+TEST(NonconformingElasticAcoustic, InitialSimple3D_Adjoint) {
+  specfem::compute_coupling_test::compute_coupling::execute<
+      specfem::element_coupling::interface_tag::elastic_acoustic,
+      specfem::simulation::field_type::adjoint>(
       NoisyFaceQuadraturePoints3D<1, 4>(-1, 0, 0, 1),
       specfem::test_fixture::FaceFunction3D<
           specfem::test_fixture::FaceFunctionInitializer3D::

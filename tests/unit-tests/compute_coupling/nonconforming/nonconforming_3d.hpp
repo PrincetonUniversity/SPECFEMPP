@@ -217,6 +217,8 @@ expected_solution(const TransferCoordinates &transfer_coordinates,
 }
 
 template <specfem::element_coupling::interface_tag interface_tag,
+          specfem::simulation::field_type WavefieldTag =
+              specfem::simulation::field_type::forward,
           typename TransferCoordinates, typename FaceFunction,
           typename SelfNormalFunction>
 void execute(const TransferCoordinates &transfer_coordinates,
@@ -260,10 +262,11 @@ void execute(const TransferCoordinates &transfer_coordinates,
                 "components for this interface tag!");
 
   constexpr specfem::data_access::DataClassType coupled_field_dataclass =
-      (interface_tag ==
-       specfem::element_coupling::interface_tag::elastic_acoustic)
-          ? specfem::data_access::DataClassType::acceleration
-          : specfem::data_access::DataClassType::displacement;
+      interface_attrib::coupled_data_class(WavefieldTag);
+  // The expected solution is the forward term; the adjoint term has the
+  // opposite sign.
+  constexpr type_real sign =
+      WavefieldTag == specfem::simulation::field_type::adjoint ? -1.0 : 1.0;
 
   // ======= Declare Kernel Container Types
   // using ContainerTransferCoordinates = specfem::test_fixture::EndowAccessor<
@@ -374,9 +377,11 @@ void execute(const TransferCoordinates &transfer_coordinates,
     for (int ipoint_axis1 = 0; ipoint_axis1 < ngll_self; ipoint_axis1++) {
       for (int ipoint_axis2 = 0; ipoint_axis2 < ngll_self; ipoint_axis2++) {
         for (int icomp = 0; icomp < ncomp_self; icomp++) {
+          const type_real expected_value =
+              sign * expected[istack][ipoint_axis1][ipoint_axis2][icomp];
           if (!specfem::utilities::is_close(
                   result_host(istack, ipoint_axis1, ipoint_axis2, icomp),
-                  expected[istack][ipoint_axis1][ipoint_axis2][icomp])) {
+                  expected_value)) {
             num_fails++;
             num_fails_at_index++;
             index_fail_log
@@ -385,9 +390,8 @@ void execute(const TransferCoordinates &transfer_coordinates,
                 << transfer_coordinates(istack, ipoint_axis1, ipoint_axis2, 0)
                 << ", "
                 << transfer_coordinates(istack, ipoint_axis1, ipoint_axis2, 1)
-                << "), component " << icomp << "\n     expected: "
-                << expected[istack][ipoint_axis1][ipoint_axis2][icomp]
-                << "\n          got: "
+                << "), component " << icomp
+                << "\n     expected: " << expected_value << "\n          got: "
                 << result_host(istack, ipoint_axis1, ipoint_axis2, icomp)
                 << std::endl;
           }
