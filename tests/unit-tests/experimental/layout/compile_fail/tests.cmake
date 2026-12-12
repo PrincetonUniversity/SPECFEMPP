@@ -123,3 +123,83 @@ foreach(_mode IN ITEMS debug release)
       PROPERTIES RUN_SERIAL TRUE TIMEOUT 300 LABELS "layout_compile")
   endforeach()
 endforeach()
+
+function(specfem_add_layout_compile_case name source definition diagnostic)
+  cmake_parse_arguments(ARG "" "CONTROL" "LIBRARIES" ${ARGN})
+  set(target "layout_invalid_${name}")
+  add_library(${target} OBJECT EXCLUDE_FROM_ALL "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${source}")
+  target_link_libraries(${target} PRIVATE Kokkos::kokkos ${ARG_LIBRARIES})
+  target_compile_definitions(${target} PRIVATE "${definition}")
+  set_target_properties(${target} PROPERTIES UNITY_BUILD OFF)
+  if(ARG_CONTROL)
+    set(control_arg "-DCONTROL=${ARG_CONTROL}")
+  endif()
+  add_test(NAME HierarchicalLayoutCompile.${name}
+    COMMAND ${CMAKE_COMMAND}
+      "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+      "-DTARGET=${target}"
+      "-DEXPECTED=${diagnostic}"
+      ${control_arg}
+      -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/check_failure.cmake")
+  set_tests_properties(HierarchicalLayoutCompile.${name}
+    PROPERTIES RUN_SERIAL TRUE TIMEOUT 300 LABELS "layout_compile")
+endfunction()
+
+add_library(layout_interval_compile_control OBJECT EXCLUDE_FROM_ALL
+  "${CMAKE_CURRENT_LIST_DIR}/invalid_intervals.cpp")
+target_link_libraries(layout_interval_compile_control PRIVATE Kokkos::kokkos)
+set_target_properties(layout_interval_compile_control PROPERTIES UNITY_BUILD OFF)
+
+set(_interval_cases
+    "BoundedGroup|reorganization touches a bounded mode"
+    "BoundedUngroup|reorganization touches a bounded mode"
+    "BoundedNestedPermutation|reorganization touches a bounded mode"
+    "OpaqueRoot|root mapping has no interval rule"
+    "OpaqueMappingStep|root mapping has no interval rule"
+    "Subview|SubviewStep requires PrincetonUniversity/SPECFEMPP#2273"
+    "Tile|TileStep requires PrincetonUniversity/SPECFEMPP#2273"
+    "RankZero|rank zero cannot encode an empty box"
+    "UnknownStep|mapping step has no interval rule")
+set(_interval_case 0)
+foreach(_entry IN LISTS _interval_cases)
+  math(EXPR _interval_case "${_interval_case} + 1")
+  string(REPLACE "|" ";" _entry "${_entry}")
+  list(GET _entry 0 _name)
+  list(GET _entry 1 _diagnostic)
+  specfem_add_layout_compile_case(Intervals${_name} invalid_intervals.cpp
+    INTERVAL_COMPILE_CASE=${_interval_case} "${_diagnostic}"
+    CONTROL layout_interval_compile_control)
+endforeach()
+
+add_library(layout_cute_bridge_compile_control OBJECT EXCLUDE_FROM_ALL
+  "${CMAKE_CURRENT_LIST_DIR}/invalid_cute.cpp")
+target_compile_definitions(layout_cute_bridge_compile_control PRIVATE
+  CUTE_COMPILE_CASE=0)
+target_link_libraries(layout_cute_bridge_compile_control PRIVATE Kokkos::kokkos)
+set_target_properties(layout_cute_bridge_compile_control PROPERTIES UNITY_BUILD OFF)
+
+specfem_add_layout_compile_case(MissingCuteBridge invalid_cute.cpp
+  CUTE_COMPILE_CASE=1 "include specfem/experimental/layout/cute.hpp.*SPECFEM_CUTLASS_ROOT"
+  CONTROL layout_cute_bridge_compile_control)
+specfem_add_layout_compile_case(IncludeCuteWithoutSupport invalid_cute.cpp
+  CUTE_COMPILE_CASE=2 "CuTe support requires a CUDA build with SPECFEM_CUTLASS_ROOT"
+  CONTROL layout_cute_bridge_compile_control)
+
+if(TARGET specfem::cute)
+  add_library(layout_cute_compile_control OBJECT EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/invalid_cute.cpp")
+  target_compile_definitions(layout_cute_compile_control PRIVATE
+    CUTE_COMPILE_CASE=6)
+  target_link_libraries(layout_cute_compile_control PRIVATE Kokkos::kokkos specfem::cute)
+  set_target_properties(layout_cute_compile_control PROPERTIES UNITY_BUILD OFF)
+
+  specfem_add_layout_compile_case(CuteRankZero invalid_cute.cpp
+    CUTE_COMPILE_CASE=3 "layout to_cute: rank zero is unsupported"
+    CONTROL layout_cute_compile_control LIBRARIES specfem::cute)
+  specfem_add_layout_compile_case(CuteEmptyTupleMode invalid_cute.cpp
+    CUTE_COMPILE_CASE=4 "layout to_cute: empty tuple mode is unsupported"
+    CONTROL layout_cute_compile_control LIBRARIES specfem::cute)
+  specfem_add_layout_compile_case(CuteLeafOverflow invalid_cute.cpp
+    CUTE_COMPILE_CASE=5 "layout to_cute: static shape leaf exceeds int range"
+    CONTROL layout_cute_compile_control LIBRARIES specfem::cute)
+endif()

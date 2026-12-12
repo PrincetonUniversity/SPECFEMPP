@@ -199,6 +199,9 @@ include("${CMAKE_SOURCE_DIR}/cmake/trilinos.cmake")
 # cmake/kokkos.cmake: the interface target links SPECFEM++'s Kokkos.
 include("${CMAKE_SOURCE_DIR}/cmake/tensorops.cmake")
 
+# CuTe (optional). MUST be after cmake/kokkos.cmake: it reads Kokkos_ENABLE_CUDA.
+include("${CMAKE_SOURCE_DIR}/cmake/cute.cmake")
+
 if (SPECFEM_ENABLE_SIMD)
     message(STATUS "Enabling SIMD")
     add_compile_definitions(SPECFEM_ENABLE_SIMD)

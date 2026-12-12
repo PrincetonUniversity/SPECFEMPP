@@ -405,6 +405,17 @@ template <std::size_t I, std::size_t K, typename Steps, typename Shape>
 KOKKOS_INLINE_FUNCTION constexpr auto walk_extent(const Steps &steps,
                                                   const Shape &shape);
 
+template <std::size_t K, typename Steps, typename Shape>
+KOKKOS_INLINE_FUNCTION constexpr auto walk_intervals(const Steps &steps,
+                                                     const Shape &shape) {
+  if constexpr (K == TupleTraits<Steps>::rank) {
+    return full_intervals(shape);
+  } else {
+    using Step = tuple_element_t<K, Steps>;
+    return IntervalRule<Step>::template apply<K>(steps, shape);
+  }
+}
+
 // Permute, group and ungroup are bijections between envelopes. Their inverse
 // depends only on the parent shape's type, so the step stores nothing.
 template <typename Operation, typename ParentShape> struct ReorganizationStep {
@@ -428,6 +439,59 @@ template <typename Operation, typename ParentShape> struct ReorganizationStep {
   }
 };
 
+template <typename Operation, typename ParentShape>
+struct IntervalRule<ReorganizationStep<Operation, ParentShape>> {
+  template <std::size_t I, typename Modes>
+  KOKKOS_INLINE_FUNCTION static constexpr auto mode(const Modes &parent) {
+    constexpr auto source =
+        ModeSource<Operation>::template value<I, ParentShape>();
+    if constexpr (source == no_parent_mode) {
+      return FullInterval{};
+    } else {
+      return tuple_get<source>(parent);
+    }
+  }
+
+  // Parent mode J keeps its scalar order when some result mode takes J as its
+  // source. A merged, split or reordered mode has no such result mode, so its
+  // interval must already be the full envelope.
+  template <std::size_t J, std::size_t... I>
+  KOKKOS_INLINE_FUNCTION static constexpr bool kept(std::index_sequence<I...>) {
+    return ((ModeSource<Operation>::template value<I, ParentShape>() == J) ||
+            ...);
+  }
+
+  template <typename Modes, typename Shape, std::size_t... J>
+  KOKKOS_INLINE_FUNCTION static constexpr bool
+  exact(std::index_sequence<J...>) {
+    return ((kept<J>(tuple_indices<Shape>) ||
+             std::is_same_v<tuple_element_t<J, Modes>, FullInterval>) &&
+            ...);
+  }
+
+  template <typename Modes, std::size_t... I>
+  KOKKOS_INLINE_FUNCTION static constexpr auto
+  forward(const Modes &parent, std::index_sequence<I...>) {
+    return tuple_make(mode<I>(parent)...);
+  }
+
+  template <std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Steps &steps,
+                                                     const Shape &shape) {
+    const auto parent =
+        walk_intervals<K + 1>(steps, Operation::backward(ParentShape{}, shape));
+    using Modes = std::remove_cv_t<decltype(parent)>;
+    if constexpr (std::is_same_v<Modes, OpaqueIntervals>) {
+      return parent;
+    } else {
+      static_assert(
+          exact<Modes, Shape>(tuple_indices<Modes>),
+          "layout valid_intervals: reorganization touches a bounded mode");
+      return forward(parent, tuple_indices<Shape>);
+    }
+  }
+};
+
 // Root steps check the root level and map nothing further.
 template <typename Bounds> struct LogicalBoundsStep {
   Bounds bounds;
@@ -441,6 +505,20 @@ template <typename Bounds> struct LogicalBoundsStep {
   KOKKOS_INLINE_FUNCTION constexpr auto extent(const Steps &,
                                                const Shape &) const {
     return tuple_get<I>(bounds);
+  }
+};
+
+template <typename Bounds> struct IntervalRule<LogicalBoundsStep<Bounds>> {
+  template <std::size_t... I>
+  KOKKOS_INLINE_FUNCTION static constexpr auto
+  bounded(const Bounds &bounds, std::index_sequence<I...>) {
+    return tuple_make(RuntimeInterval{ 0, integer(tuple_get<I>(bounds)) }...);
+  }
+
+  template <std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Steps &steps,
+                                                     const Shape &) {
+    return bounded(tuple_get<K>(steps).bounds, tuple_indices<Shape>);
   }
 };
 
@@ -458,6 +536,14 @@ template <typename Root> struct MappingStep {
   KOKKOS_INLINE_FUNCTION constexpr auto extent(const Steps &,
                                                const Shape &) const {
     return mapping_extent<I>(root);
+  }
+};
+
+template <typename Root> struct IntervalRule<MappingStep<Root>> {
+  template <std::size_t K, typename Steps, typename Shape>
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Steps &steps,
+                                                     const Shape &) {
+    return IntervalRule<Root>::apply(tuple_get<K>(steps).root);
   }
 };
 
@@ -605,6 +691,15 @@ struct DerivedAccess {
   KOKKOS_INLINE_FUNCTION static constexpr const Steps &
   steps(const DerivedMapping<Descriptor, Steps, State, Kind> &mapping) {
     return mapping.steps_;
+  }
+};
+
+template <typename Descriptor, typename Steps, SpanState State, typename Kind>
+struct IntervalRule<DerivedMapping<Descriptor, Steps, State, Kind>> {
+  using Mapping = DerivedMapping<Descriptor, Steps, State, Kind>;
+
+  KOKKOS_INLINE_FUNCTION static constexpr auto apply(const Mapping &mapping) {
+    return walk_intervals<0>(DerivedAccess::steps(mapping), mapping.shape());
   }
 };
 
