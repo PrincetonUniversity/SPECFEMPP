@@ -9,7 +9,6 @@
 #include "specfem/program/abort.hpp"
 #include "specfem/tag_dispatch.hpp"
 #include <Kokkos_Core.hpp>
-#include <algorithm>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -33,8 +32,7 @@ namespace specfem::assembly::element_types_impl {
  * @tparam AttenuationSet Set of valid attenuation tags.
  *
  * The gravity tag (from `ElementSets::gravity_set`) is uniform within each
- * medium, so it is indexed only together with the medium. Ranges for full
- * element combinations plus gravity are the intersection of the two stores.
+ * medium, so it is indexed only together with the medium.
  */
 template <typename ElementSets> struct element_types_base {
 public:
@@ -691,61 +689,6 @@ public:
       const specfem::element::mpi_tag mpi_tag) const {
     return elements_by_element.get(medium_tag, property_tag, attenuation_tag,
                                    boundary_tag, mpi_tag);
-  }
-
-  /**
-   * @brief Element index range matching the given element type, MPI
-   * partition classification and gravity approximation.
-   *
-   * Intersection of the element-type range with the (medium, gravity) range;
-   * both are contiguous, so the result is too.
-   *
-   * @param medium_tag      Medium to query.
-   * @param property_tag    Material property to query.
-   * @param attenuation_tag Attenuation model to query.
-   * @param boundary_tag    Boundary condition to query.
-   * @param mpi_tag         MPI partition classification (inner or outer).
-   * @param gravity_tag     Gravity approximation to query.
-   * @return Contiguous half-open range [start, end) of spectral-element
-   * indices; empty if no element matches.
-   */
-  IndexRangeView
-  get_elements_on_host(const specfem::element::medium_tag medium_tag,
-                       const specfem::element::property_tag property_tag,
-                       const specfem::element::attenuation_tag attenuation_tag,
-                       const specfem::element::boundary_tag boundary_tag,
-                       const specfem::element::mpi_tag mpi_tag,
-                       const specfem::element::gravity_tag gravity_tag) const {
-    const auto element = get_elements_on_host(
-        medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag);
-    const auto gravity = get_elements_on_host(medium_tag, gravity_tag);
-    const int start = std::max(element.begin_index(), gravity.begin_index());
-    const int end = std::min(element.end_index(), gravity.end_index());
-    return (start < end) ? IndexRangeView{ start, end }
-                         : IndexRangeView{ 0, 0 };
-  }
-
-  /**
-   * @brief Element index range matching the given element type, MPI
-   * partition classification and gravity approximation (device-callable).
-   * @param medium_tag      Medium to query.
-   * @param property_tag    Material property to query.
-   * @param attenuation_tag Attenuation model to query.
-   * @param boundary_tag    Boundary condition to query.
-   * @param mpi_tag         MPI partition classification (inner or outer).
-   * @param gravity_tag     Gravity approximation to query.
-   * @return Contiguous half-open range [start, end) of spectral-element
-   * indices; empty if no element matches.
-   */
-  IndexRangeView get_elements_on_device(
-      const specfem::element::medium_tag medium_tag,
-      const specfem::element::property_tag property_tag,
-      const specfem::element::attenuation_tag attenuation_tag,
-      const specfem::element::boundary_tag boundary_tag,
-      const specfem::element::mpi_tag mpi_tag,
-      const specfem::element::gravity_tag gravity_tag) const {
-    return get_elements_on_host(medium_tag, property_tag, attenuation_tag,
-                                boundary_tag, mpi_tag, gravity_tag);
   }
 
   // ── Per-element tag accessors ────────────────────────────────────────────

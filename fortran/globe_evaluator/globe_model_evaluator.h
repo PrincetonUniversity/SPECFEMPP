@@ -111,12 +111,15 @@ int globe_evaluator_gravity_tables(int capacity, double *range_max,
                                    double *minus_deriv_gravity, double *density,
                                    double *minus_rho_g_over_kappa_fluid);
 
-/* Same tables, plus boundary accelerations and outer-core densities in catalog units. */
+/*
+ * Same tables, plus boundary accelerations and outer-core densities in catalog
+ * units, and the ICB and CMB radii (m) of the profile that fills `density`.
+ */
 int globe_evaluator_gravity_tables_extended(
     int capacity, double *range_max, double *minus_g_cmb, double *minus_g_icb,
-    double *rho_top_oc, double *rho_bottom_oc, double *minus_gravity,
-    double *minus_deriv_gravity, double *density,
-    double *minus_rho_g_over_kappa_fluid);
+    double *rho_top_oc, double *rho_bottom_oc, double *density_r_icb,
+    double *density_r_cmb, double *minus_gravity, double *minus_deriv_gravity,
+    double *density, double *minus_rho_g_over_kappa_fluid);
 
 /*
  * Constructs the mesher's non-dimensional ellipticity spline. Arrays must have
