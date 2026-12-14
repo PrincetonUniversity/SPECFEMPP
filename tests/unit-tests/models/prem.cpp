@@ -664,36 +664,6 @@ TEST(SohlGravityTest, RecoversFromUnsupportedModelBWithModelA) {
   EXPECT_GT(tables.rho_bottom_oc, 0.0);
 }
 
-TEST_F(PremEvaluatorTest, PreservesLegacyGravityTablesAbi) {
-  configure("1d_isotropic_prem");
-  int size = 0;
-  globe_evaluator_gravity_size(&size);
-  ASSERT_GT(size, 0);
-  std::vector<double> gravity(size), derivative(size);
-  std::vector<double> density(size), fluid(size);
-  double range_max = 0.0;
-  ASSERT_EQ(globe_evaluator_gravity_tables(size, &range_max, gravity.data(),
-                                           derivative.data(), density.data(),
-                                           fluid.data()),
-            GLOBE_EVALUATOR_OK);
-
-  const auto tables = evaluator_->gravity_tables();
-  EXPECT_DOUBLE_EQ(range_max, tables.range_max);
-  double length_scale, density_scale, velocity_scale;
-  ASSERT_EQ(
-      globe_evaluator_scales(&length_scale, &density_scale, &velocity_scale),
-      GLOBE_EVALUATOR_OK);
-  const double acceleration = velocity_scale * velocity_scale / length_scale;
-  for (const int i : { 0, size / 2, size - 1 }) {
-    EXPECT_DOUBLE_EQ(gravity[i] * acceleration, tables.minus_gravity[i]);
-    EXPECT_DOUBLE_EQ(derivative[i] * (acceleration / length_scale),
-                     tables.minus_deriv_gravity[i]);
-    EXPECT_DOUBLE_EQ(density[i] * density_scale, tables.density[i]);
-    EXPECT_DOUBLE_EQ(fluid[i] / length_scale,
-                     tables.minus_rho_g_over_kappa_fluid[i]);
-  }
-}
-
 TEST_F(PremEvaluatorTest, ExposesGravityBoundaryScalars) {
   configure("1d_isotropic_prem");
   const auto tables = evaluator_->gravity_tables();

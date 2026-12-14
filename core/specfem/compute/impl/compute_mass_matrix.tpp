@@ -26,7 +26,8 @@ void specfem::compute::impl::compute_mass_matrix(
   constexpr auto attenuation_tag = Tags::attenuation_tag;
 
   const auto elements = assembly.element_types.get_elements_on_device(
-      medium_tag, property_tag, attenuation_tag, boundary_tag, Tags::mpi_tag);
+      medium_tag, property_tag, attenuation_tag, boundary_tag, Tags::mpi_tag,
+      Tags::gravity_tag);
 
   // Get number of elements matching the tag combinations
   const int nelements = elements.extent(0);

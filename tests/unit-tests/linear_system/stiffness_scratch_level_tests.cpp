@@ -88,7 +88,7 @@ int launch_on_level(const AssemblyType &assembly, const int scratch_level) {
 
   const auto elements = assembly.element_types.get_elements_on_device(
       Tags::medium_tag, Tags::property_tag, Tags::attenuation_tag,
-      Tags::boundary_tag, Tags::mpi_tag);
+      Tags::boundary_tag, Tags::mpi_tag, specfem::element::gravity_tag::none);
   const int nelements = elements.extent(0);
   if (nelements == 0)
     return 0;

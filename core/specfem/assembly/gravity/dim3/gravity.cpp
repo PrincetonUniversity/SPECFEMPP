@@ -10,14 +10,6 @@
 #include <stdexcept>
 #include <vector>
 
-namespace specfem::assembly::gravity_impl {
-
-template <typename ContainerType, typename ValuesAt>
-void fill_elements(const auto &mesh, ContainerType &container,
-                   const ValuesAt &values_at);
-
-} // namespace specfem::assembly::gravity_impl
-
 void specfem::assembly::gravity_impl::check_smooth_fluid_density(
     const specfem::globe::ModelEvaluator::GravityTables &radial,
     const double planet_radius) {
@@ -54,42 +46,38 @@ void specfem::assembly::gravity_impl::check_smooth_fluid_density(
   }
 }
 
-/**
- * Evaluate @p values_at(position) at every GLL point of the
- * container's elements and store the returned values.
- */
-template <typename ContainerType, typename ValuesAt>
-void specfem::assembly::gravity_impl::fill_elements(const auto &mesh,
-                                                    ContainerType &container,
-                                                    const ValuesAt &values_at) {
+template <specfem::element::dimension_tag DimensionTag,
+          specfem::element::medium_tag MediumTag,
+          specfem::element::gravity_tag GravityTag>
+specfem::assembly::gravity_impl::
+    DomainGravity<DimensionTag, MediumTag, GravityTag>::DomainGravity(
+        const specfem::datatype::ElementIndexRange &elements,
+        const specfem::assembly::mesh<DimensionTag> &mesh,
+        const RadialProfile &profile)
+    : base_type(elements.size(), mesh.element_grid), element_range(elements) {
+  specfem::assembly::gravity_impl::check_profile<MediumTag, GravityTag>(
+      profile);
+
   const auto &grid = mesh.element_grid;
   const auto &coord = mesh.h_coord;
-  const auto &range = container.element_range;
-  using host_policy = Kokkos::RangePolicy<Kokkos::DefaultHostExecutionSpace>;
-  using IndexType =
-      specfem::point::index<specfem::element::dimension_tag::dim3>;
   Kokkos::parallel_for(
-      "specfem::assembly::Gravity::fill_elements", host_policy(0, range.size()),
-      [&](const int ilocal) {
-        const int ispec = range.begin_index() + ilocal;
-        for (int iz = 0; iz < grid.ngllz; ++iz) {
-          for (int iy = 0; iy < grid.nglly; ++iy) {
-            for (int ix = 0; ix < grid.ngllx; ++ix) {
-              const vector_type position{ coord(ispec, iz, iy, ix, 0),
-                                          coord(ispec, iz, iy, ix, 1),
-                                          coord(ispec, iz, iy, ix, 2) };
-              const auto values = values_at(position);
-              container.for_each_on_host(
-                  IndexType(ilocal, iz, iy, ix),
-                  [&](type_real &value, const std::size_t i) {
-                    value = static_cast<type_real>(values[i]);
-                  });
-            }
-          }
-        }
+      "specfem::assembly::gravity_impl::DomainGravity::init_host_values",
+      Kokkos::MDRangePolicy<Kokkos::DefaultHostExecutionSpace, Kokkos::Rank<4>>(
+          { 0, 0, 0, 0 },
+          { elements.size(), grid.ngllz, grid.nglly, grid.ngllx }),
+      [&, this](const int i, const int iz, const int iy, const int ix) {
+        const int ispec = elements(i);
+        const vector_type position{ coord(ispec, iz, iy, ix, 0),
+                                    coord(ispec, iz, iy, ix, 1),
+                                    coord(ispec, iz, iy, ix, 2) };
+        this->store_host_values(
+            specfem::point::index<DimensionTag, false>(i, iz, iy, ix),
+            specfem::assembly::gravity_impl::radial_coefficients<MediumTag,
+                                                                 GravityTag>(
+                profile, position));
       });
   Kokkos::DefaultHostExecutionSpace().fence();
-  container.copy_to_device();
+  this->copy_to_device();
 }
 
 specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
@@ -97,16 +85,12 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
     const specfem::globe::PlanetConstants &planet, const bool ellipticity,
     const specfem::assembly::mesh<dimension> &mesh,
     const specfem::assembly::element_types<dimension> &element_types) {
-  using Medium = specfem::element::medium_tag;
   const auto radial = evaluator.gravity_tables();
   minus_g_cmb = static_cast<type_real>(radial.minus_g_cmb);
   minus_g_icb = static_cast<type_real>(radial.minus_g_icb);
   rho_top_oc = static_cast<type_real>(radial.rho_top_oc);
   rho_bottom_oc = static_cast<type_real>(radial.rho_bottom_oc);
-  if (mesh.nspec == 0) {
-    return;
-  }
-  if (mesh.h_coord.data() == nullptr) {
+  if (mesh.nspec > 0 && mesh.h_coord.data() == nullptr) {
     throw std::runtime_error(
         "Gravity setup requires Cartesian GLL coordinates");
   }
@@ -117,22 +101,8 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
   const gravity_impl::RadialProfile profile{ radial, planet.r_planet(),
                                              ellipticity ? &spline : nullptr };
   containers = { [&]<typename TagsType>() -> ContainerType<TagsType> {
-    constexpr auto medium = TagsType::medium_tag;
-    ContainerType<TagsType> container(
-        element_types.get_elements_on_host(medium, TagsType::gravity_tag),
-        mesh.element_grid);
-    if constexpr (medium == Medium::elastic) {
-      gravity_impl::fill_elements(mesh, container, [&](const auto &position) {
-        return gravity_impl::solid_radial_coefficients(profile, position);
-      });
-    } else {
-      if (container.element_range.size() > 0) {
-        gravity_impl::check_smooth_fluid_density(radial, planet.r_planet());
-      }
-      gravity_impl::fill_elements(mesh, container, [&](const auto &position) {
-        return gravity_impl::fluid_radial_coefficient(profile, position);
-      });
-    }
-    return container;
+    return { element_types.get_elements_on_host(TagsType::medium_tag,
+                                                TagsType::gravity_tag),
+             mesh, profile };
   } };
 }
