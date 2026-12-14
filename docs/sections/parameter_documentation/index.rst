@@ -922,7 +922,7 @@ Parameter definitions
               flags must be ``.false.``. This also runs forward simulations
               without gravity.
             * Databases with ``FULL_GRAVITY = .true.`` are rejected before time
-              stepping. The solver does not compute perturbations to the
+              stepping. The solver does not yet compute perturbations to the
               gravitational potential.
 
             With Cowling gravity the outer-core (acoustic) field keeps the

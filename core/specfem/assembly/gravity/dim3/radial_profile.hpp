@@ -70,14 +70,14 @@ inline vector_type radial_direction(const vector_type &position,
  *
  * @param profile Radial tables.
  * @param position Cartesian position, m.
- * @param radius Norm of @p position, m.
  * @return {b, d}.
  */
 inline std::array<double, 2>
 solid_radial_coefficients(const RadialProfile &profile,
-                          const vector_type &position, double radius) {
+                          const vector_type &position) {
   constexpr double center_threshold_m = 100.0;
   const auto &radial = profile.radial;
+  const double radius = std::hypot(position[0], position[1], position[2]);
   if (radius < center_threshold_m) {
     return { radial.center_density * radial.center_gradient, 0.0 };
   }
@@ -95,13 +95,13 @@ solid_radial_coefficients(const RadialProfile &profile,
  * The fluid gravity vector is the returned value times the position.
  *
  * @param profile Radial tables.
- * @param position Cartesian position, m.
- * @param radius Norm of @p position, m (non-zero in the fluid).
+ * @param position Cartesian position, m (non-zero in the fluid).
  * @return \f$ -\rho g/(\kappa r) \f$, 1/m^2.
  */
 inline std::array<double, 1>
 fluid_radial_coefficient(const RadialProfile &profile,
-                         const vector_type &position, double radius) {
+                         const vector_type &position) {
+  const double radius = std::hypot(position[0], position[1], position[2]);
   const auto direction = radial_direction(position, radius);
   const int sample = profile.table_sample(radius, direction[2]);
   return { profile.radial.minus_rho_g_over_kappa_fluid[sample] / radius };

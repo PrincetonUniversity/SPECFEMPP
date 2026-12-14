@@ -55,7 +55,7 @@ void specfem::assembly::gravity_impl::check_smooth_fluid_density(
 }
 
 /**
- * Evaluate @p values_at(position, radius) at every GLL point of the
+ * Evaluate @p values_at(position) at every GLL point of the
  * container's elements and store the returned values.
  */
 template <typename ContainerType, typename ValuesAt>
@@ -78,8 +78,7 @@ void specfem::assembly::gravity_impl::fill_elements(const auto &mesh,
               const vector_type position{ coord(ispec, iz, iy, ix, 0),
                                           coord(ispec, iz, iy, ix, 1),
                                           coord(ispec, iz, iy, ix, 2) };
-              const auto values = values_at(
-                  position, std::hypot(position[0], position[1], position[2]));
+              const auto values = values_at(position);
               container.for_each_on_host(
                   IndexType(ilocal, iz, iy, ix),
                   [&](type_real &value, const std::size_t i) {
@@ -117,26 +116,22 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
                           : specfem::globe::ModelEvaluator::EllipticitySpline{};
   const gravity_impl::RadialProfile profile{ radial, planet.r_planet(),
                                              ellipticity ? &spline : nullptr };
-  value = { [&]<typename TagsType>() -> ContainerType<TagsType> {
+  containers = { [&]<typename TagsType>() -> ContainerType<TagsType> {
     constexpr auto medium = TagsType::medium_tag;
     ContainerType<TagsType> container(
         element_types.get_elements_on_host(medium, TagsType::gravity_tag),
         mesh.element_grid);
     if constexpr (medium == Medium::elastic) {
-      gravity_impl::fill_elements(
-          mesh, container, [&](const auto &position, const double radius) {
-            return gravity_impl::solid_radial_coefficients(profile, position,
-                                                           radius);
-          });
+      gravity_impl::fill_elements(mesh, container, [&](const auto &position) {
+        return gravity_impl::solid_radial_coefficients(profile, position);
+      });
     } else {
       if (container.element_range.size() > 0) {
         gravity_impl::check_smooth_fluid_density(radial, planet.r_planet());
       }
-      gravity_impl::fill_elements(
-          mesh, container, [&](const auto &position, const double radius) {
-            return gravity_impl::fluid_radial_coefficient(profile, position,
-                                                          radius);
-          });
+      gravity_impl::fill_elements(mesh, container, [&](const auto &position) {
+        return gravity_impl::fluid_radial_coefficient(profile, position);
+      });
     }
     return container;
   } };
