@@ -74,29 +74,27 @@ KOKKOS_INLINE_FUNCTION constexpr bool equal_physical_tree(const A &a,
 // Exact equality of shape, strides, displacement, logical extents, emptiness
 // and physical span.
 template <typename A, typename B>
-KOKKOS_INLINE_FUNCTION constexpr bool
-same_physical_descriptor(const A &first, const B &second) {
-  const auto &a = first.layout();
-  const auto &b = second.layout();
+KOKKOS_INLINE_FUNCTION constexpr bool same_physical_descriptor(const A &a,
+                                                               const B &b) {
   return equal_physical_tree(physical_descriptor(a), physical_descriptor(b)) &&
          a.empty() == b.empty() &&
-         first.required_span_size() == second.required_span_size();
+         a.required_span_size() == b.required_span_size();
 }
 
 template <typename DstView, typename SrcView>
 void require_physical_descriptor([[maybe_unused]] const DstView &destination,
                                  [[maybe_unused]] const SrcView &source) {
 #ifndef NDEBUG
-  require(same_physical_descriptor(destination, source),
+  require(same_physical_descriptor(destination.layout(), source.layout()),
           "layout physical descriptor mismatch");
 #endif
 }
 
-template <typename A, typename B>
-concept SameMappingViews =
-    ViewTraits<A>::is_view && ViewTraits<B>::is_view &&
-    std::is_same_v<std::remove_cv_t<typename A::mapping_type>,
-                   std::remove_cv_t<typename B::mapping_type>>;
+template <typename View, typename Mapping>
+concept ViewWithMapping =
+    ViewTraits<View>::is_view &&
+    std::is_same_v<std::remove_cv_t<typename View::mapping_type>,
+                   std::remove_cv_t<Mapping>>;
 
 // Physical operations write [data, data + span). A native view owns every
 // element in that range only when its span is contiguous. A strided or sliced
@@ -129,6 +127,32 @@ template <typename View> auto physical_storage(const View &view) {
 namespace specfem::experimental::layout {
 
 /**
+ * @brief Check that each view can reuse an offset from the given layout.
+ *
+ * Debug builds abort if shape, strides, displacement, logical extents,
+ * emptiness or physical span differ. Optimized release builds elide the
+ * check. Device callable.
+ *
+ * @tparam Mapping Mapping type that supplies the offset.
+ * @tparam Views One or more view types with the same mapping type.
+ * @param reference_layout Layout used to compute the offset.
+ * @param views Views that reuse the offset.
+ */
+template <typename Mapping, typename... Views>
+  requires(sizeof...(Views) > 0 &&
+           (layout_impl::ViewWithMapping<Views, Mapping> && ...))
+KOKKOS_INLINE_FUNCTION void
+require_layout([[maybe_unused]] const Mapping &reference_layout,
+               [[maybe_unused]] const Views &...views) {
+#ifndef NDEBUG
+  layout_impl::require((layout_impl::same_physical_descriptor(reference_layout,
+                                                              views.layout()) &&
+                        ...),
+                       "layout mismatch at a raw offset site");
+#endif
+}
+
+/**
  * @brief Require two views to have exactly equal layouts before they share a
  * raw offset.
  *
@@ -144,13 +168,13 @@ namespace specfem::experimental::layout {
  * @param second View that reuses the offset.
  */
 template <typename A, typename B>
-  requires layout_impl::SameMappingViews<A, B>
+  requires layout_impl::ViewTraits<A>::is_view &&
+           layout_impl::ViewWithMapping<B, typename A::mapping_type>
 KOKKOS_INLINE_FUNCTION void
 require_same_layout([[maybe_unused]] const A &first,
                     [[maybe_unused]] const B &second) {
 #ifndef NDEBUG
-  layout_impl::require(layout_impl::same_physical_descriptor(first, second),
-                       "layout mismatch at a raw offset site");
+  require_layout(first.layout(), second);
 #endif
 }
 

@@ -558,12 +558,18 @@ template <typename A, typename B>
 concept SameLayoutCheckable =
     requires(const A &a, const B &b) { hl::require_same_layout(a, b); };
 
-// Checks two device roots inside a kernel and writes through a raw offset.
+template <typename Mapping, typename... Views>
+concept LayoutCheckable =
+    requires(const Mapping &mapping, const Views &...views) {
+      hl::require_layout(mapping, views...);
+    };
+
+// Checks device views inside a kernel before writing through a raw offset.
 template <typename View>
 void require_same_layout_on_device(const View &first, const View &second) {
   Kokkos::parallel_for(
       "require_same_layout_device", 1, KOKKOS_LAMBDA(int) {
-        hl::require_same_layout(first, second);
+        hl::require_layout(first.layout(), second, first);
         const std::size_t offset = first.offset(6, 1);
         second.at_offset(offset) = first.at_offset(offset) + 1;
       });
@@ -584,6 +590,7 @@ TEST(PHYSICAL_SUITE, RequireSameLayoutAcceptsEqualLayouts) {
   hl::require_same_layout(host, second);
   const hl::ManagedView<const int, M> read_only(first);
   hl::require_same_layout(read_only, first);
+  hl::require_layout(mapping, host, second, read_only);
   hl::fill(host, 0);
   host(6, 1) = 41;
   hl::deep_copy(first, host);
@@ -595,6 +602,9 @@ TEST(PHYSICAL_SUITE, RequireSameLayoutAcceptsEqualLayouts) {
       int, std::remove_cv_t<decltype(sd::make_domain_layout<64>(7, 2))>>;
   static_assert(!impl::SameLayoutCheckable<Device, Other>);
   static_assert(impl::SameLayoutCheckable<Device, decltype(host)>);
+  static_assert(impl::LayoutCheckable<M, Device, decltype(host)>);
+  static_assert(!impl::LayoutCheckable<M, Device, Other>);
+  static_assert(!impl::LayoutCheckable<M>);
 }
 
 #ifdef SPECFEM_LAYOUT_FORCE_DEBUG
@@ -609,6 +619,8 @@ TEST(PHYSICAL_SUITE, RequireSameLayoutDebug) {
   const V empty;
   hl::require_same_layout(seven, V("copy", seven.layout()));
   EXPECT_DEATH(hl::require_same_layout(seven, six), "layout mismatch");
+  EXPECT_DEATH(hl::require_layout(seven.layout(), seven, six),
+               "layout mismatch");
   EXPECT_DEATH(hl::require_same_layout(seven, wider), "layout mismatch");
   EXPECT_DEATH(hl::require_same_layout(two_tiles, seven), "layout mismatch");
   EXPECT_DEATH(hl::require_same_layout(empty, seven), "layout mismatch");

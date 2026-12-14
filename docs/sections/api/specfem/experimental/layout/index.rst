@@ -598,17 +598,19 @@ only with a compatible mapping, element type and coordinate origin.
 offset, preserving element constness, and taking its address gives the storage
 address that contiguous SIMD loads use. Builds with checks abort when the
 offset is not below ``required_span_size()``. To compute one offset and apply it
-to several fields, call ``require_same_layout(first, other)`` at the site: both
-views must have the same mapping type, which a device view and its host mirror
-do, and builds with checks abort unless shape, strides, displacement, logical
-extents, emptiness and physical span are equal. In release builds it compiles
-to nothing. Both are device callable.
+to several fields, call ``require_layout(reference_layout, views...)`` with the
+layout that supplied the offset. Each view must have the same mapping type as
+the reference layout. Debug builds abort if shape, strides, displacement,
+logical extents, emptiness or physical span differ. To check two views, you can
+also call ``require_same_layout(first, other)``. Both checks are device callable
+and optimized release builds elide them.
 
 .. code-block:: cpp
 
    const std::size_t offset = xix.offset(ispec, iz, ix);
-   hl::require_same_layout(xix, jacobian);
-   const float value = xix.at_offset(offset) * jacobian.at_offset(offset);
+   hl::require_layout(xix.layout(), xiy, xiz);
+   const float sum = xix.at_offset(offset) + xiy.at_offset(offset) +
+                     xiz.at_offset(offset);
 
 Views over Kokkos storage report their allocation ``label()``; borrowed
 raw-pointer views have none.
@@ -717,5 +719,7 @@ pointer in an unmanaged Kokkos view tagged with its actual memory space and use
 .. doxygenfunction:: specfem::experimental::layout::fill
 
 .. doxygenfunction:: specfem::experimental::layout::deep_copy
+
+.. doxygenfunction:: specfem::experimental::layout::require_layout
 
 .. doxygenfunction:: specfem::experimental::layout::require_same_layout

@@ -3,6 +3,7 @@
 #include "specfem/data_access.hpp"
 #include "specfem/datatype/domain_view.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/experimental/layout/physical.hpp"
 #include <Kokkos_Core.hpp>
 #include <type_traits>
 
@@ -40,47 +41,39 @@ KOKKOS_FORCEINLINE_FUNCTION void impl_load(const IndexType &index,
 
   const auto mask = index.template get_mask<simd>();
 
+  const auto &reference_layout = container.xix.layout();
   if constexpr (on_device) {
+    specfem::experimental::layout::require_layout(
+        reference_layout, container.gammax, container.xiz, container.gammaz);
     point.xix() = Kokkos::Experimental::simd_partial_load(
         &container.xix.at_offset(_index), mask, tag_type());
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.gammax);
     point.gammax() = Kokkos::Experimental::simd_partial_load(
         &container.gammax.at_offset(_index), mask, tag_type());
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.xiz);
     point.xiz() = Kokkos::Experimental::simd_partial_load(
         &container.xiz.at_offset(_index), mask, tag_type());
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.gammaz);
     point.gammaz() = Kokkos::Experimental::simd_partial_load(
         &container.gammaz.at_offset(_index), mask, tag_type());
     if constexpr (StoreJacobian) {
-      specfem::experimental::layout::require_same_layout(container.xix,
-                                                         container.jacobian);
+      specfem::experimental::layout::require_layout(reference_layout,
+                                                    container.jacobian);
       point.jacobian() = Kokkos::Experimental::simd_partial_load(
           &container.jacobian.at_offset(_index), mask, tag_type());
     }
   } else {
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_xix);
+    specfem::experimental::layout::require_layout(
+        reference_layout, container.h_xix, container.h_gammax, container.h_xiz,
+        container.h_gammaz);
     point.xix() = Kokkos::Experimental::simd_partial_load(
         &container.h_xix.at_offset(_index), mask, tag_type());
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_gammax);
     point.gammax() = Kokkos::Experimental::simd_partial_load(
         &container.h_gammax.at_offset(_index), mask, tag_type());
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_xiz);
     point.xiz() = Kokkos::Experimental::simd_partial_load(
         &container.h_xiz.at_offset(_index), mask, tag_type());
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_gammaz);
     point.gammaz() = Kokkos::Experimental::simd_partial_load(
         &container.h_gammaz.at_offset(_index), mask, tag_type());
     if constexpr (StoreJacobian) {
-      specfem::experimental::layout::require_same_layout(container.xix,
-                                                         container.h_jacobian);
+      specfem::experimental::layout::require_layout(reference_layout,
+                                                    container.h_jacobian);
       point.jacobian() = Kokkos::Experimental::simd_partial_load(
           &container.h_jacobian.at_offset(_index), mask, tag_type());
     }
@@ -113,38 +106,30 @@ KOKKOS_FORCEINLINE_FUNCTION void impl_load(const IndexType &index,
 
   const std::size_t _index = container.xix.offset(ispec, iz, ix);
 
+  const auto &reference_layout = container.xix.layout();
   if constexpr (on_device) {
+    specfem::experimental::layout::require_layout(
+        reference_layout, container.gammax, container.xiz, container.gammaz);
     point.xix() = container.xix.at_offset(_index);
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.gammax);
     point.gammax() = container.gammax.at_offset(_index);
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.xiz);
     point.xiz() = container.xiz.at_offset(_index);
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.gammaz);
     point.gammaz() = container.gammaz.at_offset(_index);
     if constexpr (StoreJacobian) {
-      specfem::experimental::layout::require_same_layout(container.xix,
-                                                         container.jacobian);
+      specfem::experimental::layout::require_layout(reference_layout,
+                                                    container.jacobian);
       point.jacobian() = container.jacobian.at_offset(_index);
     }
   } else {
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_xix);
+    specfem::experimental::layout::require_layout(
+        reference_layout, container.h_xix, container.h_gammax, container.h_xiz,
+        container.h_gammaz);
     point.xix() = container.h_xix.at_offset(_index);
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_gammax);
     point.gammax() = container.h_gammax.at_offset(_index);
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_xiz);
     point.xiz() = container.h_xiz.at_offset(_index);
-    specfem::experimental::layout::require_same_layout(container.xix,
-                                                       container.h_gammaz);
     point.gammaz() = container.h_gammaz.at_offset(_index);
     if constexpr (StoreJacobian) {
-      specfem::experimental::layout::require_same_layout(container.xix,
-                                                         container.h_jacobian);
+      specfem::experimental::layout::require_layout(reference_layout,
+                                                    container.h_jacobian);
       point.jacobian() = container.h_jacobian.at_offset(_index);
     }
   }
