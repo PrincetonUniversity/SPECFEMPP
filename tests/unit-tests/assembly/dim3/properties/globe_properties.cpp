@@ -1099,6 +1099,34 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
                 types.get_number_of_elements(Medium::acoustic));
   EXPECT_EQ(types.get_number_of_elements(GravityTag::none), 0);
 
+  // The full element ranges split by gravity: all Cowling, none left over.
+  int full_cowling = 0;
+  specfem::tag_dispatch::for_each(
+      DIMENSION_SET(dim3) * MEDIUM_SET(elastic, acoustic) *
+          PROPERTY_SET(isotropic, anisotropic) *
+          ATTENUATION_SET(none, constant_isotropic) *
+          BOUNDARY_SET(none, stacey, acoustic_free_surface,
+                       composite_stacey_dirichlet) *
+          MPI_SET(inner, outer),
+      [&]<typename TagsType>() {
+        const auto element = types.get_elements_on_host(
+            TagsType::medium_tag, TagsType::property_tag,
+            TagsType::attenuation_tag, TagsType::boundary_tag,
+            TagsType::mpi_tag);
+        const auto with_cowling = types.get_elements_on_host(
+            TagsType::medium_tag, TagsType::property_tag,
+            TagsType::attenuation_tag, TagsType::boundary_tag,
+            TagsType::mpi_tag, GravityTag::cowling);
+        const auto with_none = types.get_elements_on_host(
+            TagsType::medium_tag, TagsType::property_tag,
+            TagsType::attenuation_tag, TagsType::boundary_tag,
+            TagsType::mpi_tag, GravityTag::none);
+        EXPECT_EQ(with_cowling.size(), element.size());
+        EXPECT_EQ(with_none.size(), 0);
+        full_cowling += with_cowling.size();
+      });
+  EXPECT_EQ(full_cowling, types.get_number_of_elements(GravityTag::cowling));
+
   // PREM at the CMB (3480 km) and ICB (1221.5 km): inward acceleration
   // in m/s^2 and density on the fluid side in kg/m^3.
   EXPECT_NEAR(assembly.gravity.minus_g_cmb, -10.682, 0.02);
