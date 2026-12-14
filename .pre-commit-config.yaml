@@ -15,7 +15,11 @@ repos:
     hooks:
       - id: clang-format
         types_or: [c++]
-        files: \.(c|cc|cxx|cpp|h|hpp|hxx|tpp)$
+      # pre-commit does not count .tpp as C++.
+      - id: clang-format
+        name: clang-format (.tpp)
+        types_or: [file]
+        files: \.tpp$
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
     rev: v0.9.1
