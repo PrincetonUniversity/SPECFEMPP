@@ -115,13 +115,13 @@ template <> struct Gravity<specfem::element::dimension_tag::dim3> {
   template <specfem::element::medium_tag MediumTag,
             specfem::element::gravity_tag GravityTag>
   KOKKOS_INLINE_FUNCTION constexpr const auto &get_container() const {
-    return value
+    return containers
         .template get<specfem::tags::Tags<dimension, MediumTag, GravityTag>>();
   }
 
   /// @brief Element-wise gravity values per (medium, gravity) combination.
   specfem::tag_dispatch::TypedStorage<ContainerType, decltype(combinations)>
-      value;
+      containers;
 
   /// @brief Signed inward gravity at the CMB, m/s^2 (negative).
   type_real minus_g_cmb = 0;

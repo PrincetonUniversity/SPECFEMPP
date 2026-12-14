@@ -339,7 +339,8 @@ specfem::globe::ModelEvaluator::gravity_tables() const {
   result.minus_rho_g_over_kappa_fluid.resize(size);
   const int status = globe_evaluator_gravity_tables_extended(
       size, &result.range_max, &result.minus_g_cmb, &result.minus_g_icb,
-      &result.rho_top_oc, &result.rho_bottom_oc, result.minus_gravity.data(),
+      &result.rho_top_oc, &result.rho_bottom_oc, &result.density_r_icb,
+      &result.density_r_cmb, result.minus_gravity.data(),
       result.minus_deriv_gravity.data(), result.density.data(),
       result.minus_rho_g_over_kappa_fluid.data());
   if (status == specfem::globe::evaluator_impl::status_unsupported_model) {

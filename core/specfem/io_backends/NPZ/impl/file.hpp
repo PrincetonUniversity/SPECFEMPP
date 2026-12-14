@@ -7,7 +7,10 @@
 #include "group.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/io_backends/NPY/impl/npy_header.hpp"
+#include "specfem/io_backends/impl/value_count.hpp"
 #include <fstream>
+#include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 

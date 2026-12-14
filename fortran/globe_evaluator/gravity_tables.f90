@@ -23,18 +23,22 @@ integer(c_int) function globe_evaluator_gravity_tables( &
   real(c_double), intent(out) :: range_max
   real(c_double), dimension(NRAD_GRAVITY), intent(out) :: minus_gravity, minus_deriv_gravity, density, &
     minus_rho_g_over_kappa_fluid
-  real(c_double) :: minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc
+  real(c_double) :: minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc, density_r_icb, density_r_cmb
 
   status = globe_evaluator_gravity_tables_extended(capacity, range_max, minus_g_cmb, minus_g_icb, &
-      rho_top_oc, rho_bottom_oc, minus_gravity, minus_deriv_gravity, density, minus_rho_g_over_kappa_fluid)
+      rho_top_oc, rho_bottom_oc, density_r_icb, density_r_cmb, &
+      minus_gravity, minus_deriv_gravity, density, minus_rho_g_over_kappa_fluid)
 end function globe_evaluator_gravity_tables
 
 integer(c_int) function globe_evaluator_gravity_tables_extended( &
     capacity, range_max, minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc, &
-    minus_gravity, minus_deriv_gravity, density, &
+    density_r_icb, density_r_cmb, minus_gravity, minus_deriv_gravity, density, &
     minus_rho_g_over_kappa_fluid) result(status) bind(C, name="globe_evaluator_gravity_tables_extended")
   use iso_c_binding, only: c_int, c_double
-  use constants, only: NR_DENSITY, NRAD_GRAVITY, REFERENCE_MODEL_SOHL_B
+  use constants, only: NR_DENSITY, NRAD_GRAVITY, REFERENCE_MODEL_SOHL_B, USE_OLD_VERSION_FORMAT
+  use model_prem_par, only: PREM_RICB, PREM_RICB_OLD, PREM_RCMB
+  use model_sohl_par, only: SOHL_RICB
+  use model_vpremoon_par, only: VPREMOON_RICB, VPREMOON_RCMB
   use shared_parameters, only: PLANET_TYPE, IPLANET_EARTH, IPLANET_MARS, IPLANET_MOON, &
     REFERENCE_1D_MODEL, R_PLANET, R_PLANET_KM, TOPO_MAXIMUM, RICB, RCMB, &
     RHO_TOP_OC_PARAM => RHO_TOP_OC, RHO_BOTTOM_OC_PARAM => RHO_BOTTOM_OC
@@ -45,18 +49,23 @@ integer(c_int) function globe_evaluator_gravity_tables_extended( &
 
   integer(c_int), value, intent(in) :: capacity
   real(c_double), intent(out) :: range_max, minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc
+  real(c_double), intent(out) :: density_r_icb, density_r_cmb
   real(c_double), dimension(NRAD_GRAVITY), intent(out) :: minus_gravity, minus_deriv_gravity, density, &
     minus_rho_g_over_kappa_fluid
 
   integer :: nspl, i, idummy, lower, upper
   double precision :: radii(NR_DENSITY), gravity(NR_DENSITY), gravity2(NR_DENSITY)
   double precision :: radius, g, g_cmb, g_icb, rho, drhodr, vp, vs, qkappa, qmu, lower_km, upper_km, radius_km
+  double precision :: sohl_rmoho, sohl_r80, sohl_r220, sohl_r400, sohl_r600, sohl_r670, sohl_r771, &
+    sohl_rtopddoubleprime, sohl_rcmb
 
   range_max = 0.d0
   minus_g_cmb = 0.d0
   minus_g_icb = 0.d0
   rho_top_oc = 0.d0
   rho_bottom_oc = 0.d0
+  density_r_icb = 0.d0
+  density_r_cmb = 0.d0
   status = GLOBE_EVALUATOR_NOT_INITIALIZED
   if (.not. is_initialized) return
   status = GLOBE_EVALUATOR_BAD_ARGUMENT
@@ -117,6 +126,23 @@ integer(c_int) function globe_evaluator_gravity_tables_extended( &
   minus_g_icb = -g_icb
   rho_top_oc = RHO_TOP_OC_PARAM
   rho_bottom_oc = RHO_BOTTOM_OC_PARAM
+
+  ! The density table follows the planet's gravity reference profile, whose
+  ! core boundaries can differ from the selected model's RICB and RCMB.
+  select case (PLANET_TYPE)
+  case (IPLANET_EARTH)
+    density_r_icb = PREM_RICB
+    if (USE_OLD_VERSION_FORMAT) density_r_icb = PREM_RICB_OLD
+    density_r_cmb = PREM_RCMB
+  case (IPLANET_MARS)
+    call get_model_Sohl_radii(sohl_rmoho, sohl_r80, sohl_r220, sohl_r400, sohl_r600, sohl_r670, &
+                              sohl_r771, sohl_rtopddoubleprime, sohl_rcmb)
+    density_r_icb = SOHL_RICB
+    density_r_cmb = sohl_rcmb
+  case (IPLANET_MOON)
+    density_r_icb = VPREMOON_RICB
+    density_r_cmb = VPREMOON_RCMB
+  end select
 
   status = GLOBE_EVALUATOR_OK
 end function globe_evaluator_gravity_tables_extended

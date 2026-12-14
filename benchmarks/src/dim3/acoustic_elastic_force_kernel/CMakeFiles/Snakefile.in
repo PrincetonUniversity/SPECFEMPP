@@ -1,0 +1,179 @@
+SPECFEM_BIN = "@CMAKE_BINARY_DIR@/bin/specfem 3d"
+MESHFEM_BIN = "@CMAKE_BINARY_DIR@/bin/xmeshfem3D"
+BENCHMARK_DIR = "@CURRENT_BENCHMARK_BUILD_DIR@"
+
+TRACE = "TEST.F.S3.HXP"
+
+# Measurement window (s, on the trace's time axis) around the main direct
+# pressure pulse, and the cosine-taper fraction at each end of the window.
+WINDOW_START = 0.2
+WINDOW_END = 3.4
+TAPER = 0.2
+
+
+rule all:
+    input:
+        kernel_plot=BENCHMARK_DIR + "/OUTPUT_FILES/kernels.png",
+        reconstruction_plot=BENCHMARK_DIR + "/OUTPUT_FILES/reconstruction.png",
+        adjoint_source_plot=BENCHMARK_DIR + "/OUTPUT_FILES/adjoint_source.png",
+        interface_table=BENCHMARK_DIR + "/OUTPUT_FILES/interface_table.txt",
+    localrule: True
+
+
+rule generate_mesh:
+    input:
+        BENCHMARK_DIR + "/DATA/meshfem3D_files/Mesh_Par_file",
+    output:
+        database=BENCHMARK_DIR + "/OUTPUT_FILES/DATABASES/Database.bin",
+        output_meshfem3D=BENCHMARK_DIR + "/OUTPUT_FILES/output_meshfem3D.txt",
+    localrule: True
+    shell:
+        """
+            mkdir -p {BENCHMARK_DIR}/OUTPUT_FILES/DATABASES
+            {MESHFEM_BIN} -p {input}
+        """
+
+
+rule forward_simulation:
+    input:
+        database=rules.generate_mesh.output.database,
+        stations=BENCHMARK_DIR + "/DATA/STATIONS",
+        source=BENCHMARK_DIR + "/source.yaml",
+        config=BENCHMARK_DIR + "/forward_config.yaml",
+    output:
+        seismogram=BENCHMARK_DIR + "/OUTPUT_FILES/results/" + TRACE + ".semp",
+        log=BENCHMARK_DIR + "/OUTPUT_FILES/output_forward.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=30,
+    params:
+        KOKKOS_TOOLS_LIBS="",
+    shell:
+        """
+            export KOKKOS_TOOLS_LIBS={params.KOKKOS_TOOLS_LIBS}
+            mkdir -p {BENCHMARK_DIR}/OUTPUT_FILES/results
+            mkdir -p {BENCHMARK_DIR}/OUTPUT_FILES/ForwardWavefield
+            echo "Hostname: $(hostname)" > {output.log}
+            {SPECFEM_BIN} -p {input.config} >> {output.log}
+        """
+
+
+rule compute_adjoint_sources:
+    input:
+        seismogram=rules.forward_simulation.output.seismogram,
+    output:
+        adjoint_source=BENCHMARK_DIR + "/adjoint_sources/" + TRACE + ".adj",
+    localrule: True
+    shell:
+        """
+            mkdir -p {BENCHMARK_DIR}/adjoint_sources
+            uv run python {BENCHMARK_DIR}/compute_adjoint_sources.py \
+                {BENCHMARK_DIR}/OUTPUT_FILES/results \
+                {BENCHMARK_DIR}/adjoint_sources \
+                {TRACE}.semp \
+                {BENCHMARK_DIR}/source.yaml \
+                --window {WINDOW_START} {WINDOW_END} --taper {TAPER}
+        """
+
+
+rule adjoint_simulation:
+    input:
+        database=rules.generate_mesh.output.database,
+        forward_log=rules.forward_simulation.output.log,
+        stations=BENCHMARK_DIR + "/DATA/STATIONS",
+        source=BENCHMARK_DIR + "/source.yaml",
+        adjoint_source_config=BENCHMARK_DIR + "/adjoint_source.yaml",
+        config=BENCHMARK_DIR + "/adjoint_config.yaml",
+        adjoint_source=rules.compute_adjoint_sources.output.adjoint_source,
+    output:
+        backward_seismogram=BENCHMARK_DIR + "/OUTPUT_FILES/results_backward/" + TRACE + ".semp",
+        log=BENCHMARK_DIR + "/OUTPUT_FILES/output_adjoint.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=30,
+    params:
+        KOKKOS_TOOLS_LIBS="",
+    shell:
+        """
+            export KOKKOS_TOOLS_LIBS={params.KOKKOS_TOOLS_LIBS}
+            mkdir -p {BENCHMARK_DIR}/OUTPUT_FILES/kernels
+            mkdir -p {BENCHMARK_DIR}/OUTPUT_FILES/results_backward
+            echo "Hostname: $(hostname)" > {output.log}
+            {SPECFEM_BIN} -p {input.config} >> {output.log}
+        """
+
+
+rule plot_kernels:
+    input:
+        log=rules.adjoint_simulation.output.log,
+    output:
+        kernel_plot=rules.all.input.kernel_plot,
+    localrule: True
+    shell:
+        """
+            uv run python {BENCHMARK_DIR}/plot_kernels.py \
+                {BENCHMARK_DIR}/OUTPUT_FILES/kernels \
+                {BENCHMARK_DIR} \
+                {output.kernel_plot}
+        """
+
+
+rule interface_table:
+    input:
+        log=rules.adjoint_simulation.output.log,
+    output:
+        interface_table=rules.all.input.interface_table,
+    localrule: True
+    shell:
+        """
+            uv run python {BENCHMARK_DIR}/interface_table.py \
+                {BENCHMARK_DIR}/OUTPUT_FILES/kernels \
+                {BENCHMARK_DIR} \
+                {output.interface_table}
+        """
+
+
+rule plot_reconstruction:
+    input:
+        forward_seismogram=rules.forward_simulation.output.seismogram,
+        backward_seismogram=rules.adjoint_simulation.output.backward_seismogram,
+    output:
+        reconstruction_plot=rules.all.input.reconstruction_plot,
+    localrule: True
+    shell:
+        """
+            uv run python {BENCHMARK_DIR}/plot_reconstruction.py \
+                {input.forward_seismogram} \
+                {input.backward_seismogram} \
+                {output.reconstruction_plot}
+        """
+
+
+rule plot_adjoint_source:
+    input:
+        forward_seismogram=rules.forward_simulation.output.seismogram,
+        adjoint_source=rules.compute_adjoint_sources.output.adjoint_source,
+    output:
+        adjoint_source_plot=rules.all.input.adjoint_source_plot,
+    localrule: True
+    shell:
+        """
+            uv run python {BENCHMARK_DIR}/plot_adjoint_source.py \
+                {input.forward_seismogram} \
+                {input.adjoint_source} \
+                {output.adjoint_source_plot} \
+                {BENCHMARK_DIR}/source.yaml \
+                --window {WINDOW_START} {WINDOW_END} --taper {TAPER}
+        """
+
+
+rule clean:
+    localrule: True
+    shell:
+        """
+            rm -rf {BENCHMARK_DIR}/OUTPUT_FILES {BENCHMARK_DIR}/adjoint_sources
+        """

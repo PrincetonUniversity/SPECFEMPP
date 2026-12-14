@@ -1,9 +1,11 @@
+#include "specfem/element_coupling.hpp"
 #include "specfem/medium_physics.hpp"
 #include "specfem/point.hpp"
 #include <Kokkos_Core.hpp>
 #include <gtest/gtest.h>
 
 #include <string>
+#include <type_traits>
 
 struct ElasticAcousticTestParams {
   type_real edge_factor;
@@ -39,13 +41,13 @@ TEST_P(ElasticAcousticCouplingTest, CouplingCalculation) {
   // Create coupled field (acceleration from elastic medium)
   specfem::point::acceleration<
       specfem::tags::Tags<specfem::element::dimension_tag::dim2,
-                          specfem::element::medium_tag::acoustic, false> >
+                          specfem::element::medium_tag::acoustic, false>>
       coupled_field;
   coupled_field(0) = params.acceleration;
 
   specfem::point::acceleration<
       specfem::tags::Tags<specfem::element::dimension_tag::dim2,
-                          specfem::element::medium_tag::elastic_psv, false> >
+                          specfem::element::medium_tag::elastic_psv, false>>
       self_field;
 
   // Perform coupling computation
@@ -110,5 +112,103 @@ INSTANTIATE_TEST_SUITE_P(
                                           // * 2.0 ≈ 1.414)
             1e-6, // tolerance (relaxed for floating point precision)
             "DiagonalNormalTest" }),
+    [](const ::testing::TestParamInfo<ElasticAcousticTestParams> &info)
+        -> std::string { return info.param.name; });
+
+namespace elastic_acoustic_coupling_test {
+
+using Attributes = specfem::element_coupling::attributes<
+    specfem::element::dimension_tag::dim2,
+    specfem::element_coupling::interface_tag::elastic_acoustic>;
+using AcousticTags =
+    specfem::tags::Tags<specfem::element::dimension_tag::dim2,
+                        specfem::element::medium_tag::acoustic, false>;
+constexpr auto weakly_conforming =
+    specfem::element_connections::type::weakly_conforming;
+
+// The solid reads the second derivative of the potential, except for the
+// adjoint field, which reads the adjoint potential.
+static_assert(
+    Attributes::coupled_data_class(specfem::simulation::field_type::forward) ==
+    specfem::data_access::DataClassType::acceleration);
+static_assert(
+    Attributes::coupled_data_class(specfem::simulation::field_type::backward) ==
+    specfem::data_access::DataClassType::acceleration);
+static_assert(
+    Attributes::coupled_data_class(specfem::simulation::field_type::buffer) ==
+    specfem::data_access::DataClassType::acceleration);
+static_assert(
+    Attributes::coupled_data_class(specfem::simulation::field_type::adjoint) ==
+    specfem::data_access::DataClassType::displacement);
+static_assert(std::is_same_v<
+              Attributes::coupled_field_t<
+                  weakly_conforming, specfem::simulation::field_type::forward>,
+              specfem::point::acceleration<AcousticTags>>);
+static_assert(std::is_same_v<
+              Attributes::coupled_field_t<
+                  weakly_conforming, specfem::simulation::field_type::backward>,
+              specfem::point::acceleration<AcousticTags>>);
+static_assert(std::is_same_v<
+              Attributes::coupled_field_t<
+                  weakly_conforming, specfem::simulation::field_type::adjoint>,
+              specfem::point::displacement<AcousticTags>>);
+
+} // namespace elastic_acoustic_coupling_test
+
+class ElasticAcousticAdjointCouplingTest
+    : public ::testing::TestWithParam<ElasticAcousticTestParams> {};
+
+// Adjoint field: the coupled value is the adjoint potential, and the term
+// changes sign, a = -factor * n * potential.
+TEST_P(ElasticAcousticAdjointCouplingTest, CouplingCalculation) {
+  const auto &params = GetParam();
+
+  specfem::point::conforming_interface<
+      specfem::element::dimension_tag::dim2,
+      specfem::element_coupling::interface_tag::elastic_acoustic,
+      specfem::element::boundary_tag::none>
+      interface_data(params.edge_factor,
+                     { params.normal[0], params.normal[1] });
+
+  specfem::point::displacement<
+      specfem::tags::Tags<specfem::element::dimension_tag::dim2,
+                          specfem::element::medium_tag::acoustic, false>>
+      coupled_field;
+  coupled_field(0) = params.acceleration;
+
+  specfem::point::acceleration<
+      specfem::tags::Tags<specfem::element::dimension_tag::dim2,
+                          specfem::element::medium_tag::elastic_psv, false>>
+      self_field;
+
+  specfem::medium_physics::compute_coupling(interface_data, coupled_field,
+                                            self_field);
+
+  EXPECT_NEAR(self_field(0), params.expected_result[0], params.tolerance);
+  EXPECT_NEAR(self_field(1), params.expected_result[1], params.tolerance);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ElasticAcousticAdjointVariations, ElasticAcousticAdjointCouplingTest,
+    ::testing::Values(ElasticAcousticTestParams{ 1.5,          // edge_factor
+                                                 { 0.8, 0.6 }, // normal
+                                                 2.0, // adjoint potential
+                                                 { -2.4, -1.8 }, // -1.5 * n
+                                                                 // * 2.0
+                                                 1e-6,
+                                                 "BasicCouplingCalculation" },
+                      ElasticAcousticTestParams{ -2.0,          // edge_factor
+                                                 { -0.8, 0.6 }, // normal
+                                                 -1.5, // adjoint potential
+                                                 { 2.4, -1.8 }, // 2.0 * n *
+                                                                // (-1.5)
+                                                 1e-6,
+                                                 "NegativeValuesTest" },
+                      ElasticAcousticTestParams{ 2.5,          // edge_factor
+                                                 { 0.6, 0.8 }, // normal
+                                                 0.0, // adjoint potential
+                                                 { 0.0, 0.0 },
+                                                 1e-12,
+                                                 "ZeroPotentialTest" }),
     [](const ::testing::TestParamInfo<ElasticAcousticTestParams> &info)
         -> std::string { return info.param.name; });
