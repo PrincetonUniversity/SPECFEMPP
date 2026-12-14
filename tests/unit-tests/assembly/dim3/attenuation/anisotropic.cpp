@@ -34,6 +34,7 @@ static_assert(
     !Attenuation::has_attenuation<Medium::acoustic, Property::isotropic>());
 
 struct ZeroGradientPack {
+  static constexpr bool has_dv = true;
   template <typename Tags>
   KOKKOS_INLINE_FUNCTION specfem::point::field_derivatives<Tags>
   get_du() const {
@@ -317,11 +318,15 @@ TEST(AnisotropicAttenuation, GlobeGllModelShiftAndPhysicalModelRecovery) {
 
   // Exercise the actual stress/memory update: the point type is shared with
   // isotropic media, but must load/store this anisotropic container's state.
+  // With zero strain, R_k = alpha R_{k-1} and the stress uses R_k.
   specfem::experimental::layout::fill(att.memory_variable_Rxx, 1.0);
   const auto h_result = test::run_anisotropic_attenuation_update(
       assembly.attenuation, att.element_range(0));
-  EXPECT_NEAR(h_result(0), -specfem::constants::N_SLS, 0.);
-  EXPECT_NEAR(h_result(1), specfem::constants::N_SLS, 0.);
+  double alpha_sum = 0;
+  for (int j = 0; j < specfem::constants::N_SLS; ++j)
+    alpha_sum += assembly.attenuation.alpha_rk(j);
+  EXPECT_NEAR(h_result(0), -alpha_sum, 1.e-6);
+  EXPECT_NEAR(h_result(1), alpha_sum, 1.e-6);
   specfem::experimental::layout::deep_copy(att.h_memory_variable_Rxx,
                                            att.memory_variable_Rxx);
   EXPECT_NEAR(att.h_memory_variable_Rxx(0, 0, 0, 0, 0),
