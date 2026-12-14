@@ -77,35 +77,73 @@ KOKKOS_INLINE_FUNCTION void impl_add_relaxation_to_stress(
 }
 
 // ---------------------------------------------------------------------------
+// impl_assign_strain
+// ---------------------------------------------------------------------------
+
+/**
+ * @brief Store the symmetrised strain of a displacement gradient in the
+ *        strain slots of the point attenuation state.
+ *
+ * Stores \f$ \epsilon_{xx}, \epsilon_{zz} \f$ and
+ * \f$ \epsilon_{xz} = \tfrac{1}{2}(\partial_z u_x + \partial_x u_z) \f$.
+ *
+ * @tparam Tags Element tags (dim2, elastic_psv, isotropic, constant_isotropic)
+ * @param point_attenuation Attenuation state; only epsilon_* is written
+ * @param displacement_gradient Gradient whose strain is stored
+ */
+template <typename Tags, enable_if_dim2_psv_att<Tags> = 0>
+KOKKOS_INLINE_FUNCTION void impl_assign_strain(
+    specfem::point::attenuation<
+        specfem::element::dimension_tag::dim2,
+        specfem::element::medium_tag::elastic_psv,
+        specfem::element::attenuation_tag::constant_isotropic, Tags::using_simd>
+        &point_attenuation,
+    const specfem::point::field_derivatives<Tags> &displacement_gradient) {
+  point_attenuation.epsilon_xx = displacement_gradient.du(0, 0);
+  point_attenuation.epsilon_zz = displacement_gradient.du(1, 1);
+  point_attenuation.epsilon_xz =
+      static_cast<type_real>(0.5) *
+      (displacement_gradient.du(0, 1) + displacement_gradient.du(1, 0));
+}
+
+// ---------------------------------------------------------------------------
 // impl_integrate_memory_variables
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Advance SLS memory variables by one RK step for 2D elastic P-SV
- *        isotropic media.
+ * @brief Advance the SLS memory variables to the current step for 2D elastic
+ *        P-SV isotropic media.
  *
  * Implements Savage et al. (2010) BSSA eqs. 8-11:
- *   R[j] = alpha[j]*R[j] + rate[j] * (beta[j]*Sn + gamma[j]*Snp1)
+ * \f[ R_k[j] = \alpha[j] R_{k-1}[j]
+ *     + \mathrm{rate}[j] (\beta[j] S_{k-1} + \gamma[j] S_k) \f]
+ * with \f$ S_k = \epsilon(u_k) \f$ the strain of the displacement gradient.
+ * The previous strain \f$ S_{k-1} \f$ comes from the gradient pack type:
+ * - without a velocity gradient it is read from point_attenuation.epsilon_*;
+ * - with a velocity gradient it is
+ *   \f$ \epsilon(u_k - \Delta t\, v) = S_k - \Delta t\, \epsilon(v) \f$,
+ *   where \f$ v \f$ satisfies \f$ u_k = u_{k-1} + \Delta t\, v \f$, and the
+ *   stored strain is not read.
  *
- * Sn (previous symmetrised strain) is read from point_attenuation.epsilon_*.
- * Snp1 is computed internally as du + deltat*dv and written back to
- * point_attenuation.epsilon_* for the next time step.
+ * In both cases \f$ S_k \f$ is written to point_attenuation.epsilon_*.
  *
- * @tparam Tags Element tags
+ * @tparam Tags Element tags (dim2, elastic_psv, isotropic, constant_isotropic)
+ * @tparam GradientPackType specfem::point::GradientPack; `has_dv` selects the
+ *         previous-strain source
  * @param point_attenuation Attenuation state; R and epsilon updated in-place
- * @param du   Displacement gradient (current step, from gradient pack)
- * @param dv   Velocity gradient (current step, from gradient pack)
+ * @param gradient_pack Displacement gradient and, if present, the velocity
+ *        gradient
  * @param deltat Time step size
  */
-template <typename Tags, enable_if_dim2_psv_att<Tags> = 0>
+template <typename Tags, typename GradientPackType,
+          enable_if_dim2_psv_att<Tags> = 0>
 KOKKOS_INLINE_FUNCTION void impl_integrate_memory_variables(
     specfem::point::attenuation<
         specfem::element::dimension_tag::dim2,
         specfem::element::medium_tag::elastic_psv,
         specfem::element::attenuation_tag::constant_isotropic, Tags::using_simd>
         &point_attenuation,
-    const specfem::point::field_derivatives<Tags> &du,
-    const specfem::point::field_derivatives<Tags> &dv, const type_real deltat) {
+    const GradientPackType &gradient_pack, const type_real deltat) {
 
   using datatype =
       typename specfem::datatype::simd<type_real, Tags::using_simd>::datatype;
@@ -114,29 +152,32 @@ KOKKOS_INLINE_FUNCTION void impl_integrate_memory_variables(
   constexpr type_real one_third =
       static_cast<type_real>(1) / static_cast<type_real>(3);
 
-  // Read Sn from stored strain fields
-  const datatype epsilon_xx_Sn = point_attenuation.epsilon_xx;
-  const datatype epsilon_zz_Sn = point_attenuation.epsilon_zz;
-  const datatype epsilon_xz_Sn = point_attenuation.epsilon_xz;
+  const auto displacement_gradient = gradient_pack.template get_du<Tags>();
 
-  // Compute Snp1 from Taylor-predicted displacement gradient
-  const auto du_att = du + deltat * dv;
-  const datatype epsilon_xx_Snp1 = du_att.du(0, 0);
-  const datatype epsilon_zz_Snp1 = du_att.du(1, 1);
-  const datatype epsilon_xz_Snp1 =
-      static_cast<type_real>(0.5) * (du_att.du(0, 1) + du_att.du(1, 0));
+  // The strain slots hold S_{k-1}: as stored, or rebuilt as eps(u_k - dt v)
+  if constexpr (GradientPackType::has_dv) {
+    impl_assign_strain<Tags>(point_attenuation,
+                             displacement_gradient +
+                                 (-deltat) *
+                                     gradient_pack.template get_dv<Tags>());
+  }
+  const datatype epsilon_xx_previous = point_attenuation.epsilon_xx;
+  const datatype epsilon_zz_previous = point_attenuation.epsilon_zz;
+  const datatype epsilon_xz_previous = point_attenuation.epsilon_xz;
 
-  // Traces (volumetric: used for Rkappa)
-  const datatype trace_Sn = epsilon_xx_Sn + epsilon_zz_Sn;
-  const datatype trace_Snp1 = epsilon_xx_Snp1 + epsilon_zz_Snp1;
+  impl_assign_strain<Tags>(point_attenuation, displacement_gradient);
+  const datatype epsilon_xx_current = point_attenuation.epsilon_xx;
+  const datatype epsilon_zz_current = point_attenuation.epsilon_zz;
+  const datatype epsilon_xz_current = point_attenuation.epsilon_xz;
 
-  // Deviatoric diagonals (plane-strain: subtract trace/3, 3D convention)
-  const datatype epsilondev_xx_Sn = epsilon_xx_Sn - one_third * trace_Sn;
-  const datatype epsilondev_xx_Snp1 = epsilon_xx_Snp1 - one_third * trace_Snp1;
+  const datatype trace_previous = epsilon_xx_previous + epsilon_zz_previous;
+  const datatype trace_current = epsilon_xx_current + epsilon_zz_current;
 
-  // Off-diagonal: already symmetrised
-  const datatype &epsilondev_xz_Sn = epsilon_xz_Sn;
-  const datatype &epsilondev_xz_Snp1 = epsilon_xz_Snp1;
+  // Plane strain: the deviator subtracts trace/3, as in 3D
+  const datatype epsilondev_xx_previous =
+      epsilon_xx_previous - one_third * trace_previous;
+  const datatype epsilondev_xx_current =
+      epsilon_xx_current - one_third * trace_current;
 
   for (int j = 0; j < N; ++j) {
     const datatype alpha = point_attenuation.alpha_rk(j);
@@ -145,23 +186,52 @@ KOKKOS_INLINE_FUNCTION void impl_integrate_memory_variables(
     const datatype mu_rate = point_attenuation.mu_relaxation_rate(j);
     const datatype kappa_rate = point_attenuation.kappa_relaxation_rate(j);
 
-    point_attenuation.Rxx(j) =
-        alpha * point_attenuation.Rxx(j) +
-        mu_rate * (beta * epsilondev_xx_Sn + gamma * epsilondev_xx_Snp1);
+    point_attenuation.Rxx(j) = alpha * point_attenuation.Rxx(j) +
+                               mu_rate * (beta * epsilondev_xx_previous +
+                                          gamma * epsilondev_xx_current);
 
     point_attenuation.Rxz(j) =
         alpha * point_attenuation.Rxz(j) +
-        mu_rate * (beta * epsilondev_xz_Sn + gamma * epsilondev_xz_Snp1);
+        mu_rate * (beta * epsilon_xz_previous + gamma * epsilon_xz_current);
 
     point_attenuation.Rkappa(j) =
         alpha * point_attenuation.Rkappa(j) +
-        kappa_rate * (beta * trace_Sn + gamma * trace_Snp1);
+        kappa_rate * (beta * trace_previous + gamma * trace_current);
   }
+}
 
-  // Write back Snp1 for the next time step
-  point_attenuation.epsilon_xx = epsilon_xx_Snp1;
-  point_attenuation.epsilon_zz = epsilon_zz_Snp1;
-  point_attenuation.epsilon_xz = epsilon_xz_Snp1;
+// ---------------------------------------------------------------------------
+// impl_apply_attenuation
+// ---------------------------------------------------------------------------
+
+/**
+ * @brief Advance the memory variables of one GLL point, then subtract the
+ *        updated memory variables from its elastic stress.
+ *
+ * \f$ \sigma_k = \sigma^{\mathrm{elastic}}(S_k) - \sum_j R_k[j] \f$
+ *
+ * @tparam Tags Element tags (dim2, elastic_psv, isotropic, constant_isotropic)
+ * @tparam GradientPackType specfem::point::GradientPack; `has_dv` selects the
+ *         previous-strain source
+ * @param point_attenuation Attenuation state; R and epsilon updated in-place
+ * @param point_stress Elastic stress at the current step (modified in-place)
+ * @param gradient_pack Displacement gradient and, if present, the velocity
+ *        gradient
+ * @param deltat Time step size
+ */
+template <typename Tags, typename GradientPackType,
+          enable_if_dim2_psv_att<Tags> = 0>
+KOKKOS_INLINE_FUNCTION void impl_apply_attenuation(
+    specfem::point::attenuation<
+        specfem::element::dimension_tag::dim2,
+        specfem::element::medium_tag::elastic_psv,
+        specfem::element::attenuation_tag::constant_isotropic, Tags::using_simd>
+        &point_attenuation,
+    specfem::point::stress<Tags> &point_stress,
+    const GradientPackType &gradient_pack, const type_real deltat) {
+  impl_integrate_memory_variables<Tags>(point_attenuation, gradient_pack,
+                                        deltat);
+  impl_add_relaxation_to_stress<Tags>(point_attenuation, point_stress);
 }
 
 // ---------------------------------------------------------------------------
@@ -169,19 +239,22 @@ KOKKOS_INLINE_FUNCTION void impl_integrate_memory_variables(
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Full attenuation update for a single GLL point: load state, modify
- *        stress, advance memory variables, and write back.
+ * @brief Full attenuation update for a single GLL point: load state, advance
+ *        the memory variables, subtract them from the stress, and write back.
+ *
+ * The stress uses the memory variables of the current step:
+ * \f$ \sigma_k = \sigma^{\mathrm{elastic}}(S_k) - \sum_j R_k[j] \f$.
  *
  * @tparam Tags          Element tags (dim2, elastic_psv, isotropic,
  *                       constant_isotropic)
  * @tparam IndexType     Point index type
- * @tparam GradientPackType  stiffness_gradient_pack type (provides
- * get_du/get_dv)
+ * @tparam GradientPackType  stiffness_gradient_pack type; `has_dv` selects
+ *                           the previous-strain source
  * @tparam AttenuationContainer        Assembly attenuation container
  *
  * @param index                  GLL point index
  * @param point_stress           Elastic stress (modified in-place)
- * @param grad_pack              Gradient pack (contains du and dv)
+ * @param grad_pack              Gradient pack (du, and dv if present)
  * @param attenuation            Assembly attenuation container
  */
 template <typename Tags, typename IndexType, typename GradientPackType,
@@ -197,21 +270,12 @@ impl_compute_attenuation(const IndexType &index,
       specfem::element::medium_tag::elastic_psv,
       specfem::element::attenuation_tag::constant_isotropic, Tags::using_simd>;
 
-  const auto du = grad_pack.template get_du<Tags>();
-  const auto dv = grad_pack.template get_dv<Tags>();
-
   PointAttenuationType point_attenuation;
   specfem::assembly::load_on_device(index, attenuation, point_attenuation);
 
-  // 1. Add memory variable contributions to stress
-  impl_add_relaxation_to_stress<Tags>(point_attenuation, point_stress);
+  impl_apply_attenuation<Tags>(point_attenuation, point_stress, grad_pack,
+                               attenuation.deltat);
 
-  // 2. Advance memory variables (reads Sn from point_attenuation.epsilon_*,
-  //    writes Snp1 back)
-  impl_integrate_memory_variables<Tags>(point_attenuation, du, dv,
-                                        attenuation.deltat);
-
-  // 3. Write back updated memory variables and strain
   specfem::assembly::store_on_device(index, attenuation, point_attenuation);
 }
 

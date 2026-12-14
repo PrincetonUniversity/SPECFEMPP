@@ -148,16 +148,16 @@ public:
   value_type Rkappa;
 
   // -----------------------------------------------------------------------
-  // Data members — symmetrised strain (Taylor step: ε(u + dt*v))
+  // Data members — symmetrised strain ε(u) of the last step
   //
   // Stores the 3 independent components of the symmetrised strain tensor
   // from the previous time step (used as Sn in the SLS update).
   // Replacing the raw 2×2 gradient tensor halves the per-point storage for
   // this field (4 → 3 scalars) which matters for GPU bandwidth.
   // -----------------------------------------------------------------------
-  datatype epsilon_xx; ///< ε_xx = ∂u_x/∂x  (previous Taylor-step)
-  datatype epsilon_zz; ///< ε_zz = ∂u_z/∂z  (previous Taylor-step)
-  datatype epsilon_xz; ///< ε_xz = ½(∂u_x/∂z + ∂u_z/∂x)  (previous Taylor-step)
+  datatype epsilon_xx; ///< ε_xx = ∂u_x/∂x  (last step)
+  datatype epsilon_zz; ///< ε_zz = ∂u_z/∂z  (last step)
+  datatype epsilon_xz; ///< ε_xz = ½(∂u_x/∂z + ∂u_z/∂x)  (last step)
 
   // -----------------------------------------------------------------------
   // Constructors
@@ -407,7 +407,7 @@ public:
   value_type Rkappa;
 
   // -----------------------------------------------------------------------
-  // Data members — symmetrised strain (Taylor step: ε(u + dt*v))
+  // Data members — symmetrised strain ε(u) of the last step
   //
   // Stores the 6 independent components of the symmetrised strain tensor
   // from the previous time step (Sn for SLS update).
