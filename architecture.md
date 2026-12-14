@@ -346,6 +346,7 @@ Used for **adjoint simulations** to compute Fréchet kernels:
 - Runs the **adjoint wavefield** forward in time (driven by adjoint sources at receiver locations).
 - Simultaneously runs the **backward wavefield** in reverse-time (reconstructed from saved checkpoints).
 - At each step, correlates adjoint and backward fields to accumulate **Fréchet derivative kernels**.
+- The adjoint wavefield follows the adjoint convention in fluids (the adjoint potential is the adjoint pressure; Luo, Tromp, Denel and Calandra 2013, *Geophysics* 78(4), Appendix A): its fluid-solid coupling terms and its update order (solid before fluid) differ from those of the forward and backward fields. See [medium-physics.md](architecture/core-components/medium-physics.md#adjoint-convention-in-fluids) and [solver.md](architecture/core-components/solver.md#combined-solver-simulationtypecombined).
 
 ---
 

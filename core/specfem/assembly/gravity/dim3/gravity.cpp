@@ -18,38 +18,28 @@ void fill_elements(const auto &mesh, ContainerType &container,
 
 } // namespace specfem::assembly::gravity_impl
 
-/**
- * The fluid Cowling terms assume a smooth, neutrally stratified outer core
- * (N^2 = 0). Reject reference models whose density jumps inside the fluid.
- * The fluid span is read from the table itself: make_gravity holds the fluid
- * factor constant outside [RICB + 3 km, RCMB - 3 km], so the span is where
- * that factor differs from its end values.
- */
 void specfem::assembly::gravity_impl::check_smooth_fluid_density(
     const specfem::globe::ModelEvaluator::GravityTables &radial,
     const double planet_radius) {
-  const auto &factor = radial.minus_rho_g_over_kappa_fluid;
   const auto &density = radial.density;
   const int size = static_cast<int>(density.size());
-  if (size < 2) {
-    return;
-  }
-  int first = 0;
-  while (first + 1 < size && factor[first + 1] == factor[0]) {
-    ++first;
-  }
-  int last = size - 1;
-  while (last - 1 > first && factor[last - 1] == factor[size - 1]) {
-    --last;
-  }
-  if (first >= last) {
+  // The fluid span uses the density profile's own boundaries: the table
+  // follows the planet's gravity reference profile, not the selected model.
+  const double r_icb = radial.density_r_icb;
+  const double r_cmb = radial.density_r_cmb;
+  if (!(r_icb > 0.0 && r_icb < r_cmb)) {
     throw std::runtime_error(
         "Cowling gravity: could not locate the outer core in the reference "
         "gravity table");
   }
-
+  const auto sample_radius = [&](const int i) {
+    return (i + 1.0) / size * radial.range_max * planet_radius;
+  };
   constexpr double max_relative_jump = 1e-3;
-  for (int i = first; i < last; ++i) {
+  for (int i = 0; i + 1 < size; ++i) {
+    if (sample_radius(i) <= r_icb || sample_radius(i + 1) >= r_cmb) {
+      continue;
+    }
     const double scale = std::max(std::abs(density[i]), 1.0);
     if (std::abs(density[i + 1] - density[i]) > max_relative_jump * scale) {
       std::ostringstream message;
@@ -57,15 +47,15 @@ void specfem::assembly::gravity_impl::check_smooth_fluid_density(
           << "Cowling gravity assumes a smooth, neutrally stratified fluid, "
              "but the reference density jumps from "
           << density[i] << " to " << density[i + 1]
-          << " kg/m^3 inside the outer core (radius "
-          << (i + 1.0) / size * radial.range_max * planet_radius << " m)";
+          << " kg/m^3 inside the outer core (radius " << sample_radius(i + 1)
+          << " m)";
       throw std::runtime_error(message.str());
     }
   }
 }
 
 /**
- * Evaluate @p values_at(position, radius) at every GLL point of the
+ * Evaluate @p values_at(position) at every GLL point of the
  * container's elements and store the returned values.
  */
 template <typename ContainerType, typename ValuesAt>
@@ -88,8 +78,7 @@ void specfem::assembly::gravity_impl::fill_elements(const auto &mesh,
               const vector_type position{ coord(ispec, iz, iy, ix, 0),
                                           coord(ispec, iz, iy, ix, 1),
                                           coord(ispec, iz, iy, ix, 2) };
-              const auto values = values_at(
-                  position, std::hypot(position[0], position[1], position[2]));
+              const auto values = values_at(position);
               container.for_each_on_host(
                   IndexType(ilocal, iz, iy, ix),
                   [&](type_real &value, const std::size_t i) {
@@ -127,26 +116,22 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
                           : specfem::globe::ModelEvaluator::EllipticitySpline{};
   const gravity_impl::RadialProfile profile{ radial, planet.r_planet(),
                                              ellipticity ? &spline : nullptr };
-  value = { [&]<typename TagsType>() -> ContainerType<TagsType> {
+  containers = { [&]<typename TagsType>() -> ContainerType<TagsType> {
     constexpr auto medium = TagsType::medium_tag;
     ContainerType<TagsType> container(
         element_types.get_elements_on_host(medium, TagsType::gravity_tag),
         mesh.element_grid);
     if constexpr (medium == Medium::elastic) {
-      gravity_impl::fill_elements(
-          mesh, container, [&](const auto &position, const double radius) {
-            return gravity_impl::solid_radial_coefficients(profile, position,
-                                                           radius);
-          });
+      gravity_impl::fill_elements(mesh, container, [&](const auto &position) {
+        return gravity_impl::solid_radial_coefficients(profile, position);
+      });
     } else {
       if (container.element_range.size() > 0) {
         gravity_impl::check_smooth_fluid_density(radial, planet.r_planet());
       }
-      gravity_impl::fill_elements(
-          mesh, container, [&](const auto &position, const double radius) {
-            return gravity_impl::fluid_radial_coefficient(profile, position,
-                                                          radius);
-          });
+      gravity_impl::fill_elements(mesh, container, [&](const auto &position) {
+        return gravity_impl::fluid_radial_coefficient(profile, position);
+      });
     }
     return container;
   } };

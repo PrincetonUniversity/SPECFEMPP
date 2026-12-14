@@ -1,0 +1,51 @@
+parameters:
+
+  header:
+    title: Acoustic Elastic Force Kernel (3D) - Forward
+    description: |
+      Material systems : Elastic & Acoustic domain (2)
+      Interfaces : Acoustic-elastic interface (1)
+      Sources : Vertical up force (1)
+      Boundary conditions : Stacey absorbing boundaries on sides and bottom,
+                            free surface at top
+      Output : Wavefield saved for adjoint simulation
+
+  simulation-setup:
+    quadrature:
+      quadrature-type: GLL4
+
+    solver:
+      time-marching:
+        time-scheme:
+          type: Newmark
+          dt: 0.005
+          nstep: 1600
+
+    simulation-mode:
+      forward:
+        writer:
+          seismogram:
+            format: ascii
+            directory: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/results"
+          wavefield:
+            format: NPY
+            directory: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/ForwardWavefield"
+            for-adjoint-simulations: true
+
+  receivers:
+    stations: "@CURRENT_BENCHMARK_BUILD_DIR@/DATA/STATIONS"
+    angle: 0.0
+    seismogram-type:
+      - pressure
+    nstep_between_samples: 1
+
+  run-setup:
+    number-of-processors: 1
+    number-of-runs: 1
+
+  databases:
+    mesh-database: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/DATABASES/Database.bin"
+
+  sources: "@CURRENT_BENCHMARK_BUILD_DIR@/source.yaml"
+
+  log-file: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/output_forward"

@@ -194,37 +194,27 @@ expected_solution(const TransferFunction2D &transfer_function,
   return expected_view;
 }
 
-template <specfem::element_coupling::interface_tag InterfaceTag,
-          typename = void>
-struct EdgeFunctionAccessor {};
-
-template <specfem::element_coupling::interface_tag InterfaceTag>
-struct EdgeFunctionAccessor<
-    InterfaceTag,
-    std::enable_if_t<InterfaceTag == specfem::element_coupling::interface_tag::
-                                         elastic_acoustic,
-                     void>>
+// The coupled edge function carries the field kind the interface reads for
+// the wavefield, which selects the coupling formula.
+template <specfem::data_access::DataClassType CoupledDataClass>
+struct EdgeFunctionAccessor
     : specfem::data_access::Accessor<
-          specfem::datatype::AccessorType::chunk_edge,
-          specfem::data_access::DataClassType::acceleration,
-          specfem::element::dimension_tag::dim2, false> {};
-
-template <specfem::element_coupling::interface_tag InterfaceTag>
-struct EdgeFunctionAccessor<
-    InterfaceTag,
-    std::enable_if_t<InterfaceTag == specfem::element_coupling::interface_tag::
-                                         acoustic_elastic,
-                     void>>
-    : specfem::data_access::Accessor<
-          specfem::datatype::AccessorType::chunk_edge,
-          specfem::data_access::DataClassType::displacement,
+          specfem::datatype::AccessorType::chunk_edge, CoupledDataClass,
           specfem::element::dimension_tag::dim2, false> {};
 
 namespace specfem::compute_coupling_test::nonconforming {
 
+/**
+ * @brief Compares the nonconforming coupling term with the expected solution.
+ *
+ * The expected solution is the forward term; the adjoint field's term has the
+ * opposite sign.
+ */
 template <specfem::element_coupling::interface_tag InterfaceTag,
           specfem::element_coupling::flux_scheme_tag FluxSchemeTag,
-          typename TestTypes>
+          typename TestTypes,
+          specfem::simulation::field_type WavefieldTag =
+              specfem::simulation::field_type::forward>
 void run_case() {
   static_assert(FluxSchemeTag ==
                     specfem::element_coupling::flux_scheme_tag::natural,
@@ -245,9 +235,15 @@ void run_case() {
   auto e = expected_solution<InterfaceTag, ExpectedSolutionInit>(
       transfer_function, intersection_normal, edge_function);
 
+  constexpr auto coupled_data_class = specfem::element_coupling::attributes<
+      specfem::element::dimension_tag::dim2,
+      InterfaceTag>::coupled_data_class(WavefieldTag);
+  constexpr type_real sign =
+      WavefieldTag == specfem::simulation::field_type::adjoint ? -1.0 : 1.0;
+
   const auto h_computed_coupling_function =
       execute_impl_compute_coupling<InterfaceTag,
-                                    EdgeFunctionAccessor<InterfaceTag>>(
+                                    EdgeFunctionAccessor<coupled_data_class>>(
           transfer_function, intersection_normal, edge_function);
 
   const size_t num_edges = e.extent(0);
@@ -259,7 +255,7 @@ void run_case() {
       for (int icomp = 0; icomp < ncomp_self; ++icomp) {
         const type_real got =
             h_computed_coupling_function(ielem, ipoint, icomp);
-        const type_real expected = e(ielem, ipoint, icomp);
+        const type_real expected = sign * e(ielem, ipoint, icomp);
 
         if (!specfem::utilities::is_close(got, expected)) {
           std::ostringstream oss;
