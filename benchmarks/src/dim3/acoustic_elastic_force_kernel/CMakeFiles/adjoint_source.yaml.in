@@ -1,0 +1,13 @@
+number-of-sources: 1
+sources:
+  - adjoint-source:
+      station_name: F
+      network_name: TEST
+      x: 0.0
+      y: 0.0
+      z: -2500.0
+      source_surf: false
+      External:
+        format: ascii
+        stf:
+          P-component: "@CURRENT_BENCHMARK_BUILD_DIR@/adjoint_sources/TEST.F.S3.HXP.adj"

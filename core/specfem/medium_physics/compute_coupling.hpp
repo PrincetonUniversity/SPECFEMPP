@@ -20,7 +20,9 @@ namespace specfem::medium_physics {
  *
  * Handles coupling interactions at interfaces between acoustic and elastic
  * media in spectral element simulations. Uses compile-time dispatch and
- * type validation to ensure consistent medium types.
+ * type validation to ensure consistent medium types. The kind of
+ * @p coupled_field selects the forward or the adjoint coupling term (see
+ * `specfem::element_coupling::attributes::coupled_data_class`).
  *
  * @tparam CoupledInterfaceType Interface data type (coupled interface)
  * @tparam CoupledFieldType Field type from coupled medium
@@ -116,7 +118,9 @@ KOKKOS_INLINE_FUNCTION void compute_coupling_expand(
  *
  * Handles coupling interactions at interfaces between acoustic and elastic
  * media in spectral element simulations. Uses compile-time dispatch and
- * type validation to ensure consistent medium types.
+ * type validation to ensure consistent medium types. The kind of
+ * @p coupled_field selects the forward or the adjoint coupling term (see
+ * `specfem::element_coupling::attributes::coupled_data_class`).
  *
  * @tparam CoupledInterfaceType Interface data type (coupled interface)
  * @tparam CoupledFieldType Field type from coupled medium
