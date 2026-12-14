@@ -113,9 +113,9 @@ fluid_radial_coefficient(const RadialProfile &profile,
  * The fluid Cowling terms assume a smooth, neutrally stratified fluid.
  *
  * @param radial Gravity tables in SI units.
- * @param planet_radius Planet radius in m (for the error message).
+ * @param planet_radius Planet radius in m.
  * @throws std::runtime_error if adjacent fluid samples differ by more than
- * 0.1%, or if the table has no outer-core span.
+ * 0.1%, or if the table carries no valid outer-core radii.
  */
 void check_smooth_fluid_density(
     const specfem::globe::ModelEvaluator::GravityTables &radial,

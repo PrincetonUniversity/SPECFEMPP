@@ -18,38 +18,28 @@ void fill_elements(const auto &mesh, ContainerType &container,
 
 } // namespace specfem::assembly::gravity_impl
 
-/**
- * The fluid Cowling terms assume a smooth, neutrally stratified outer core
- * (N^2 = 0). Reject reference models whose density jumps inside the fluid.
- * The fluid span is read from the table itself: make_gravity holds the fluid
- * factor constant outside [RICB + 3 km, RCMB - 3 km], so the span is where
- * that factor differs from its end values.
- */
 void specfem::assembly::gravity_impl::check_smooth_fluid_density(
     const specfem::globe::ModelEvaluator::GravityTables &radial,
     const double planet_radius) {
-  const auto &factor = radial.minus_rho_g_over_kappa_fluid;
   const auto &density = radial.density;
   const int size = static_cast<int>(density.size());
-  if (size < 2) {
-    return;
-  }
-  int first = 0;
-  while (first + 1 < size && factor[first + 1] == factor[0]) {
-    ++first;
-  }
-  int last = size - 1;
-  while (last - 1 > first && factor[last - 1] == factor[size - 1]) {
-    --last;
-  }
-  if (first >= last) {
+  // The fluid span uses the density profile's own boundaries: the table
+  // follows the planet's gravity reference profile, not the selected model.
+  const double r_icb = radial.density_r_icb;
+  const double r_cmb = radial.density_r_cmb;
+  if (!(r_icb > 0.0 && r_icb < r_cmb)) {
     throw std::runtime_error(
         "Cowling gravity: could not locate the outer core in the reference "
         "gravity table");
   }
-
+  const auto sample_radius = [&](const int i) {
+    return (i + 1.0) / size * radial.range_max * planet_radius;
+  };
   constexpr double max_relative_jump = 1e-3;
-  for (int i = first; i < last; ++i) {
+  for (int i = 0; i + 1 < size; ++i) {
+    if (sample_radius(i) <= r_icb || sample_radius(i + 1) >= r_cmb) {
+      continue;
+    }
     const double scale = std::max(std::abs(density[i]), 1.0);
     if (std::abs(density[i + 1] - density[i]) > max_relative_jump * scale) {
       std::ostringstream message;
@@ -57,8 +47,8 @@ void specfem::assembly::gravity_impl::check_smooth_fluid_density(
           << "Cowling gravity assumes a smooth, neutrally stratified fluid, "
              "but the reference density jumps from "
           << density[i] << " to " << density[i + 1]
-          << " kg/m^3 inside the outer core (radius "
-          << (i + 1.0) / size * radial.range_max * planet_radius << " m)";
+          << " kg/m^3 inside the outer core (radius " << sample_radius(i + 1)
+          << " m)";
       throw std::runtime_error(message.str());
     }
   }

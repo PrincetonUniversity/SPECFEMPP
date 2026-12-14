@@ -30,6 +30,29 @@ using Assembly = specfem::assembly::assembly<dimension>;
 using Index = specfem::point::index<dimension, false>;
 constexpr double tolerance = std::is_same_v<type_real, double> ? 1.e-10 : 2.e-6;
 
+template <typename Value>
+KOKKOS_INLINE_FUNCTION type_real gravity_lane(const Value &value, int lane) {
+  if constexpr (std::is_arithmetic_v<Value>) {
+    return value;
+  } else {
+    return value[lane];
+  }
+}
+
+template <Medium MediumTag, typename Point, int NComp>
+KOKKOS_INLINE_FUNCTION void
+gravity_components(const Point &point, type_real (&out)[NComp], int lane) {
+  if constexpr (MediumTag == Medium::elastic) {
+    for (int c = 0; c < 3; ++c)
+      out[c] = gravity_lane(point.density_gravity[c], lane);
+    for (int c = 0; c < 6; ++c)
+      out[3 + c] = gravity_lane(point.density_gravity_gradient[c], lane);
+  } else {
+    for (int c = 0; c < 3; ++c)
+      out[c] = gravity_lane(point.fluid_gravity[c], lane);
+  }
+}
+
 // Only construct the geometry and containers consumed by the property builder.
 // The fixture includes ellipticity, so final and reference coordinates differ.
 struct GlobeFixture {
@@ -891,6 +914,7 @@ TEST(GlobeGravity, SolidTensorAndFluidVectorMatchGlobeAtObliquePoints) {
 // differently.
 TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
   using specfem::assembly::globe_properties_test_impl::GlobeFixture;
+  using specfem::assembly::globe_properties_test_impl::gravity_components;
   using specfem::assembly::globe_properties_test_impl::Index;
   GlobeFixture fixture(false);
   auto &assembly = fixture.assembly;
@@ -921,27 +945,6 @@ TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
     ASSERT_GT(n, width);
     const int begin = range.begin_index();
 
-    const auto components = [](const auto &point, type_real(&out)[NComp],
-                               const int lane, const bool is_simd) {
-      const auto pick = [&](const auto &value) -> type_real {
-        if constexpr (std::is_arithmetic_v<std::decay_t<decltype(value)>>) {
-          return value;
-        } else {
-          return value[lane];
-        }
-      };
-      (void)is_simd;
-      if constexpr (MediumTag == Medium::elastic) {
-        for (int c = 0; c < 3; ++c)
-          out[c] = pick(point.density_gravity[c]);
-        for (int c = 0; c < 6; ++c)
-          out[3 + c] = pick(point.density_gravity_gradient[c]);
-      } else {
-        for (int c = 0; c < 3; ++c)
-          out[c] = pick(point.fluid_gravity[c]);
-      }
-    };
-
     Kokkos::View<type_real **, Kokkos::LayoutRight> d_scalar("scalar", n,
                                                              NComp);
     Kokkos::View<type_real ***, Kokkos::LayoutRight> d_simd("simd", n, width,
@@ -953,7 +956,7 @@ TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
               specfem::point::index<dim, false>(begin + i, iz, iy, ix), mesh,
               gravity, point);
           type_real values[NComp];
-          components(point, values, 0, false);
+          gravity_components<MediumTag>(point, values, 0);
           for (int c = 0; c < NComp; ++c)
             d_scalar(i, c) = values[c];
 
@@ -963,7 +966,7 @@ TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
               specfem::point::index<dim, true>(begin + i, lanes, iz, iy, ix),
               mesh, gravity, simd_point);
           for (int lane = 0; lane < lanes; ++lane) {
-            components(simd_point, values, lane, true);
+            gravity_components<MediumTag>(simd_point, values, lane);
             for (int c = 0; c < NComp; ++c)
               d_simd(i, lane, c) = values[c];
           }
@@ -979,7 +982,7 @@ TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
       specfem::assembly::load_on_host(Index(begin + i, iz, iy, ix),
                                       assembly.mesh, gravity, point);
       type_real expected[NComp];
-      components(point, expected, 0, false);
+      gravity_components<MediumTag>(point, expected, 0);
       // The vector (first three) and tensor components differ in scale.
       double tolerance[NComp];
       for (int first = 0; first < NComp; first += (first == 0 ? 3 : 6)) {
@@ -1087,42 +1090,52 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   EXPECT_NEAR(assembly.gravity.rho_bottom_oc, 12166.34, 1.0);
 }
 
-// The fluid span is where make_gravity's fluid factor is not held at its end
-// values. Jumps at the solid/fluid boundaries are allowed; a jump strictly
-// inside the span is rejected.
 TEST(GlobeGravity, RejectsDensityJumpInsideOuterCore) {
-  using Tables = specfem::globe::ModelEvaluator::GravityTables;
-  Tables tables;
+  specfem::globe::ModelEvaluator::GravityTables tables;
+  // One sample per kilometre, with both boundaries exactly on sample points.
+  constexpr double planet_radius = 12000.0;
   tables.range_max = 1.0;
-  // Samples 0-2: inner core, 3-8: outer core, 9-11: mantle.
-  tables.minus_rho_g_over_kappa_fluid = { -1.0, -1.0, -1.0, -1.0, -1.1, -1.2,
-                                          -1.3, -1.4, -1.5, -1.5, -1.5, -1.5 };
-  tables.density = { 13000.0, 13000.0, 13000.0, 12100.0, 12099.0, 12098.0,
-                     12097.0, 12096.0, 12095.0, 5500.0,  5500.0,  5500.0 };
-  const double planet_radius = 6.371e6;
-  EXPECT_NO_THROW(specfem::assembly::gravity_impl::check_smooth_fluid_density(
-      tables, planet_radius));
-
-  const auto expect_error = [&](const std::string &substring) {
-    try {
-      specfem::assembly::gravity_impl::check_smooth_fluid_density(
-          tables, planet_radius);
-      ADD_FAILURE() << "expected std::runtime_error containing '" << substring
-                    << "'";
-    } catch (const std::runtime_error &error) {
-      EXPECT_NE(std::string(error.what()).find(substring), std::string::npos)
-          << error.what();
-    }
+  tables.density_r_icb = 3000.0;
+  tables.density_r_cmb = 10000.0;
+  tables.density = { 13000, 13000, 13000, 12100, 12099, 12098,
+                     12097, 12096, 12095, 5500,  5500,  5500 };
+  const auto validate = [&] {
+    specfem::assembly::gravity_impl::check_smooth_fluid_density(tables,
+                                                                planet_radius);
   };
+  EXPECT_NO_THROW(validate());
+  for (const int i : { 3, 8 }) {
+    tables.density[i] -= 1000;
+    EXPECT_THROW(validate(), std::runtime_error);
+    tables.density[i] += 1000;
+  }
 
-  tables.density[5] = 11000.0;
-  expect_error("density jumps");
+  // Without valid outer-core radii the check must not pass silently.
+  tables.density_r_icb = 0.0;
+  EXPECT_THROW(validate(), std::runtime_error);
+}
 
-  // A table whose fluid factor never varies has no outer-core span.
-  tables.density[5] = 12098.0;
-  tables.minus_rho_g_over_kappa_fluid.assign(
-      tables.minus_rho_g_over_kappa_fluid.size(), -1.0);
-  expect_error("could not locate the outer core");
+// Earth's density table is always PREM, whose core boundaries differ from
+// the radii of other reference models. Its own ICB and CMB jumps must not be
+// read as jumps inside the fluid.
+TEST(GlobeGravity, AcceptsPremDensityForOtherEarthReferenceModels) {
+  for (const std::string model :
+       { "1d_isotropic_prem", "1d_ref", "1d_iasp91", "1d_1066a" }) {
+    specfem::globe::ModelConfig config;
+    config.model_name = model;
+    config.planet_type = 1; // IPLANET_EARTH
+    config.nchunks = 6;
+    config.nex_xi = 64;
+    config.nex_eta = 64;
+    config.gravity = true;
+    const specfem::globe::ModelEvaluator evaluator(config);
+    const auto tables = evaluator.gravity_tables();
+    EXPECT_DOUBLE_EQ(tables.density_r_icb, 1221500.0) << model;
+    EXPECT_DOUBLE_EQ(tables.density_r_cmb, 3480000.0) << model;
+    EXPECT_NO_THROW(specfem::assembly::gravity_impl::check_smooth_fluid_density(
+        tables, 6371000.0))
+        << model;
+  }
 }
 
 TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {
