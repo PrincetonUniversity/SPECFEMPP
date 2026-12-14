@@ -159,6 +159,7 @@ specfem_add_test(attenuation_tests
             attenuation/compute_integration_factors_tests.cpp
             attenuation/formulation_tests.cpp
             attenuation/quality_factor_table_tests.cpp
+            attenuation/strain_source_tests.cpp
   LIBRARIES gtest_main
             specfem::attenuation
             Kokkos::kokkos
