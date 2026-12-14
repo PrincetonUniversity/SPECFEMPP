@@ -1,5 +1,6 @@
 #pragma once
 
+#include "specfem/attenuation/strain_source.hpp"
 #include "specfem/element/tags.hpp"
 #include "specfem/point/field_derivatives.hpp"
 #include <Kokkos_Core.hpp>
@@ -125,16 +126,18 @@ struct GradientPack<T1, T2, T3> {
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Selects GradientPack<T> for attenuation::none,
- *        GradientPack<T, T> otherwise.
+ * @brief Selects GradientPack<T, T> (displacement + velocity) only when
+ *        attenuation is on and the strain source is velocity_gradient;
+ *        otherwise GradientPack<T> (displacement only).
  *
  * @tparam AttenuationTag Element attenuation tag
  * @tparam T              Raw TensorPointViewType
  */
 template <specfem::element::attenuation_tag AttenuationTag, typename T>
-using stiffness_gradient_pack =
-    std::conditional_t<AttenuationTag ==
-                           specfem::element::attenuation_tag::none,
-                       GradientPack<T>, GradientPack<T, T> >;
+using stiffness_gradient_pack = std::conditional_t<
+    AttenuationTag != specfem::element::attenuation_tag::none &&
+        specfem::attenuation::strain_source ==
+            specfem::attenuation::StrainSource::velocity_gradient,
+    GradientPack<T, T>, GradientPack<T>>;
 
 } // namespace specfem::point
