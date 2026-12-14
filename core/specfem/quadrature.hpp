@@ -1,5 +1,6 @@
 #pragma once
 
+#include "quadrature/basis.hpp"
 #include "quadrature/gll.hpp"
 #include "quadrature/lagrange_derivative.hpp"
 #include "quadrature/quadrature.hpp"

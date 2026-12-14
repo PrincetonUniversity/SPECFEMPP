@@ -5,9 +5,11 @@
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/assembly/receivers.hpp"
 #include "specfem/assembly/receivers/impl/broadcast_medium_tags.hpp"
+#include "specfem/assembly/receivers/impl/compute_interpolant.hpp"
 #include "specfem/element.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/mpi.hpp"
+#include "specfem/program/abort.hpp"
 #include "specfem/quadrature.hpp"
 #include "specfem/setup.hpp"
 #include <Kokkos_Core.hpp>
@@ -100,25 +102,15 @@ specfem::assembly::receivers<specfem::element::dimension_tag::dim2>::receivers(
           /*root_only=*/false);
     }
 
-    const auto xi = mesh.h_xi;
-    const auto gamma = mesh.h_xi;
-
-    auto [hxi_receiver, hpxi_receiver] =
-        specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-            lcoord.xi, mesh.element_grid.ngllx, xi);
-
-    auto [hgamma_receiver, hpgamma_receiver] =
-        specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-            lcoord.gamma, mesh.element_grid.ngllx, gamma);
-
-    for (int iz = 0; iz < mesh.element_grid.ngllz; ++iz) {
-      for (int ix = 0; ix < mesh.element_grid.ngllx; ++ix) {
-        type_real hlagrange = hxi_receiver(ix) * hgamma_receiver(iz);
-
-        h_lagrange_interpolant(ireceiver, iz, ix, 0) = hlagrange;
-        h_lagrange_interpolant(ireceiver, iz, ix, 1) = hlagrange;
-      }
-    }
+    specfem::program::abort_on_exception(
+        "Receiver " + network_name + "." + station_name + " (" +
+            lcoord.print() + ")",
+        [&] {
+          specfem::assembly::receivers_impl::compute_interpolant(
+              lcoord, mesh.h_xi,
+              Kokkos::subview(h_lagrange_interpolant, ireceiver, Kokkos::ALL,
+                              Kokkos::ALL, Kokkos::ALL));
+        });
   }
 
   // Build per-material receiver index stores using tag_dispatch::Storage.

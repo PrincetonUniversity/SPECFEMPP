@@ -61,13 +61,18 @@ rule specfem3d_setup:
         mesh_files=[f"<cwd>/specfem3d_workdir/fortran/DATA/{f}" for f in fortran_mesh_files],
         cwd=directory("<cwd>/specfem3d_workdir/fortran"),
     localrule: True,
-    shell:
-        """
-            mkdir -p {output.cwd}/fortran/DATA/meshfem3D_files
-            mkdir -p {output.cwd}/fortran/OUTPUT_FILES
-            cp {input.par_file} {output.par_file}
-            for file in {input.mesh_files}; do cp "$file" {output.cwd}/DATA/meshfem3D_files/$(basename "$file"); done
-        """
+    run:
+        import os
+        import shutil
+
+        os.makedirs(os.path.join(output.cwd, "OUTPUT_FILES"), exist_ok=True)
+        os.makedirs(os.path.dirname(output.par_file), exist_ok=True)
+        shutil.copy(input.par_file, output.par_file)
+        # Each file goes to its declared path, so DATA-level files such as
+        # FKmodel land in DATA/ rather than DATA/meshfem3D_files/.
+        for source, destination in zip(input.mesh_files, output.mesh_files):
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            shutil.copy(source, destination)
 
 
 rule specfem3d_mesher:

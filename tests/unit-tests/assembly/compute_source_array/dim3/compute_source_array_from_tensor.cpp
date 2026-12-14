@@ -7,6 +7,8 @@
 #include "specfem/source_time_functions.hpp"
 #include "test_macros.hpp"
 #include <Kokkos_Core.hpp>
+#include <algorithm>
+#include <cmath>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -326,8 +328,12 @@ void test_tensor_source_3d_off_gll(const std::string &source_name,
                      source_tensor(ic, 2)) *
                     expected_derivative;
 
+                // The expected value uses the legacy Lagrange formula, which
+                // rounds differently from evaluate_basis. Scale the bound by
+                // the magnitude, since off-node values reach about 20.
                 EXPECT_NEAR(source_array(ic, iz, iy, ix), simplified_expected,
-                            1e-5)
+                            1e-5 * std::max(type_real(1),
+                                            std::abs(simplified_expected)))
                     << "Component " << ic << " at GLL point (" << ix << ","
                     << iy << "," << iz
                     << ") should match expected tensor contraction";

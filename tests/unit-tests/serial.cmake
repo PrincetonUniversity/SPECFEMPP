@@ -50,6 +50,21 @@ specfem_add_test(io_sub_block_tests
               $<$<NOT:$<BOOL:${SPECFEM_ENABLE_ADIOS2}>>:NO_ADIOS2>
 )
 
+specfem_add_test(io_large_dataset_tests
+  SOURCES     io/large_dataset_tests.cpp
+  LIBRARIES   specfem::io
+              ${BOOST_LIBS}
+              gtest_main
+              Kokkos::kokkos
+              specfem_environment
+              $<$<BOOL:${SPECFEM_ENABLE_NPZ}>:zlib>
+              $<$<BOOL:${SPECFEM_ENABLE_HDF5}>:hdf5>
+              $<$<BOOL:${SPECFEM_ENABLE_ADIOS2}>:adios2>
+  DEFINITIONS $<$<NOT:$<BOOL:${SPECFEM_ENABLE_NPZ}>>:NO_NPZ>
+              $<$<NOT:$<BOOL:${SPECFEM_ENABLE_HDF5}>>:NO_HDF5>
+              $<$<NOT:$<BOOL:${SPECFEM_ENABLE_ADIOS2}>>:NO_ADIOS2>
+)
+
 specfem_add_test(io_sub_cell_connectivity_tests
   SOURCES     io/sub_cell_connectivity_tests.cpp
   LIBRARIES   specfem::io
@@ -179,6 +194,14 @@ specfem_add_test(gll_tests
             specfem::quadrature
             specfem_environment
             point
+            -lpthread -lm
+)
+
+specfem_add_test(quadrature_basis_tests
+  SOURCES   quadrature/runner.cpp
+            quadrature/evaluate_basis_tests.cpp
+  LIBRARIES specfem::quadrature
+            specfem_environment
             -lpthread -lm
 )
 
@@ -442,6 +465,8 @@ specfem_add_test(assembly_tests
 specfem_add_test(assembly_receivers_tests
   SOURCES   assembly/receivers/receivers_tests.cpp
             assembly/receivers/dim2/receivers_tests.cpp
+            assembly/receivers/dim2/interpolant_tests.cpp
+            assembly/receivers/dim3/interpolant_tests.cpp
             assembly/receivers/impl/receiver_iterator_tests.cpp
             assembly/receivers/impl/dim2/seismogram_iterator_tests.cpp
             assembly/receivers/impl/rotate_components_tests.cpp
@@ -715,8 +740,11 @@ specfem_add_test(compute_coupling_tests
             compute_coupling/dim3/elastic_acoustic.cpp
             compute_coupling/nonconforming/acoustic_elastic.cpp
             compute_coupling/nonconforming/elastic_acoustic.cpp
+            compute_coupling/adjoint_wiring.cpp
             compute_coupling/runner.cpp
   LIBRARIES point
+            specfem::compute
+            specfem::io
             gtest
             specfem_environment
             Kokkos::kokkos

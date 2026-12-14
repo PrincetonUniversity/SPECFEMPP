@@ -64,10 +64,16 @@ void compute_coupling_core_weakly_conforming(
       specfem::parallel_configuration::default_chunk_edge_config<
           dimension_tag, Kokkos::DefaultExecutionSpace>;
 
-  using CoupledFieldType = typename specfem::element_coupling::attributes<
-      dimension_tag, interface_tag>::template coupled_field_t<connection_tag>;
-  using SelfFieldType = typename specfem::element_coupling::attributes<
-      dimension_tag, interface_tag>::template self_field_t<connection_tag>;
+  using InterfaceAttributes =
+      specfem::element_coupling::attributes<dimension_tag, interface_tag>;
+  using CoupledFieldType = typename InterfaceAttributes::template coupled_field_t<
+      connection_tag, wavefield>;
+  using SelfFieldType =
+      typename InterfaceAttributes::template self_field_t<connection_tag>;
+
+  static_assert(CoupledFieldType::data_class ==
+                    InterfaceAttributes::coupled_data_class(wavefield),
+                "Coupled field kind does not match the wavefield");
 
   using PointBoundaryType =
       specfem::point::boundary<boundary_tag, dimension_tag, false>;
@@ -145,23 +151,27 @@ void compute_coupling_core_nonconforming(
       specfem::parallel_configuration::default_chunk_edge_config<
           dimension_tag, Kokkos::DefaultExecutionSpace>;
 
-  // As written, field types cannot readily be defined in attributes. Define
-  // them here.
+  // Chunk field types depend on the chunk size, so they are selected here
+  // rather than in `attributes`; the kind comes from `attributes`.
+  using InterfaceAttributes =
+      specfem::element_coupling::attributes<dimension_tag, interface_tag>;
   constexpr specfem::element::medium_tag self_medium =
-      specfem::element_coupling::attributes<dimension_tag,
-                                            interface_tag>::self_medium();
+      InterfaceAttributes::self_medium();
   constexpr specfem::element::medium_tag coupled_medium =
-      specfem::element_coupling::attributes<dimension_tag,
-                                            interface_tag>::coupled_medium();
+      InterfaceAttributes::coupled_medium();
+  constexpr auto coupled_data_class =
+      InterfaceAttributes::coupled_data_class(wavefield);
   using CoupledFieldType = std::conditional_t<
-      interface_tag ==
-          specfem::element_coupling::interface_tag::acoustic_elastic,
+      coupled_data_class == specfem::data_access::DataClassType::displacement,
       specfem::chunk_edge::displacement<parallel_config::chunk_size, NGLL,
                                         dimension_tag, coupled_medium,
                                         using_simd>,
       specfem::chunk_edge::acceleration<parallel_config::chunk_size, NGLL,
                                         dimension_tag, coupled_medium,
                                         using_simd>>;
+
+  static_assert(CoupledFieldType::data_class == coupled_data_class,
+                "Coupled field kind does not match the wavefield");
 
   using CouplingTermsPack =
       specfem::element_coupling::accessor::coupling_terms_pack<

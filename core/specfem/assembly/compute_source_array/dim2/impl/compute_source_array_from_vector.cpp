@@ -1,6 +1,7 @@
 #include "compute_source_array_from_vector.hpp"
 
 #include "specfem/algorithms.hpp"
+#include "specfem/assembly/compute_source_array/impl/evaluate_source_basis.hpp"
 #include "specfem/assembly/element_types.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/mesh.hpp"
@@ -32,13 +33,15 @@ void specfem::assembly::compute_source_array_impl::
   auto xi = quadrature_x.get_hxi();
   auto gamma = quadrature_z.get_hxi();
 
-  // Compute lagrange interpolants at the local source location
-  auto [hxi_source, hpxi_source] =
-      specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-          local_coordinates.xi, ngllx, xi);
-  auto [hgamma_source, hpgamma_source] =
-      specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-          local_coordinates.gamma, ngllz, gamma);
+  // Evaluate the Lagrange basis at the local source location
+  const auto hxi_source =
+      specfem::assembly::compute_source_array_impl::evaluate_source_basis(
+          xi, local_coordinates.xi, local_coordinates)
+          .values;
+  const auto hgamma_source =
+      specfem::assembly::compute_source_array_impl::evaluate_source_basis(
+          gamma, local_coordinates.gamma, local_coordinates)
+          .values;
 
   type_real hlagrange;
 

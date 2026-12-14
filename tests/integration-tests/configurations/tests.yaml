@@ -22,6 +22,8 @@ explicit_solver:
     HomogeneousHalfSpaceStacey: 1
     HomogeneousHalfSpaceAcousticStacey: 1
     HomogeneousIsotropicCosseratDomain: 1
+    FKInjectionElastic: 1
+    FKInjectionAcousticElastic: 1
     MPIHomogeneousHalfspaceSmallNoABCForceSource: 4
     MPIHomogeneousHalfSpaceStacey: 4
     MPIAcousticElasticForce: 4
