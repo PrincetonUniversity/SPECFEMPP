@@ -1,5 +1,6 @@
 #pragma once
 
+#include "specfem/attenuation/strain_source.hpp"
 #include "specfem/chunk_element/displacement.hpp"
 #include "specfem/chunk_element/velocity.hpp"
 #include <Kokkos_Core.hpp>
@@ -25,13 +26,13 @@ namespace specfem::chunk_element {
 template <typename... Fields> struct FieldPack : public Fields... {
   static constexpr std::size_t size = sizeof...(Fields);
 
-  using first_field = std::tuple_element_t<0, std::tuple<Fields...> >;
+  using first_field = std::tuple_element_t<0, std::tuple<Fields...>>;
 
   static_assert(
       (std::is_same_v<std::integral_constant<specfem::element::dimension_tag,
                                              Fields::dimension_tag>,
                       std::integral_constant<specfem::element::dimension_tag,
-                                             first_field::dimension_tag> > &&
+                                             first_field::dimension_tag>> &&
        ...),
       "All Fields in FieldPack must have the same dimension_tag");
 
@@ -39,25 +40,25 @@ template <typename... Fields> struct FieldPack : public Fields... {
       (std::is_same_v<std::integral_constant<specfem::element::medium_tag,
                                              Fields::medium_tag>,
                       std::integral_constant<specfem::element::medium_tag,
-                                             first_field::medium_tag> > &&
+                                             first_field::medium_tag>> &&
        ...),
       "All Fields in FieldPack must have the same medium_tag");
 
   static_assert(
       (std::is_same_v<std::integral_constant<int, Fields::ngll>,
-                      std::integral_constant<int, first_field::ngll> > &&
+                      std::integral_constant<int, first_field::ngll>> &&
        ...),
       "All Fields in FieldPack must have the same ngll");
 
   static_assert(
       (std::is_same_v<std::integral_constant<int, Fields::nelements>,
-                      std::integral_constant<int, first_field::nelements> > &&
+                      std::integral_constant<int, first_field::nelements>> &&
        ...),
       "All Fields in FieldPack must have the same nelements");
 
   static_assert(
       (std::is_same_v<std::integral_constant<bool, Fields::using_simd>,
-                      std::integral_constant<bool, first_field::using_simd> > &&
+                      std::integral_constant<bool, first_field::using_simd>> &&
        ...),
       "All Fields in FieldPack must have the same using_simd");
 
@@ -89,19 +90,27 @@ template <typename... Fields> struct FieldPack : public Fields... {
 };
 
 /**
- * @brief Selects the appropriate FieldPack for the stiffness kernel.
+ * @brief Selects the FieldPack for the stiffness kernel.
  *
- * - `attenuation_tag::none`               → FieldPack<displacement<...>>
- * - `attenuation_tag::constant_isotropic` → FieldPack<displacement<...>,
- *                                                      velocity<...>>
+ * Packs displacement + velocity only when attenuation is on and the strain
+ * source is velocity_gradient; otherwise displacement only.
+ *
+ * @tparam AttenuationTag Element attenuation tag
+ * @tparam ChunkSize      Number of elements per chunk
+ * @tparam NGLL           Number of GLL points per direction
+ * @tparam DimensionTag   Spatial dimension
+ * @tparam MediumTag      Physics type
+ * @tparam UseSIMD        Whether SIMD is used
  */
 template <specfem::element::attenuation_tag AttenuationTag, int ChunkSize,
           int NGLL, specfem::element::dimension_tag DimensionTag,
           specfem::element::medium_tag MediumTag, bool UseSIMD>
 using stiffness_field_pack = std::conditional_t<
-    AttenuationTag == specfem::element::attenuation_tag::none,
-    FieldPack<displacement<ChunkSize, NGLL, DimensionTag, MediumTag, UseSIMD> >,
+    AttenuationTag != specfem::element::attenuation_tag::none &&
+        specfem::attenuation::strain_source ==
+            specfem::attenuation::StrainSource::velocity_gradient,
     FieldPack<displacement<ChunkSize, NGLL, DimensionTag, MediumTag, UseSIMD>,
-              velocity<ChunkSize, NGLL, DimensionTag, MediumTag, UseSIMD> > >;
+              velocity<ChunkSize, NGLL, DimensionTag, MediumTag, UseSIMD>>,
+    FieldPack<displacement<ChunkSize, NGLL, DimensionTag, MediumTag, UseSIMD>>>;
 
 } // namespace specfem::chunk_element
