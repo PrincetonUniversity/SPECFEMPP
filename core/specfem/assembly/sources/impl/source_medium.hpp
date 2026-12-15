@@ -177,6 +177,12 @@ public:
                                                                    ///< values
                                                                    ///< (host)
 
+  /// @brief Set every source time function entry to 1 (device and host)
+  void set_unit_time_function() {
+    Kokkos::deep_copy(source_time_function, type_real(1));
+    Kokkos::deep_copy(h_source_time_function, type_real(1));
+  }
+
   SourceArrayView source_array; ///< Lagrange interpolant weights at GLL points
                                 ///< (device)
   typename SourceArrayView::host_mirror_type h_source_array; ///< Lagrange

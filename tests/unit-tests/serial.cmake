@@ -715,6 +715,15 @@ specfem_add_test(compute_derivatives_tests
             gtest_main
 )
 
+specfem_add_test(static_source_interaction_tests
+  SOURCES   compute/source_interaction/static_source_interaction.cpp
+  LIBRARIES specfem::compute
+            specfem::io
+            specfem::assembly
+            specfem::runtime_configuration
+            specfem_environment
+)
+
 specfem_add_test(strain_tests
   SOURCES   medium/strain/main.cpp
             medium/strain/dim2/elastic_isotropic.cpp

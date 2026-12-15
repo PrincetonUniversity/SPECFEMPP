@@ -195,6 +195,14 @@ public:
    */
   void update_timestep(const int timestep) { this->timestep = timestep; }
 
+  /**
+   * @brief Replace the stored source time function by one
+   *
+   * A static load has no time dependence, so every entry of the time table
+   * (device and host) is set to 1.
+   */
+  void set_unit_time_function();
+
 private:
   /**
    * @name Private Data Members
