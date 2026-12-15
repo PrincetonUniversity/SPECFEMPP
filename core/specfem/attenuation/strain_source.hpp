@@ -43,5 +43,14 @@ inline constexpr StrainSource strain_source = StrainSource::velocity_gradient;
 inline constexpr StrainSource strain_source = StrainSource::stored;
 #endif
 
+/**
+ * @brief True when the attenuation containers allocate, sync and snapshot the
+ * per-GLL-point strain views.
+ *
+ * This is the single switch for strain storage; with
+ * StrainSource::velocity_gradient the strain views stay unallocated.
+ */
+inline constexpr bool stores_strain = (strain_source == StrainSource::stored);
+
 } // namespace attenuation
 } // namespace specfem
