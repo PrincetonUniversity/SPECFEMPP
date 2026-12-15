@@ -1,5 +1,6 @@
 #pragma once
 
+#include "specfem/attenuation/strain_source.hpp"
 #include "specfem/compute.tpp"
 #include "specfem/solver/impl/checkpointed_replay.hpp"
 #include "specfem/solver/impl/update_step.hpp"
@@ -58,6 +59,25 @@ void specfem::solver::impl::ForwardStateSnapshot<DimensionTag>::restore_into(
     specfem::assembly::assembly<DimensionTag> &assembly) const {
   fields.restore_into(assembly.fields.forward);
   attenuation.restore_into(assembly.attenuation);
+}
+
+template <int NGLL, specfem::element::dimension_tag DimensionTag>
+void specfem::solver::impl::restore_forward_checkpoint(
+    specfem::assembly::assembly<DimensionTag> &assembly,
+    specfem::periodic_tasks::periodic_task<DimensionTag> &checkpoint_reader,
+    const int step) {
+
+  // The reader lands the wavefield in the buffer field and the attenuation
+  // memory directly in its own container, so only the wavefield half needs
+  // moving into place.
+  checkpoint_reader.run(assembly, step);
+  specfem::assembly::deep_copy(assembly.fields.forward, assembly.fields.buffer);
+
+  if constexpr (specfem::attenuation::strain_source ==
+                specfem::attenuation::StrainSource::stored) {
+    specfem::compute::compute_attenuation_strain<NGLL>(assembly,
+                                                       assembly.fields.forward);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -181,12 +201,8 @@ void specfem::solver::impl::CheckpointedReplay<DimensionTag, NGLL>::
     return;
   }
 
-  // The reader lands the wavefield in the buffer field and the attenuation
-  // memory directly in its own container, so only the wavefield half needs
-  // moving into place.
-  checkpoint_reader_.run(assembly_, origin.step());
-  specfem::assembly::deep_copy(assembly_.fields.forward,
-                               assembly_.fields.buffer);
+  specfem::solver::impl::restore_forward_checkpoint<NGLL>(
+      assembly_, checkpoint_reader_, origin.step());
 }
 
 template <specfem::element::dimension_tag DimensionTag, int NGLL>

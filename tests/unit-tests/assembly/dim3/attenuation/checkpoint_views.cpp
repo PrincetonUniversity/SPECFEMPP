@@ -36,10 +36,6 @@ Medium make_medium() {
     return specfem::experimental::layout::create_mirror_view(
         Medium::view_type(name, nspec, ngll, ngll, ngll, N_SLS));
   };
-  const auto scalar_mirror = [](const std::string &name) {
-    return specfem::experimental::layout::create_mirror_view(
-        Medium::scalar_view_type(name, nspec, ngll, ngll, ngll));
-  };
 
   Medium medium;
   medium.h_memory_variable_kappa = vector_mirror("Rkappa");
@@ -49,12 +45,6 @@ Medium make_medium() {
   medium.h_memory_variable_Rxy = vector_mirror("Rxy");
   medium.h_memory_variable_Rxz = vector_mirror("Rxz");
   medium.h_memory_variable_Ryz = vector_mirror("Ryz");
-  medium.h_epsilon_xx_att = scalar_mirror("EpsilonXX");
-  medium.h_epsilon_yy_att = scalar_mirror("EpsilonYY");
-  medium.h_epsilon_zz_att = scalar_mirror("EpsilonZZ");
-  medium.h_epsilon_xy_att = scalar_mirror("EpsilonXY");
-  medium.h_epsilon_xz_att = scalar_mirror("EpsilonXZ");
-  medium.h_epsilon_yz_att = scalar_mirror("EpsilonYZ");
   return medium;
 }
 
@@ -91,11 +81,9 @@ TEST(AttenuationCheckpointViews, VisitsEveryDatasetOnce) {
   medium.for_each_checkpoint_view(
       [&](const std::string &name, const auto &) { ++visits[name]; });
 
-  const std::set<std::string> expected = {
-    "Rkappa",    "Rxx",       "Ryy",       "Rzz",       "Rxy",
-    "Rxz",       "Ryz",       "EpsilonXX", "EpsilonYY", "EpsilonZZ",
-    "EpsilonXY", "EpsilonXZ", "EpsilonYZ"
-  };
+  // The strain is recomputed from the displacement on restore.
+  const std::set<std::string> expected = { "Rkappa", "Rxx", "Rxz", "Ryy",
+                                           "Rzz",    "Rxy", "Ryz" };
   EXPECT_EQ(visits.size(), expected.size());
   for (const auto &name : expected)
     EXPECT_EQ(visits[name], 1) << name;

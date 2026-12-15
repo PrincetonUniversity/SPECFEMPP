@@ -1,5 +1,6 @@
 #pragma once
 
+#include "compute/compute_attenuation_strain.hpp"
 #include "compute/compute_derivatives.hpp"
 #include "compute/compute_seismograms.hpp"
 #include "compute/initialize_mass_matrix.hpp"
