@@ -73,6 +73,7 @@ examples = [
   "numpy==2.2.4",
   "scipy==1.15.2",
   "h5py==3.13.0",
+  "matplotlib==3.10.3",
 ]
 
 nightly-benchmarks = [

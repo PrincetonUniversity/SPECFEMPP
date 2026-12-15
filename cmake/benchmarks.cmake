@@ -19,8 +19,10 @@
 #
 #   * registers a CTest dry run, `benchmark_dry_run.<path with . for />`,
 #     labelled `benchmark-dry-run`, when the benchmark has a Snakefile and
-#     `uvx` is available. It runs from CMAKE_BINARY_DIR, so it also checks that
-#     the workflow does not depend on the caller's working directory.
+#     `uv` is available. It runs Snakemake from the project's `examples`
+#     dependency group, the environment users install to run the benchmarks,
+#     and from CMAKE_BINARY_DIR, so it also checks that the workflow does not
+#     depend on the caller's working directory.
 #
 # The benchmarks root is the directory this file is included from, unless
 # SPECFEM_BENCHMARKS_SOURCE_DIR is already set.
@@ -30,11 +32,10 @@ if(NOT DEFINED SPECFEM_BENCHMARKS_SOURCE_DIR)
     set(SPECFEM_BENCHMARKS_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
-set(SPECFEM_BENCHMARK_SNAKEMAKE_VERSION "9.13.4")
 set(_specfem_benchmark_config_template
     "${CMAKE_CURRENT_LIST_DIR}/benchmark_config.yaml.in")
 
-find_program(SPECFEM_UVX_EXECUTABLE uvx)
+find_program(SPECFEM_UV_EXECUTABLE uv)
 
 function(specfem_add_benchmark)
     file(RELATIVE_PATH relative_dir
@@ -71,12 +72,12 @@ function(specfem_add_benchmark)
         return()
     endif()
 
-    if(NOT SPECFEM_UVX_EXECUTABLE)
-        get_property(warned GLOBAL PROPERTY _specfem_benchmark_uvx_warned)
+    if(NOT SPECFEM_UV_EXECUTABLE)
+        get_property(warned GLOBAL PROPERTY _specfem_benchmark_uv_warned)
         if(NOT warned)
             message(STATUS
-                "uvx not found: benchmark Snakefile dry-run tests are skipped")
-            set_property(GLOBAL PROPERTY _specfem_benchmark_uvx_warned TRUE)
+                "uv not found: benchmark Snakefile dry-run tests are skipped")
+            set_property(GLOBAL PROPERTY _specfem_benchmark_uv_warned TRUE)
         endif()
         return()
     endif()
@@ -84,8 +85,8 @@ function(specfem_add_benchmark)
     string(REPLACE "/" "." test_suffix "${relative_dir}")
     add_test(
         NAME "benchmark_dry_run.${test_suffix}"
-        COMMAND "${SPECFEM_UVX_EXECUTABLE}"
-            --from "snakemake==${SPECFEM_BENCHMARK_SNAKEMAKE_VERSION}"
+        COMMAND "${SPECFEM_UV_EXECUTABLE}" run
+            --project "${CMAKE_SOURCE_DIR}" --group examples
             snakemake -n -s "${destination}/Snakefile"
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
     set_tests_properties("benchmark_dry_run.${test_suffix}"
