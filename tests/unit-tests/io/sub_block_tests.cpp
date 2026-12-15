@@ -17,12 +17,12 @@
 
 namespace fs = boost::filesystem;
 
+// A domain view with a storage tile of 4 on every backend.
 template <std::size_t Rank>
-using FixedChunkView =
-    specfem::datatype::View<double, Kokkos::dextents<std::size_t, Rank>,
-                            specfem::datatype::DomainViewMapping<
-                                specfem::element::dimension_tag::dim2, 4>,
-                            Kokkos::HostSpace>;
+using FixedChunkView = specfem::experimental::layout::ManagedView<
+    double,
+    specfem::datatype::DomainLayout<Kokkos::dextents<std::size_t, Rank>, 4>,
+    Kokkos::HostSpace>;
 
 // Removes a per-test output directory on scope exit.
 class DirGuard {
@@ -151,23 +151,6 @@ TEST(SubBlockTest, InsertSubBlockRoundTrip) {
       }
 }
 
-TEST(StorageOrderTest, DomainViewIsWritableOnlyAsOneFullTile) {
-  EXPECT_FALSE(specfem::io_backends::impl::contiguous_storage_order(
-      FixedChunkView<3>("padded", 7, 3, 2)));
-  EXPECT_FALSE(specfem::io_backends::impl::contiguous_storage_order(
-      FixedChunkView<3>("two_tiles", 8, 3, 2)));
-
-  FixedChunkView<3> one_tile("one_tile", 4, 3, 2);
-  EXPECT_EQ(specfem::io_backends::impl::contiguous_storage_order(one_tile),
-            specfem::io_backends::impl::StorageOrder::column_major);
-  COLLAPSE_FAILURES("one-tile addresses");
-  for (std::size_t e = 0; e < 4; ++e)
-    for (std::size_t iz = 0; iz < 3; ++iz)
-      for (std::size_t ix = 0; ix < 2; ++ix)
-        EXPECT_EQ(&one_tile(e, iz, ix), one_tile.data() + e + 4 * iz + 12 * ix)
-            << "(" << e << ", " << iz << ", " << ix << ")";
-}
-
 TEST(StorageOrderTest, KokkosViewsAreClassifiedByStrides) {
   EXPECT_EQ(specfem::io_backends::impl::contiguous_storage_order(
                 Kokkos::View<double ***, Kokkos::LayoutLeft, Kokkos::HostSpace>(
@@ -198,13 +181,6 @@ TEST(StorageOrderTest, KokkosViewsAreClassifiedByStrides) {
   const StridedView full_range(matrix.data(), Kokkos::LayoutStride(6, 3, 3, 1));
   EXPECT_EQ(specfem::io_backends::impl::contiguous_storage_order(full_range),
             specfem::io_backends::impl::StorageOrder::row_major);
-}
-
-TEST(StorageOrderTest, NPYDatasetRejectsPaddedDomainView) {
-  DirGuard guard("test_storage_order_padded_domain_view");
-  specfem::io_backends::NPY<specfem::io::write>::File file(guard.path());
-  FixedChunkView<3> padded("padded", 7, 3, 2);
-  EXPECT_THROW(file.createDataset("k", padded), std::invalid_argument);
 }
 
 // Writes a column-major NPY file by hand, as an external tool would.

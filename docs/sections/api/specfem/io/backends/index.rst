@@ -58,5 +58,6 @@ straight into the solver's views. That storage is LayoutLeft on CPU builds and
 tiled over the element axis on GPU builds. Both are tiled layouts, LayoutLeft
 being a single tile spanning every element, so the group's ``storage_tile_width``
 dataset records the element tile width, and the reader rejects a file whose value
-differs from the current build. Checkpoints therefore do not move between CPU and
+differs from the current build. Every view in a group must give the same width,
+and the writer throws otherwise. Checkpoints therefore do not move between CPU and
 GPU builds, or between GPU builds with different storage chunk sizes.
