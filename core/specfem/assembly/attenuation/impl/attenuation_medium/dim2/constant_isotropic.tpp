@@ -5,6 +5,7 @@
 #include "specfem/attenuation/compute_factors.hpp"
 #include "specfem/attenuation/compute_tau_sigma.hpp"
 #include "specfem/attenuation/quality_factor_fit.hpp"
+#include "specfem/attenuation/strain_source.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/constants.hpp"
 #include "specfem/data_access/container.hpp"
@@ -125,24 +126,13 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
     h_memory_variable_Rxz =
         specfem::experimental::layout::create_mirror_view(memory_variable_Rxz);
 
-    epsilon_xx_att =
-        scalar_view_type("epsilon_xx_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_xx_att =
-        specfem::experimental::layout::create_mirror_view(epsilon_xx_att);
-    specfem::experimental::layout::fill(epsilon_xx_att,
-                                        static_cast<type_real>(0));
-    epsilon_zz_att =
-        scalar_view_type("epsilon_zz_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_zz_att =
-        specfem::experimental::layout::create_mirror_view(epsilon_zz_att);
-    specfem::experimental::layout::fill(epsilon_zz_att,
-                                        static_cast<type_real>(0));
-    epsilon_xz_att =
-        scalar_view_type("epsilon_xz_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_xz_att =
-        specfem::experimental::layout::create_mirror_view(epsilon_xz_att);
-    specfem::experimental::layout::fill(epsilon_xz_att,
-                                        static_cast<type_real>(0));
+    // no-op for the velocity-gradient formulation, otherwise allocates
+    // epsilon_xx, epsilon_zz, epsilon_xz
+    for_each_strain_view([&](const char *label, auto &view, auto &host_view) {
+      view = scalar_view_type(label, nspec_attn, ngllz, ngllx);
+      host_view = specfem::experimental::layout::create_mirror_view(view);
+      specfem::experimental::layout::fill(view, static_cast<type_real>(0));
+    });
 
     element_range = elements;
 
@@ -386,9 +376,11 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
                                              memory_variable_Rxx);
     specfem::experimental::layout::deep_copy(h_memory_variable_Rxz,
                                              memory_variable_Rxz);
-    specfem::experimental::layout::deep_copy(h_epsilon_xx_att, epsilon_xx_att);
-    specfem::experimental::layout::deep_copy(h_epsilon_zz_att, epsilon_zz_att);
-    specfem::experimental::layout::deep_copy(h_epsilon_xz_att, epsilon_xz_att);
+    // no-op for the velocity-gradient formulation, otherwise syncs
+    // epsilon_xx, epsilon_zz, epsilon_xz
+    for_each_strain_view([](const char *, auto &view, auto &host_view) {
+      specfem::experimental::layout::deep_copy(host_view, view);
+    });
   }
 
   void copy_to_device() {
@@ -402,9 +394,81 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
                                              h_memory_variable_Rxx);
     specfem::experimental::layout::deep_copy(memory_variable_Rxz,
                                              h_memory_variable_Rxz);
-    specfem::experimental::layout::deep_copy(epsilon_xx_att, h_epsilon_xx_att);
-    specfem::experimental::layout::deep_copy(epsilon_zz_att, h_epsilon_zz_att);
-    specfem::experimental::layout::deep_copy(epsilon_xz_att, h_epsilon_xz_att);
+    // no-op for the velocity-gradient formulation, otherwise syncs
+    // epsilon_xx, epsilon_zz, epsilon_xz
+    for_each_strain_view([](const char *, auto &view, auto &host_view) {
+      specfem::experimental::layout::deep_copy(view, host_view);
+    });
+  }
+
+  /**
+   * @brief Visit every strain view with its label and host mirror.
+   *
+   * The one list of strain views: allocation, host/device sync and the
+   * snapshot all go through it. Visits nothing unless
+   * specfem::attenuation::stores_strain; the strain views then stay
+   * unallocated.
+   *
+   * @tparam FunctorType Callable `(const char *, View &, HostMirror &)`
+   * @param f Functor applied to each strain view
+   */
+  template <typename FunctorType>
+  void for_each_strain_view([[maybe_unused]] FunctorType &&f) {
+    if constexpr (specfem::attenuation::stores_strain) {
+      f("epsilon_xx_att", epsilon_xx_att, h_epsilon_xx_att);
+      f("epsilon_zz_att", epsilon_zz_att, h_epsilon_zz_att);
+      f("epsilon_xz_att", epsilon_xz_att, h_epsilon_xz_att);
+    }
+  }
+
+  /// Load the previous-step strain of one GLL point; no-op without storage.
+  template <typename IndexType, typename PointType>
+  KOKKOS_INLINE_FUNCTION void
+  load_strain_values([[maybe_unused]] const IndexType &index,
+                     [[maybe_unused]] PointType &point) const {
+    if constexpr (specfem::attenuation::stores_strain) {
+      const int i = index.ispec - element_range.begin_index();
+      if constexpr (!IndexType::using_simd) {
+        point.epsilon_xx = epsilon_xx_att(i, index.iz, index.ix);
+        point.epsilon_zz = epsilon_zz_att(i, index.iz, index.ix);
+        point.epsilon_xz = epsilon_xz_att(i, index.iz, index.ix);
+      } else {
+        using simd = typename PointType::simd;
+        using tag_type = typename simd::tag_type;
+        const auto mask = index.template get_mask<simd>();
+        point.epsilon_xx = Kokkos::Experimental::simd_partial_load(
+            &epsilon_xx_att(i, index.iz, index.ix), mask, tag_type());
+        point.epsilon_zz = Kokkos::Experimental::simd_partial_load(
+            &epsilon_zz_att(i, index.iz, index.ix), mask, tag_type());
+        point.epsilon_xz = Kokkos::Experimental::simd_partial_load(
+            &epsilon_xz_att(i, index.iz, index.ix), mask, tag_type());
+      }
+    }
+  }
+
+  /// Store the strain of one GLL point; no-op without storage.
+  template <typename IndexType, typename PointType>
+  KOKKOS_INLINE_FUNCTION void
+  store_strain_values([[maybe_unused]] const IndexType &index,
+                      [[maybe_unused]] const PointType &point) const {
+    if constexpr (specfem::attenuation::stores_strain) {
+      const int i = index.ispec - element_range.begin_index();
+      if constexpr (!IndexType::using_simd) {
+        epsilon_xx_att(i, index.iz, index.ix) = point.epsilon_xx;
+        epsilon_zz_att(i, index.iz, index.ix) = point.epsilon_zz;
+        epsilon_xz_att(i, index.iz, index.ix) = point.epsilon_xz;
+      } else {
+        using simd = typename PointType::simd;
+        using tag_type = typename simd::tag_type;
+        const auto mask = index.template get_mask<simd>();
+        Kokkos::Experimental::simd_partial_store(
+            point.epsilon_xx, &epsilon_xx_att(i, index.iz, index.ix), mask, tag_type());
+        Kokkos::Experimental::simd_partial_store(
+            point.epsilon_zz, &epsilon_zz_att(i, index.iz, index.ix), mask, tag_type());
+        Kokkos::Experimental::simd_partial_store(
+            point.epsilon_xz, &epsilon_xz_att(i, index.iz, index.ix), mask, tag_type());
+      }
+    }
   }
 
   /**
@@ -429,9 +493,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
         point.Rxz(j) = memory_variable_Rxz(i, index.iz, index.ix, j);
         point.Rkappa(j) = memory_variable_kappa(i, index.iz, index.ix, j);
       }
-      point.epsilon_xx = epsilon_xx_att(i, index.iz, index.ix);
-      point.epsilon_zz = epsilon_zz_att(i, index.iz, index.ix);
-      point.epsilon_xz = epsilon_xz_att(i, index.iz, index.ix);
     } else {
       using simd = typename PointType::simd;
       using mask_type = typename simd::mask_type;
@@ -451,13 +512,9 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
         point.Rkappa(j) = Kokkos::Experimental::simd_partial_load(
             &memory_variable_kappa(i, index.iz, index.ix, j), mask, tag_type());
       }
-      point.epsilon_xx = Kokkos::Experimental::simd_partial_load(
-          &epsilon_xx_att(i, index.iz, index.ix), mask, tag_type());
-      point.epsilon_zz = Kokkos::Experimental::simd_partial_load(
-          &epsilon_zz_att(i, index.iz, index.ix), mask, tag_type());
-      point.epsilon_xz = Kokkos::Experimental::simd_partial_load(
-          &epsilon_xz_att(i, index.iz, index.ix), mask, tag_type());
     }
+    // no-op for the velocity-gradient formulation
+    load_strain_values(index, point);
   }
 
   /**
@@ -478,9 +535,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
         memory_variable_Rxz(i, index.iz, index.ix, j) = point.Rxz(j);
         memory_variable_kappa(i, index.iz, index.ix, j) = point.Rkappa(j);
       }
-      epsilon_xx_att(i, index.iz, index.ix) = point.epsilon_xx;
-      epsilon_zz_att(i, index.iz, index.ix) = point.epsilon_zz;
-      epsilon_xz_att(i, index.iz, index.ix) = point.epsilon_xz;
     } else {
       using simd = typename PointType::simd;
       using mask_type = typename simd::mask_type;
@@ -497,16 +551,9 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
             point.Rkappa(j), &memory_variable_kappa(i, index.iz, index.ix, j),
             mask, tag_type());
       }
-      Kokkos::Experimental::simd_partial_store(
-          point.epsilon_xx, &epsilon_xx_att(i, index.iz, index.ix), mask,
-          tag_type());
-      Kokkos::Experimental::simd_partial_store(
-          point.epsilon_zz, &epsilon_zz_att(i, index.iz, index.ix), mask,
-          tag_type());
-      Kokkos::Experimental::simd_partial_store(
-          point.epsilon_xz, &epsilon_xz_att(i, index.iz, index.ix), mask,
-          tag_type());
     }
+    // no-op for the velocity-gradient formulation
+    store_strain_values(index, point);
   }
 };
 

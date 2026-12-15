@@ -2,6 +2,7 @@
 
 #include "specfem/assembly/attenuation.hpp"
 #include "specfem/assembly/attenuation/impl/attenuation_medium.hpp"
+#include "specfem/attenuation/strain_source.hpp"
 #include "specfem/datatype/domain_view.hpp"
 #include "specfem/element.hpp"
 #include "specfem/setup.hpp"
@@ -96,31 +97,35 @@ constexpr auto make_attenuation_view_pair(MediumMember on_medium,
  *
  * Every save, restore, refresh and reset in this header walks this one list, so
  * a new memory variable only has to be registered here. Visit order fixes the
- * order of the allocations and copies that follow.
+ * order of the allocations and copies that follow. The strain views are listed
+ * only when specfem::attenuation::stores_strain.
  *
  * @tparam MediumType The attenuation medium whose views are being listed
- * @return Tuple of six pairs in two dimensions, thirteen in three
+ * @return Tuple of pairs: three memory variables in two dimensions, seven in
+ * three, plus the strain components when strain is stored
  */
 template <typename MediumType> constexpr auto attenuation_views() {
   using Snapshot = AttenuationSnapshot<MediumType>;
 
-  auto in_plane = std::make_tuple(
+  auto memory_in_plane = std::make_tuple(
       make_attenuation_view_pair(&MediumType::memory_variable_kappa,
                                  &Snapshot::Rkappa),
       make_attenuation_view_pair(&MediumType::memory_variable_Rxx,
                                  &Snapshot::Rxx),
       make_attenuation_view_pair(&MediumType::memory_variable_Rxz,
-                                 &Snapshot::Rxz),
-      make_attenuation_view_pair(&MediumType::epsilon_xx_att,
-                                 &Snapshot::epsilon_xx),
-      make_attenuation_view_pair(&MediumType::epsilon_zz_att,
-                                 &Snapshot::epsilon_zz),
-      make_attenuation_view_pair(&MediumType::epsilon_xz_att,
-                                 &Snapshot::epsilon_xz));
+                                 &Snapshot::Rxz));
+
+  [[maybe_unused]] auto strain_in_plane =
+      std::make_tuple(make_attenuation_view_pair(&MediumType::epsilon_xx_att,
+                                                 &Snapshot::epsilon_xx),
+                      make_attenuation_view_pair(&MediumType::epsilon_zz_att,
+                                                 &Snapshot::epsilon_zz),
+                      make_attenuation_view_pair(&MediumType::epsilon_xz_att,
+                                                 &Snapshot::epsilon_xz));
 
   if constexpr (has_three_dimensional_memory_variables<MediumType>) {
-    return std::tuple_cat(
-        in_plane,
+    auto memory = std::tuple_cat(
+        memory_in_plane,
         std::make_tuple(make_attenuation_view_pair(
                             &MediumType::memory_variable_Ryy, &Snapshot::Ryy),
                         make_attenuation_view_pair(
@@ -128,15 +133,25 @@ template <typename MediumType> constexpr auto attenuation_views() {
                         make_attenuation_view_pair(
                             &MediumType::memory_variable_Rxy, &Snapshot::Rxy),
                         make_attenuation_view_pair(
-                            &MediumType::memory_variable_Ryz, &Snapshot::Ryz),
-                        make_attenuation_view_pair(&MediumType::epsilon_yy_att,
-                                                   &Snapshot::epsilon_yy),
-                        make_attenuation_view_pair(&MediumType::epsilon_xy_att,
-                                                   &Snapshot::epsilon_xy),
-                        make_attenuation_view_pair(&MediumType::epsilon_yz_att,
-                                                   &Snapshot::epsilon_yz)));
+                            &MediumType::memory_variable_Ryz, &Snapshot::Ryz)));
+    if constexpr (specfem::attenuation::stores_strain) {
+      auto strain_out_of_plane = std::make_tuple(
+          make_attenuation_view_pair(&MediumType::epsilon_yy_att,
+                                     &Snapshot::epsilon_yy),
+          make_attenuation_view_pair(&MediumType::epsilon_xy_att,
+                                     &Snapshot::epsilon_xy),
+          make_attenuation_view_pair(&MediumType::epsilon_yz_att,
+                                     &Snapshot::epsilon_yz));
+      return std::tuple_cat(memory, strain_in_plane, strain_out_of_plane);
+    } else {
+      return memory;
+    }
   } else {
-    return in_plane;
+    if constexpr (specfem::attenuation::stores_strain) {
+      return std::tuple_cat(memory_in_plane, strain_in_plane);
+    } else {
+      return memory_in_plane;
+    }
   }
 }
 
