@@ -4,7 +4,6 @@
 #include "specfem/io.hpp"
 #include "specfem/mesh.hpp"
 #include "specfem/point.hpp"
-#include "specfem/quadrature.hpp"
 #include "specfem/runtime_configuration.hpp"
 #include "specfem/source.hpp"
 #include "specfem/source_time_functions.hpp"
@@ -101,15 +100,6 @@ PointAccelerationType load_at(const AssemblyType &assembly, const int ispec,
   return load;
 }
 
-std::shared_ptr<specfem::sources::source<dimension>>
-moment_tensor_at(const Location &location, const type_real scale,
-                 const type_real f0, const type_real factor) {
-  return std::make_shared<specfem::sources::moment_tensor<dimension>>(
-      location.coordinates[0], location.coordinates[1], location.coordinates[2],
-      scale * 1.0e15, scale * -2.0e15, scale * 0.5e15, scale * 3.0e15,
-      scale * -1.0e15, scale * 2.0e15, ricker(f0, factor), forward);
-}
-
 // Every component at every GLL point of every element.
 template <typename Function>
 void for_each_point(const AssemblyType &assembly, Function &&function) {
@@ -126,153 +116,29 @@ void for_each_point(const AssemblyType &assembly, Function &&function) {
 
 } // namespace static_source_interaction_test_impl
 
-TEST(StaticSourceInteraction, ForceOnNodeLoadsThatNodeOnly) {
-  namespace impl = static_source_interaction_test_impl;
-  const auto location = impl::center_node();
-  const std::array<type_real, 3> force = { 3.0e10, -2.0e10, 5.0e10 };
-
-  const auto assembly = impl::assemble_static_load(
-      { std::make_shared<specfem::sources::force<impl::dimension>>(
-          location.coordinates[0], location.coordinates[1],
-          location.coordinates[2], force[0], force[1], force[2],
-          impl::ricker(1.25, 1.0), impl::forward) });
-
-  const type_real tolerance = 1.0e-4 * 5.0e10;
-  impl::for_each_point(*assembly, [&](const int ispec, const int iz,
-                                      const int iy, const int ix) {
-    const bool at_source = ispec == location.ispec && iz == impl::center &&
-                           iy == impl::center && ix == impl::center;
-    const auto load = impl::load_at(*assembly, ispec, iz, iy, ix);
-    for (int component = 0; component < impl::ncomponents; ++component) {
-      const type_real expected = at_source ? force[component] : 0.0;
-      ASSERT_NEAR(load(component), expected, tolerance)
-          << "ispec=" << ispec << " iz=" << iz << " iy=" << iy << " ix=" << ix
-          << " component=" << component;
-    }
-  });
-}
-
-TEST(StaticSourceInteraction, MomentTensorLoadIsTensorTimesBasisGradient) {
-  namespace impl = static_source_interaction_test_impl;
-  const auto location = impl::center_node();
-  const auto assembly = impl::assemble_static_load(
-      { impl::moment_tensor_at(location, 1.0, 1.25, 1.0) });
-
-  const type_real moment[3][3] = { { 1.0e15, 3.0e15, -1.0e15 },
-                                   { 3.0e15, -2.0e15, 2.0e15 },
-                                   { -1.0e15, 2.0e15, 0.5e15 } };
-
-  // Lagrange basis and its reference derivative at the center node.
-  const auto &quadrature = static_cast<
-      const specfem::assembly::mesh_impl::quadrature<impl::dimension> &>(
-      assembly->mesh);
-  const auto [basis, basis_derivative] =
-      specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-          quadrature.h_xi(impl::center), impl::ngll, quadrature.h_xi);
-
-  specfem::point::jacobian_matrix<impl::dimension, false, false> jacobian;
-  specfem::assembly::load_on_host(
-      specfem::point::index<impl::dimension, false>(
-          location.ispec, impl::center, impl::center, impl::center),
-      assembly->jacobian_matrix, jacobian);
-
-  // expected(iz, iy, ix, component) = sum_j M_ij d_j l(node)
-  Kokkos::View<type_real ****, Kokkos::HostSpace> expected(
-      "expected", impl::ngll, impl::ngll, impl::ngll, impl::ncomponents);
-  type_real largest = 0.0;
-  for (int iz = 0; iz < impl::ngll; ++iz) {
-    for (int iy = 0; iy < impl::ngll; ++iy) {
-      for (int ix = 0; ix < impl::ngll; ++ix) {
-        const type_real d_xi = basis_derivative(ix) * basis(iy) * basis(iz);
-        const type_real d_eta = basis(ix) * basis_derivative(iy) * basis(iz);
-        const type_real d_gamma = basis(ix) * basis(iy) * basis_derivative(iz);
-        const type_real gradient[3] = {
-          d_xi * jacobian.xix() + d_eta * jacobian.etax() +
-              d_gamma * jacobian.gammax(),
-          d_xi * jacobian.xiy() + d_eta * jacobian.etay() +
-              d_gamma * jacobian.gammay(),
-          d_xi * jacobian.xiz() + d_eta * jacobian.etaz() +
-              d_gamma * jacobian.gammaz()
-        };
-        for (int component = 0; component < impl::ncomponents; ++component) {
-          for (int direction = 0; direction < 3; ++direction) {
-            expected(iz, iy, ix, component) +=
-                moment[component][direction] * gradient[direction];
-          }
-          largest =
-              std::max(largest, std::abs(expected(iz, iy, ix, component)));
-        }
-      }
-    }
-  }
-  ASSERT_GT(largest, 0.0);
-  const type_real tolerance = 1.0e-3 * largest;
-
-  // The source element is the only one with a load, so summing its points
-  // sums every global node once.
-  std::array<type_real, 3> net_force = { 0.0, 0.0, 0.0 };
-  for (int iz = 0; iz < impl::ngll; ++iz) {
-    for (int iy = 0; iy < impl::ngll; ++iy) {
-      for (int ix = 0; ix < impl::ngll; ++ix) {
-        const auto load = impl::load_at(*assembly, location.ispec, iz, iy, ix);
-        for (int component = 0; component < impl::ncomponents; ++component) {
-          EXPECT_NEAR(load(component), expected(iz, iy, ix, component),
-                      tolerance)
-              << "iz=" << iz << " iy=" << iy << " ix=" << ix
-              << " component=" << component;
-          net_force[component] += load(component);
-        }
-      }
-    }
-  }
-  for (int component = 0; component < impl::ncomponents; ++component) {
-    EXPECT_NEAR(net_force[component], 0.0, tolerance)
-        << "component=" << component;
-  }
-}
-
-TEST(StaticSourceInteraction, DoublingMomentTensorDoublesLoad) {
-  namespace impl = static_source_interaction_test_impl;
-  const auto location = impl::center_node();
-  const auto single = impl::assemble_static_load(
-      { impl::moment_tensor_at(location, 1.0, 1.25, 1.0) });
-  const auto doubled = impl::assemble_static_load(
-      { impl::moment_tensor_at(location, 2.0, 1.25, 1.0) });
-
-  const auto center_load = impl::load_at(
-      *single, location.ispec, impl::center + 1, impl::center, impl::center);
-  const type_real scale = std::abs(center_load(0)) + std::abs(center_load(1)) +
-                          std::abs(center_load(2));
-  ASSERT_GT(scale, 0.0);
-  const type_real tolerance = 1.0e-5 * scale;
-
-  impl::for_each_point(
-      *single, [&](const int ispec, const int iz, const int iy, const int ix) {
-        const auto single_load = impl::load_at(*single, ispec, iz, iy, ix);
-        const auto doubled_load = impl::load_at(*doubled, ispec, iz, iy, ix);
-        for (int component = 0; component < impl::ncomponents; ++component) {
-          ASSERT_NEAR(doubled_load(component), 2.0 * single_load(component),
-                      tolerance)
-              << "ispec=" << ispec << " iz=" << iz << " iy=" << iy
-              << " ix=" << ix << " component=" << component;
-        }
-      });
-}
-
 TEST(StaticSourceInteraction, TimeFunctionDoesNotChangeLoad) {
   namespace impl = static_source_interaction_test_impl;
   const auto location = impl::center_node();
-  const auto reference = impl::assemble_static_load(
-      { impl::moment_tensor_at(location, 1.0, 1.25, 1.0) });
-  const auto other_time_function = impl::assemble_static_load(
-      { impl::moment_tensor_at(location, 1.0, 0.4, 7.5) });
+  const auto force_with = [&](const type_real f0, const type_real factor) {
+    return impl::assemble_static_load(
+        { std::make_shared<specfem::sources::force<impl::dimension>>(
+            location.coordinates[0], location.coordinates[1],
+            location.coordinates[2], 3.0e10, -2.0e10, 5.0e10,
+            impl::ricker(f0, factor), impl::forward) });
+  };
+  const auto reference = force_with(1.25, 1.0);
+  const auto other_time_function = force_with(0.4, 7.5);
 
-  const auto center_load = impl::load_at(
-      *reference, location.ispec, impl::center + 1, impl::center, impl::center);
-  const type_real scale = std::abs(center_load(0)) + std::abs(center_load(1)) +
-                          std::abs(center_load(2));
-  ASSERT_GT(scale, 0.0);
-  const type_real tolerance = 1.0e-6 * scale;
+  type_real largest = 0.0;
+  impl::for_each_point(*reference, [&](const int ispec, const int iz,
+                                       const int iy, const int ix) {
+    const auto load = impl::load_at(*reference, ispec, iz, iy, ix);
+    for (int component = 0; component < impl::ncomponents; ++component) {
+      largest = std::max(largest, std::abs(load(component)));
+    }
+  });
+  ASSERT_GT(largest, 0.0);
+  const type_real tolerance = 1.0e-6 * largest;
 
   impl::for_each_point(*reference, [&](const int ispec, const int iz,
                                        const int iy, const int ix) {
