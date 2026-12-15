@@ -2,6 +2,7 @@
 
 #include "specfem/experimental/layout/view.hpp"
 #include <Kokkos_Core.hpp>
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -47,6 +48,7 @@ template <typename NativeView> struct KokkosStorage {
     return access(offset);
   }
 
+  std::string label() const { return native.label(); }
   KOKKOS_INLINE_FUNCTION auto data() const { return native.data(); }
   KOKKOS_INLINE_FUNCTION std::size_t size() const { return native.span(); }
   KOKKOS_INLINE_FUNCTION typename NativeView::reference_type
@@ -62,6 +64,29 @@ template <typename NativeView> struct KokkosStorage {
                  "layout access to inaccessible memory space");))
     return native.data()[offset];
   }
+};
+
+// Shares the source when it is already mutable host-mirror storage, otherwise
+// names a mutable Kokkos-backed view in the host-mirror memory space with the
+// same mapping. physical.hpp reads this member, so the member and
+// create_mirror_view follow one rule.
+template <typename T, typename Mapping, typename NativeView>
+  requires(!transformed_mapping<std::remove_cv_t<Mapping>>)
+struct HostMirrorMember<T, Mapping, KokkosStorage<NativeView>> {
+private:
+  using host_mirror_memory_space =
+      typename NativeView::host_mirror_type::memory_space;
+
+public:
+  /// View type that create_mirror_view returns for this root.
+  using host_mirror_type = std::conditional_t<
+      std::is_same_v<typename NativeView::memory_space,
+                     host_mirror_memory_space> &&
+          !std::is_const_v<T>,
+      layout::View<T, Mapping, KokkosStorage<NativeView>>,
+      layout::View<std::remove_const_t<T>, Mapping,
+                   KokkosStorage<Kokkos::View<std::remove_const_t<T> *,
+                                              host_mirror_memory_space>>>>;
 };
 
 template <std::size_t I, typename NativeView>

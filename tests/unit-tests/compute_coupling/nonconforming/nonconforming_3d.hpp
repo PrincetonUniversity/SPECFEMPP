@@ -6,6 +6,7 @@
 #include "specfem/element/tags.hpp"
 #include "specfem/element_coupling/accessor.hpp"
 #include "specfem/medium_physics.hpp"
+#include "specfem/parallel_configuration/chunk_face_config.hpp"
 
 #include "specfem/point/nonconforming_interface3d.hpp"
 

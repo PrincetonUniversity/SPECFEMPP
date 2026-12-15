@@ -32,16 +32,16 @@ specfem::assembly::jacobian_matrix<
              ngllx),
       jacobian("specfem::assembly::jacobian_matrix::jacobian", nspec, ngllz,
                nglly, ngllx),
-      h_xix(specfem::datatype::create_mirror_view(xix)),
-      h_xiy(specfem::datatype::create_mirror_view(xiy)),
-      h_xiz(specfem::datatype::create_mirror_view(xiz)),
-      h_etax(specfem::datatype::create_mirror_view(etax)),
-      h_etay(specfem::datatype::create_mirror_view(etay)),
-      h_etaz(specfem::datatype::create_mirror_view(etaz)),
-      h_gammax(specfem::datatype::create_mirror_view(gammax)),
-      h_gammay(specfem::datatype::create_mirror_view(gammay)),
-      h_gammaz(specfem::datatype::create_mirror_view(gammaz)),
-      h_jacobian(specfem::datatype::create_mirror_view(jacobian)) {}
+      h_xix(specfem::experimental::layout::create_mirror_view(xix)),
+      h_xiy(specfem::experimental::layout::create_mirror_view(xiy)),
+      h_xiz(specfem::experimental::layout::create_mirror_view(xiz)),
+      h_etax(specfem::experimental::layout::create_mirror_view(etax)),
+      h_etay(specfem::experimental::layout::create_mirror_view(etay)),
+      h_etaz(specfem::experimental::layout::create_mirror_view(etaz)),
+      h_gammax(specfem::experimental::layout::create_mirror_view(gammax)),
+      h_gammay(specfem::experimental::layout::create_mirror_view(gammay)),
+      h_gammaz(specfem::experimental::layout::create_mirror_view(gammaz)),
+      h_jacobian(specfem::experimental::layout::create_mirror_view(jacobian)) {}
 
 template <typename ShapeFunctionView, typename CoordinateView>
 void initialize_jacobian_matrix(
@@ -74,16 +74,16 @@ void initialize_jacobian_matrix(
 
 void specfem::assembly::jacobian_matrix<
     specfem::element::dimension_tag::dim3>::sync_views() {
-  specfem::datatype::deep_copy(xix, h_xix);
-  specfem::datatype::deep_copy(xiy, h_xiy);
-  specfem::datatype::deep_copy(xiz, h_xiz);
-  specfem::datatype::deep_copy(etax, h_etax);
-  specfem::datatype::deep_copy(etay, h_etay);
-  specfem::datatype::deep_copy(etaz, h_etaz);
-  specfem::datatype::deep_copy(gammax, h_gammax);
-  specfem::datatype::deep_copy(gammay, h_gammay);
-  specfem::datatype::deep_copy(gammaz, h_gammaz);
-  specfem::datatype::deep_copy(jacobian, h_jacobian);
+  specfem::experimental::layout::deep_copy(xix, h_xix);
+  specfem::experimental::layout::deep_copy(xiy, h_xiy);
+  specfem::experimental::layout::deep_copy(xiz, h_xiz);
+  specfem::experimental::layout::deep_copy(etax, h_etax);
+  specfem::experimental::layout::deep_copy(etay, h_etay);
+  specfem::experimental::layout::deep_copy(etaz, h_etaz);
+  specfem::experimental::layout::deep_copy(gammax, h_gammax);
+  specfem::experimental::layout::deep_copy(gammay, h_gammay);
+  specfem::experimental::layout::deep_copy(gammaz, h_gammaz);
+  specfem::experimental::layout::deep_copy(jacobian, h_jacobian);
 }
 
 std::tuple<bool,
@@ -187,16 +187,16 @@ specfem::assembly::jacobian_matrix<specfem::element::dimension_tag::dim3>::
                assembly_mesh.nspec, assembly_mesh.element_grid.ngllz,
                assembly_mesh.element_grid.nglly,
                assembly_mesh.element_grid.ngllx),
-      h_xix(specfem::datatype::create_mirror_view(xix)),
-      h_xiy(specfem::datatype::create_mirror_view(xiy)),
-      h_xiz(specfem::datatype::create_mirror_view(xiz)),
-      h_etax(specfem::datatype::create_mirror_view(etax)),
-      h_etay(specfem::datatype::create_mirror_view(etay)),
-      h_etaz(specfem::datatype::create_mirror_view(etaz)),
-      h_gammax(specfem::datatype::create_mirror_view(gammax)),
-      h_gammay(specfem::datatype::create_mirror_view(gammay)),
-      h_gammaz(specfem::datatype::create_mirror_view(gammaz)),
-      h_jacobian(specfem::datatype::create_mirror_view(jacobian)) {
+      h_xix(specfem::experimental::layout::create_mirror_view(xix)),
+      h_xiy(specfem::experimental::layout::create_mirror_view(xiy)),
+      h_xiz(specfem::experimental::layout::create_mirror_view(xiz)),
+      h_etax(specfem::experimental::layout::create_mirror_view(etax)),
+      h_etay(specfem::experimental::layout::create_mirror_view(etay)),
+      h_etaz(specfem::experimental::layout::create_mirror_view(etaz)),
+      h_gammax(specfem::experimental::layout::create_mirror_view(gammax)),
+      h_gammay(specfem::experimental::layout::create_mirror_view(gammay)),
+      h_gammaz(specfem::experimental::layout::create_mirror_view(gammaz)),
+      h_jacobian(specfem::experimental::layout::create_mirror_view(jacobian)) {
 
   nspec = assembly_mesh.nspec;
   ngllx = assembly_mesh.element_grid.ngllx;
@@ -209,15 +209,15 @@ specfem::assembly::jacobian_matrix<specfem::element::dimension_tag::dim3>::
   initialize_jacobian_matrix(nspec, ngllz, nglly, ngllx, *this,
                              shape_derivatives, coordinates);
 
-  specfem::datatype::deep_copy(h_xix, xix);
-  specfem::datatype::deep_copy(h_xiy, xiy);
-  specfem::datatype::deep_copy(h_xiz, xiz);
-  specfem::datatype::deep_copy(h_etax, etax);
-  specfem::datatype::deep_copy(h_etay, etay);
-  specfem::datatype::deep_copy(h_etaz, etaz);
-  specfem::datatype::deep_copy(h_gammax, gammax);
-  specfem::datatype::deep_copy(h_gammay, gammay);
-  specfem::datatype::deep_copy(h_gammaz, gammaz);
-  specfem::datatype::deep_copy(h_jacobian, jacobian);
+  specfem::experimental::layout::deep_copy(h_xix, xix);
+  specfem::experimental::layout::deep_copy(h_xiy, xiy);
+  specfem::experimental::layout::deep_copy(h_xiz, xiz);
+  specfem::experimental::layout::deep_copy(h_etax, etax);
+  specfem::experimental::layout::deep_copy(h_etay, etay);
+  specfem::experimental::layout::deep_copy(h_etaz, etaz);
+  specfem::experimental::layout::deep_copy(h_gammax, gammax);
+  specfem::experimental::layout::deep_copy(h_gammay, gammay);
+  specfem::experimental::layout::deep_copy(h_gammaz, gammaz);
+  specfem::experimental::layout::deep_copy(h_jacobian, jacobian);
   return;
 }

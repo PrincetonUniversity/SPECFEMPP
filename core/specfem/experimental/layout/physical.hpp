@@ -15,16 +15,6 @@ struct PhysicalRoot<layout::View<T, Mapping, KokkosStorage<NativeView>>>
           T, Mapping, KokkosStorage<NativeView>>::is_physical_root> {
   using native_type = NativeView;
   using memory_space = typename NativeView::memory_space;
-  using host_mirror_memory_space =
-      typename NativeView::host_mirror_type::memory_space;
-  // Shares the source when it is already mutable host-mirror storage.
-  using host_mirror_type = std::conditional_t<
-      std::is_same_v<memory_space, host_mirror_memory_space> &&
-          !std::is_const_v<T>,
-      layout::View<T, Mapping, KokkosStorage<NativeView>>,
-      layout::View<std::remove_const_t<T>, Mapping,
-                   KokkosStorage<Kokkos::View<std::remove_const_t<T> *,
-                                              host_mirror_memory_space>>>>;
 };
 
 template <typename View>
@@ -70,7 +60,8 @@ concept PhysicalCopy =
     physical_descriptor_compatible<DstView, SrcView>;
 
 template <typename A, typename B>
-constexpr bool equal_physical_tree(const A &a, const B &b) {
+KOKKOS_INLINE_FUNCTION constexpr bool equal_physical_tree(const A &a,
+                                                          const B &b) {
   if constexpr (layout::is_tuple_v<A>) {
     return [&]<std::size_t... I>(std::index_sequence<I...>) {
       return (equal_physical_tree(layout::get<I>(a), layout::get<I>(b)) && ...);
@@ -80,18 +71,30 @@ constexpr bool equal_physical_tree(const A &a, const B &b) {
   }
 }
 
+// Exact equality of shape, strides, displacement, logical extents, emptiness
+// and physical span.
+template <typename A, typename B>
+KOKKOS_INLINE_FUNCTION constexpr bool same_physical_descriptor(const A &a,
+                                                               const B &b) {
+  return equal_physical_tree(physical_descriptor(a), physical_descriptor(b)) &&
+         a.empty() == b.empty() &&
+         a.required_span_size() == b.required_span_size();
+}
+
 template <typename DstView, typename SrcView>
 void require_physical_descriptor([[maybe_unused]] const DstView &destination,
                                  [[maybe_unused]] const SrcView &source) {
 #ifndef NDEBUG
-  const auto &a = destination.layout();
-  const auto &b = source.layout();
-  require(equal_physical_tree(physical_descriptor(a), physical_descriptor(b)) &&
-              a.empty() == b.empty() &&
-              destination.required_span_size() == source.required_span_size(),
+  require(same_physical_descriptor(destination.layout(), source.layout()),
           "layout physical descriptor mismatch");
 #endif
 }
+
+template <typename View, typename Mapping>
+concept ViewWithMapping =
+    ViewTraits<View>::is_view &&
+    std::is_same_v<std::remove_cv_t<typename View::mapping_type>,
+                   std::remove_cv_t<Mapping>>;
 
 // Physical operations write [data, data + span). A native view owns every
 // element in that range only when its span is contiguous. A strided or sliced
@@ -124,6 +127,58 @@ template <typename View> auto physical_storage(const View &view) {
 namespace specfem::experimental::layout {
 
 /**
+ * @brief Check that each view can reuse an offset from the given layout.
+ *
+ * Debug builds abort if shape, strides, displacement, logical extents,
+ * emptiness or physical span differ. Optimized release builds elide the
+ * check. Device callable.
+ *
+ * @tparam Mapping Mapping type that supplies the offset.
+ * @tparam Views One or more view types with the same mapping type.
+ * @param reference_layout Layout used to compute the offset.
+ * @param views Views that reuse the offset.
+ */
+template <typename Mapping, typename... Views>
+  requires(sizeof...(Views) > 0 &&
+           (layout_impl::ViewWithMapping<Views, Mapping> && ...))
+KOKKOS_INLINE_FUNCTION void
+require_layout([[maybe_unused]] const Mapping &reference_layout,
+               [[maybe_unused]] const Views &...views) {
+#ifndef NDEBUG
+  layout_impl::require((layout_impl::same_physical_descriptor(reference_layout,
+                                                              views.layout()) &&
+                        ...),
+                       "layout mismatch at a raw offset site");
+#endif
+}
+
+/**
+ * @brief Require two views to have exactly equal layouts before they share a
+ * raw offset.
+ *
+ * Raw-offset sites compute one offset with offset() and apply it with
+ * at_offset() to several fields, such as a device root and its host mirror.
+ * That is correct only when the layouts are equal, so each site calls this
+ * check. Layouts of different types do not compile. Builds with checks abort
+ * when shape, strides, displacement, logical extents, emptiness or physical
+ * span differ; release builds compile the call to nothing. Device callable.
+ * @tparam A First view type. @tparam B Second view type, with the same
+ * mapping type and any storage.
+ * @param first View whose layout the offset was computed from.
+ * @param second View that reuses the offset.
+ */
+template <typename A, typename B>
+  requires layout_impl::ViewTraits<A>::is_view &&
+           layout_impl::ViewWithMapping<B, typename A::mapping_type>
+KOKKOS_INLINE_FUNCTION void
+require_same_layout([[maybe_unused]] const A &first,
+                    [[maybe_unused]] const B &second) {
+#ifndef NDEBUG
+  require_layout(first.layout(), second);
+#endif
+}
+
+/**
  * @brief Create a mutable host mirror without copying source values.
  * @tparam T Element type. @tparam Mapping Root mapping.
  * @tparam Storage Backing storage.
@@ -142,7 +197,7 @@ template <typename T, typename Mapping, typename Storage>
 auto create_mirror_view(const View<T, Mapping, Storage> &source) {
   layout_impl::require_physical_region(source);
   using Source = View<T, Mapping, Storage>;
-  using Mirror = typename layout_impl::PhysicalRoot<Source>::host_mirror_type;
+  using Mirror = typename Source::host_mirror_type;
   if constexpr (std::is_same_v<Mirror, Source>) {
     return source;
   } else {

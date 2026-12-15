@@ -2,6 +2,7 @@
 
 #include "specfem/assembly/assembly.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/io/impl/checkpoint_tile_width.hpp"
 #include "specfem/io/wavefield/writer.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/mpi.hpp"
@@ -209,18 +210,25 @@ void specfem::io::wavefield_writer<OutputLibrary>::run(
 
                 // Restart state is the raw rank-1 storage. Its layout is fixed
                 // by the element tile width, which is stamped so the reader
-                // can reject files from a build with a different layout.
-                Kokkos::View<int *, Kokkos::HostSpace> tile_width_view(
-                    "storage_tile_width", 1);
+                // can reject files from a build with a different layout. The
+                // group holds one stamp, so every view must share the width.
+                // Check them all before writing, so a mismatch leaves no
+                // partial group.
+                specfem::io::impl::CheckpointTileWidth tile_width;
                 medium.for_each_checkpoint_view(
                     [&](const std::string &name, const auto &view) {
-                      tile_width_view(0) = static_cast<int>(
-                          specfem::datatype::storage_tile_width(view));
+                      tile_width.record(name, view);
+                    });
+                medium.for_each_checkpoint_view(
+                    [&](const std::string &name, const auto &view) {
                       att_group
                           .createDataset(name,
                                          specfem::datatype::storage_view(view))
                           .write();
                     });
+                Kokkos::View<int *, Kokkos::HostSpace> tile_width_view(
+                    "storage_tile_width", 1);
+                tile_width_view(0) = static_cast<int>(tile_width.value());
                 att_group.createDataset("storage_tile_width", tile_width_view)
                     .write();
               }

@@ -6,14 +6,15 @@ DATA_CONTAINER
 Overview
 --------
 
-The ``DATA_CONTAINER`` macro is a utility for generating standard data container structures for different medium types in SPECFEMPP. It creates a structured collection of ``DomainView2d`` elements with consistent interface methods for accessing and synchronizing data between host and device memory spaces.
+The ``DATA_CONTAINER`` macro is a utility for generating standard data container structures for different medium types in SPECFEMPP. It creates a structured collection of ``specfem::datatype::DomainView`` elements (:ref:`specfem_api_datatypes_domain_view`) with consistent interface methods for accessing and synchronizing data between host and device memory spaces.
 
-Domain views use native ``Kokkos::View`` storage with ``Kokkos::LayoutLeft``
-on CPU backends and retain tiled storage on CUDA and HIP backends. Both expose
-``mapping()`` for converting logical indices to a flat offset and ``data()``
-for accessing the underlying allocation. Use ``specfem::datatype::create_mirror_view``
-and ``specfem::datatype::deep_copy`` to preserve the selected layout when moving
-data between host and device.
+Domain views use LayoutLeft storage on CPU backends and tiled storage on CUDA
+and HIP backends. The generated accessors compute one raw offset per point with
+``offset()`` on the first field and apply it to every field with
+``at_offset()``, after ``specfem::experimental::layout::require_same_layout``
+checks each field's layout in debug builds. Host mirrors and transfers use
+``specfem::experimental::layout::create_mirror_view`` and ``deep_copy``, which
+preserve the layout.
 
 Property files retain their staged logical ordering. Raw kernel datasets and
 attenuation checkpoints follow the physical storage layout; checkpoints from
@@ -26,14 +27,14 @@ Syntax
 
    DATA_CONTAINER(param1, param2, ...)
 
-Where ``param1``, ``param2``, etc. are the names of the ``DomainView2d`` elements to be included in the container.
+Where ``param1``, ``param2``, etc. are the names of the ``DomainView`` elements to be included in the container.
 
 Description
 -----------
 
 The ``DATA_CONTAINER`` macro generates:
 
-1. A set of ``DomainView2d`` fields with the specified names
+1. A set of ``DomainView`` fields with the specified names
 2. Corresponding host mirror variables for each field
 3. Constructors that initialize these views with the proper dimensions
 4. Methods to iterate over elements on both device and host
@@ -75,7 +76,7 @@ Basic Usage
      DATA_CONTAINER(rho, kappa, mu)
    };
 
-This generates a container with three ``DomainView2d`` elements: ``rho``, ``kappa``, and ``mu``.
+This generates a container with three ``DomainView`` elements: ``rho``, ``kappa``, and ``mu``.
 
 In Context of SPECFEMPP
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -101,28 +102,43 @@ For ``DATA_CONTAINER(rho, kappa)``, the generated code includes:
 
 .. code-block:: cpp
 
-   // Field definitions
-   DomainView2d<type_real, 3, Kokkos::DefaultExecutionSpace::memory_space> rho;
-   DomainView2d<type_real, 3, Kokkos::DefaultExecutionSpace::memory_space> kappa;
-   typename decltype(rho)::HostMirror h_rho;
-   typename decltype(kappa)::HostMirror h_kappa;
+   namespace hl = specfem::experimental::layout;
+
+   // Field definitions, here for a 2D container
+   using domain_view_type = specfem::datatype::DomainView<
+       type_real, 3, Kokkos::DefaultExecutionSpace::memory_space>;
+   domain_view_type rho;
+   domain_view_type kappa;
+   typename decltype(rho)::host_mirror_type h_rho;
+   typename decltype(kappa)::host_mirror_type h_kappa;
 
    // Constructor
-   data_container(const int nspec, const int ngllz, const int ngllx)
-       : rho("rho", nspec, ngllz, ngllx),
-         kappa("kappa", nspec, ngllz, ngllx),
-         h_rho(specfem::kokkos::create_mirror_view(rho)),
-         h_kappa(specfem::kokkos::create_mirror_view(kappa)) {}
+   data_container(const int nspec,
+                  const specfem::mesh_entity::element_grid<U> &grid)
+       : rho("rho", nspec, grid.ngllz, grid.ngllx),
+         kappa("kappa", nspec, grid.ngllz, grid.ngllx),
+         h_rho(hl::create_mirror_view(rho)),
+         h_kappa(hl::create_mirror_view(kappa)) {}
+
+   // Point access: one offset, reused by every field
+   void for_each_on_host(const IndexType &index, FunctorType f) const {
+     const std::size_t _index =
+         specfem::medium_container::impl::get_flat_index(rho, index);
+     hl::require_same_layout(rho, h_rho);
+     f(h_rho.at_offset(_index), 0);
+     hl::require_same_layout(rho, h_kappa);
+     f(h_kappa.at_offset(_index), 1);
+   }
 
    // Synchronization methods
    void copy_to_device() {
-     specfem::kokkos::deep_copy(rho, h_rho);
-     specfem::kokkos::deep_copy(kappa, h_kappa);
+     hl::deep_copy(rho, h_rho);
+     hl::deep_copy(kappa, h_kappa);
    }
 
    void copy_to_host() {
-     specfem::kokkos::deep_copy(h_rho, rho);
-     specfem::kokkos::deep_copy(h_kappa, kappa);
+     hl::deep_copy(h_rho, rho);
+     hl::deep_copy(h_kappa, kappa);
    }
 
    // And other accessor methods...

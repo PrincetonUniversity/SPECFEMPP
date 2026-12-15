@@ -31,22 +31,22 @@ template <>
 struct ContainerValueType<specfem::data_access::ContainerType::domain,
                           specfem::element::dimension_tag::dim2> {
   template <typename T, typename MemorySpace>
-  using scalar_type = specfem::datatype::DomainView2d<T, 3, MemorySpace>;
+  using scalar_type = specfem::datatype::DomainView<T, 3, MemorySpace>;
   template <typename T, typename MemorySpace>
-  using vector_type = specfem::datatype::DomainView2d<T, 4, MemorySpace>;
+  using vector_type = specfem::datatype::DomainView<T, 4, MemorySpace>;
   template <typename T, typename MemorySpace>
-  using tensor_type = specfem::datatype::DomainView2d<T, 5, MemorySpace>;
+  using tensor_type = specfem::datatype::DomainView<T, 5, MemorySpace>;
 };
 
 template <>
 struct ContainerValueType<specfem::data_access::ContainerType::domain,
                           specfem::element::dimension_tag::dim3> {
   template <typename T, typename MemorySpace>
-  using scalar_type = specfem::datatype::DomainView3d<T, 4, MemorySpace>;
+  using scalar_type = specfem::datatype::DomainView<T, 4, MemorySpace>;
   template <typename T, typename MemorySpace>
-  using vector_type = specfem::datatype::DomainView3d<T, 5, MemorySpace>;
+  using vector_type = specfem::datatype::DomainView<T, 5, MemorySpace>;
   template <typename T, typename MemorySpace>
-  using tensor_type = specfem::datatype::DomainView3d<T, 6, MemorySpace>;
+  using tensor_type = specfem::datatype::DomainView<T, 6, MemorySpace>;
 };
 
 template <>
