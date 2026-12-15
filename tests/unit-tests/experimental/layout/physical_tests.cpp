@@ -18,7 +18,24 @@ namespace specfem::testing::physical_impl {
 template <typename T>
 using Unmanaged = Kokkos::View<T *, Kokkos::HostSpace,
                                Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+
+// Incompatible copies throw in every build type and name the mismatched field.
+template <typename Dst, typename Src>
+void expect_mismatch(const Dst &destination, const Src &source,
+                     const std::string &field);
 } // namespace specfem::testing::physical_impl
+
+template <typename Dst, typename Src>
+void specfem::testing::physical_impl::expect_mismatch(
+    const Dst &destination, const Src &source, const std::string &field) {
+  try {
+    hl::deep_copy(destination, source);
+    ADD_FAILURE() << "copy accepted a " << field << " mismatch";
+  } catch (const std::runtime_error &error) {
+    EXPECT_EQ(std::string(error.what()),
+              "layout physical descriptor mismatch: " + field);
+  }
+}
 
 TEST(PHYSICAL_SUITE, MirrorSharing) {
   const auto mapping = sd::make_domain_layout<32>(7, 2);
@@ -103,31 +120,34 @@ TEST(PHYSICAL_SUITE, CompatibleDifferentTreesCopy) {
   }
 }
 
-#ifdef SPECFEM_LAYOUT_FORCE_DEBUG
-TEST(PHYSICAL_SUITE, DescriptorMismatchDebug) {
-  const auto a = sd::make_domain_layout<32>(hl::c<7>, hl::c<2>);
-  const auto b = sd::make_domain_layout<32>(hl::c<8>, hl::c<2>);
+TEST(PHYSICAL_SUITE, DescriptorMismatchThrows) {
+  namespace pi = specfem::testing::physical_impl;
+  const auto a = sd::make_domain_layout<32>(7, 2);
+  const auto b = sd::make_domain_layout<32>(8, 2);
   hl::ManagedView<int, decltype(a), Kokkos::HostSpace> dst("dst", a);
   hl::ManagedView<int, decltype(b), Kokkos::HostSpace> src("src", b);
-  EXPECT_DEATH(hl::deep_copy(dst, src), "physical descriptor mismatch");
+  pi::expect_mismatch(dst, src, "logical extents");
 }
 
-TEST(PHYSICAL_SUITE, DisabledCopyMismatchDebug) {
+TEST(PHYSICAL_SUITE, DisabledCopyMismatchThrows) {
+  namespace pi = specfem::testing::physical_impl;
   auto empty = sd::make_domain_view<int, 1, Kokkos::HostSpace>("empty", 0);
   const decltype(empty) disabled;
-  EXPECT_DEATH(hl::deep_copy(empty, disabled), "physical descriptor mismatch");
+  pi::expect_mismatch(empty, disabled, "disabled flag");
 }
 
-TEST(PHYSICAL_SUITE, StaticStrideMismatchDebug) {
+// Static strides are left to the runtime check, which also covers trees that
+// differ and still address the same elements.
+TEST(PHYSICAL_SUITE, StaticStrideMismatchThrows) {
+  namespace pi = specfem::testing::physical_impl;
   const auto a =
       hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<1>));
   const auto b =
       hl::make_layout(hl::make_tuple(hl::c<4>), hl::make_tuple(hl::c<2>));
   const hl::ManagedView<int, decltype(a), Kokkos::HostSpace> dst("dst", a);
   const hl::ManagedView<int, decltype(b), Kokkos::HostSpace> src("src", b);
-  EXPECT_DEATH(hl::deep_copy(dst, src), "physical descriptor mismatch");
+  pi::expect_mismatch(dst, src, "span");
 }
-#endif
 
 TEST(PHYSICAL_SUITE, NonContiguousNativeSubviewsThrow) {
   using Parent = Kokkos::View<int **, Kokkos::LayoutLeft, Kokkos::HostSpace>;
@@ -431,12 +451,13 @@ TEST(PHYSICAL_SUITE, PhysicalOperationConstraints) {
       hl::ManagedView<pi::SelfReference, decltype(mapping), Kokkos::HostSpace>;
   static_assert(!std::is_trivially_copyable_v<pi::SelfReference>);
   static_assert(pi::CanMirror<N> && !pi::CanCopy<N, N>);
-  // Static and dynamic descriptors use the same debug compatibility check.
+  // Constant logical extents that differ reject the copy. A runtime extent on
+  // either side, and every stride, is left to the runtime check.
   const auto seven = sd::make_domain_layout<32>(hl::c<7>, hl::c<2>);
   const auto eight = sd::make_domain_layout<32>(hl::c<8>, hl::c<2>);
   using V7 = hl::ManagedView<int, decltype(seven), Kokkos::HostSpace>;
   using V8 = hl::ManagedView<int, decltype(eight), Kokkos::HostSpace>;
-  static_assert(pi::CanCopy<V7, V8> && pi::CanCopy<V8, V7>);
+  static_assert(!pi::CanCopy<V7, V8> && !pi::CanCopy<V8, V7>);
   static_assert(pi::CanCopy<V7, V> && pi::CanCopy<V, V7> &&
                 pi::CanCopy<V7, V7>);
   const auto unit =
@@ -482,8 +503,10 @@ TEST(PHYSICAL_SUITE, BorrowedSpanMismatchDebug) {
   EXPECT_DEATH(hl::deep_copy(root, oversized), "exact storage span");
   EXPECT_DEATH(hl::deep_copy(oversized, root), "exact storage span");
 }
+#endif
 
-TEST(PHYSICAL_SUITE, ShapeStrideAndSpanMismatchDebug) {
+TEST(PHYSICAL_SUITE, ShapeStrideAndSpanMismatchThrows) {
+  namespace pi = specfem::testing::physical_impl;
   const auto a = hl::make_layout(hl::make_tuple(2, 2), hl::make_tuple(1, 3));
   const auto b = hl::make_layout(hl::make_tuple(2, 2), hl::make_tuple(3, 1));
   const auto c = hl::make_layout(hl::make_tuple(1, 5), hl::make_tuple(1, 1));
@@ -492,12 +515,13 @@ TEST(PHYSICAL_SUITE, ShapeStrideAndSpanMismatchDebug) {
   hl::ManagedView<int, decltype(b), Kokkos::HostSpace> stride("stride", b);
   hl::ManagedView<int, decltype(c), Kokkos::HostSpace> shape("shape", c);
   hl::ManagedView<int, decltype(d), Kokkos::HostSpace> span("span", d);
-  EXPECT_DEATH(hl::deep_copy(dst, stride), "physical descriptor mismatch");
-  EXPECT_DEATH(hl::deep_copy(dst, shape), "physical descriptor mismatch");
-  EXPECT_DEATH(hl::deep_copy(dst, span), "physical descriptor mismatch");
+  pi::expect_mismatch(dst, stride, "mode offsets");
+  pi::expect_mismatch(dst, shape, "logical extents");
+  pi::expect_mismatch(dst, span, "span");
 }
 
-TEST(PHYSICAL_SUITE, LogicalExtentMismatchDebug) {
+TEST(PHYSICAL_SUITE, LogicalExtentMismatchThrows) {
+  namespace pi = specfem::testing::physical_impl;
   // Same padded shape, strides and span; only the logical extent differs, so
   // only the logical-extent part of the descriptor catches it.
   const auto seven = sd::make_domain_layout<32>(hl::c<7>, hl::c<2>);
@@ -505,10 +529,9 @@ TEST(PHYSICAL_SUITE, LogicalExtentMismatchDebug) {
   hl::ManagedView<int, decltype(seven), Kokkos::HostSpace> src("seven", seven);
   hl::ManagedView<int, decltype(eight), Kokkos::HostSpace> dst("eight", eight);
   ASSERT_EQ(src.required_span_size(), dst.required_span_size());
-  EXPECT_DEATH(hl::deep_copy(dst, src), "physical descriptor mismatch");
-  EXPECT_DEATH(hl::deep_copy(src, dst), "physical descriptor mismatch");
+  pi::expect_mismatch(dst, src, "logical extents");
+  pi::expect_mismatch(src, dst, "logical extents");
 }
-#endif
 
 namespace specfem::testing::physical_impl {
 class PhysicalEnvironment : public ::testing::Environment {

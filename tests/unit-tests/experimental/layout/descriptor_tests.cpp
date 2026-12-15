@@ -145,13 +145,10 @@ TEST(DESCRIPTOR_SUITE, FirstMismatchUsesCanonicalCompatibility) {
 
   const auto flat = hl::decode("hl1;int32;empty=0;disabled=0;disp=0;shape=(2,2)"
                                ";strides=(1,2);logical=(2,2)");
-  const auto empty = hl::decode("hl1;int32;empty=1;disabled=0;disp=0;shape=(2,"
-                                "2);strides=(1,2);logical=(2,2)");
   const auto shifted = hl::decode("hl1;int32;empty=0;disabled=0;disp=1;shape=("
                                   "2,2);strides=(1,2);logical=(2,2)");
   const auto transposed = hl::decode("hl1;int32;empty=0;disabled=0;disp=0;"
                                      "shape=(2,2);strides=(2,1);logical=(2,2)");
-  check(flat, empty, Mismatch::empty);
   check(flat, shifted, Mismatch::displacement);
   check(flat, transposed, Mismatch::mode_offsets);
 
@@ -244,7 +241,8 @@ TEST(DESCRIPTOR_SUITE, RepeatedClipAndDisplacement) {
 
 TEST(DESCRIPTOR_SUITE, ArithmeticBoundaries) {
   constexpr auto max = std::numeric_limits<std::size_t>::max();
-  const std::string prefix = "hl1;int32;empty=0;disabled=0;disp=";
+  // One-byte elements keep the byte count equal to the span.
+  const std::string prefix = "hl1;bytes1;empty=0;disabled=0;disp=";
   const auto max_span = hl::decode(prefix + std::to_string(max - 1) +
                                    ";shape=();strides=();logical=()");
   di::check_pair(max_span, max_span, true);
@@ -259,6 +257,16 @@ TEST(DESCRIPTOR_SUITE, ArithmeticBoundaries) {
                std::runtime_error);
   EXPECT_THROW(hl::decode(prefix + "0;shape=((" + std::to_string(max) +
                           ",2));strides=((1,1));logical=(2)"),
+               std::runtime_error);
+  // The span fits and its size in bytes does not.
+  const std::string half = std::to_string(max / 2 + 1);
+  const std::string tail = ";shape=(" + half + ");strides=(1);logical=(1)";
+  EXPECT_NO_THROW(hl::decode(prefix + "0" + tail));
+  EXPECT_THROW(hl::decode("hl1;int16;empty=0;disabled=0;disp=0" + tail),
+               std::runtime_error);
+  EXPECT_THROW(hl::decode("hl1;bytes" + std::to_string(max) +
+                          ";empty=0;disabled=0;disp=0;shape=(2);strides=(1)"
+                          ";logical=(2)"),
                std::runtime_error);
 }
 
@@ -281,6 +289,40 @@ TEST(DESCRIPTOR_SUITE, DecodeRejectsMalformed) {
          "hl1;int32;empty=0;disp=0;" + tail, prefix + tail + ";" }) {
     SCOPED_TRACE(text);
     EXPECT_THROW(hl::decode(text), std::runtime_error);
+  }
+}
+
+// Well-formed text that no Layout can produce.
+TEST(DESCRIPTOR_SUITE, DecodeRejectsImpossibleLayouts) {
+  const std::string enabled = ";empty=0;disabled=0;disp=0;";
+  const std::string flat = "shape=(2,2);strides=(1,2);logical=(2,2)";
+  const auto accepts = [](const std::string &text) {
+    SCOPED_TRACE(text);
+    EXPECT_EQ(hl::encode(hl::decode(text)), text);
+  };
+  const auto rejects = [](const std::string &text) {
+    SCOPED_TRACE(text);
+    EXPECT_THROW(hl::decode(text), std::runtime_error);
+  };
+  accepts("hl1;int32" + enabled + flat);
+  // A zero stride broadcasts and equal strides overlap.
+  rejects("hl1;int32" + enabled + "shape=(2);strides=(0);logical=(2)");
+  rejects("hl1;int32" + enabled + "shape=(2,2);strides=(1,1);logical=(2,2)");
+  accepts("hl1;int32" + enabled + "shape=(2,1);strides=(1,0);logical=(2,1)");
+  // An enabled layout is empty only if a logical extent is zero.
+  rejects("hl1;int32;empty=1;disabled=0;disp=7;" + flat);
+  rejects("hl1;int32;empty=1;disabled=0;disp=0;shape=();strides=();logical=()");
+  accepts("hl1;int32;empty=1;disabled=0;disp=0;shape=(2,2);strides=(1,2);"
+          "logical=(0,2)");
+  accepts("hl1;int32;empty=1;disabled=1;disp=0;" + flat);
+  // Widths no arithmetic type has.
+  for (const auto *type :
+       { "float8", "float24", "float256", "int24", "uint40", "int256" }) {
+    rejects("hl1;" + std::string(type) + enabled + flat);
+  }
+  for (const auto *type :
+       { "float16", "float128", "int8", "uint128", "bytes3" }) {
+    accepts("hl1;" + std::string(type) + enabled + flat);
   }
 }
 

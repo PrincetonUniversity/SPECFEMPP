@@ -641,9 +641,23 @@ Every operand must be backed by a Kokkos view, managed or unmanaged, and be an
 untransformed root with ``storage_span_size()`` equal
 to ``required_span_size()``. Identity permutations and full-range slices also
 lose eligibility. Handle copies retain it. No operation restores eligibility.
-Incompatible descriptors and invalid exact spans abort in debug builds and
-violate release preconditions. Different logical ranks, mismatched element
-types and transformed operands fail compilation.
+Invalid exact spans abort in debug builds and violate release preconditions.
+Different logical ranks, mismatched element types and transformed operands
+fail compilation.
+
+``deep_copy`` compares the descriptors of its operands with
+``first_layout_mismatch`` in every build type. It throws
+``std::runtime_error`` naming the first mismatched field when the layouts are
+incompatible. The check runs on the host and costs far less than the copy. Two
+logical extents on the same axis that are both constants and differ fail
+compilation. Strides, nested shapes and runtime extents are left to the
+runtime check, because layouts with different trees can still address the
+same elements.
+
+``deep_copy`` needs a mapping that ``describe`` accepts on both sides. A root
+whose mapping defines its own ``valid`` is not copyable, even to a view of the
+same type, because a descriptor cannot record its holes. ``fill`` and
+``create_mirror_view`` accept such a root.
 
 Native storage must also have a contiguous span, so that every element in
 ``[data(), data() + span())`` belongs to the native view. Each operation checks
@@ -714,9 +728,25 @@ Each tree is a decimal leaf or a parenthesized, comma-separated list of
 children. The outer lists contain one entry per top-level mode. A rank-zero
 mapping uses empty lists. An explicitly constructed zero-extent mapping is
 empty and enabled. A default-constructed mapping is empty and disabled.
-``decode(text)`` throws ``std::runtime_error`` on invalid metadata, arithmetic
-overflow or an unknown version. Moving a descriptor leaves its source with
-a valid disabled rank-zero descriptor for one-byte opaque elements.
+``decode(text)`` throws ``std::runtime_error`` on an unknown version,
+malformed text, arithmetic overflow, or metadata that no ``Layout`` can
+produce. It rejects these cases:
+
+* An ``int``, ``uint`` or ``float`` width whose size in bytes is not a power
+  of two, exceeds 16 bytes, or is one byte for ``float``.
+* ``empty=1`` with ``disabled=0`` and no zero logical extent, or ``empty=0``
+  with a zero logical extent or ``disabled=1``.
+* A logical extent larger than its shape mode.
+* A nonempty layout that fails the uniqueness certificate of ``Layout``, such
+  as a zero stride on a leaf of extent two or more, or two leaves whose
+  offsets overlap.
+* A span, or a span times the element size, that does not fit in
+  ``std::size_t``.
+
+``decode`` does not restrict the displacement. ``describe`` runs the same
+checks, so it also throws for a root with runtime leaves that was built with
+overlapping strides in a release build. Moving a descriptor leaves its source
+with a valid disabled rank-zero descriptor for one-byte opaque elements.
 
 ``compatible(a, b)`` requires matching element kinds and sizes, logical
 extents, and empty and disabled flags. For nonempty roots it also requires the
@@ -731,8 +761,9 @@ the entire span, including any padding and holes.
 ``first_layout_mismatch(a, b)`` returns the first failed check, in
 ``LayoutMismatch`` declaration order. Compatible pairs return
 ``std::nullopt``. A mode-offset mismatch can depend on both shape and
-strides. Callers can report the failing check alongside the two encoded
-descriptors.
+strides. Descriptors with equal logical extents and disabled flags always
+agree on the empty flag, so ``LayoutMismatch::empty`` is never returned.
+Callers can report the failing check alongside the two encoded descriptors.
 
 .. doxygenclass:: specfem::experimental::layout::LayoutDescriptor
    :members:

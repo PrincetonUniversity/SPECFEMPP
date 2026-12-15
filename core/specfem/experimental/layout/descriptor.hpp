@@ -3,6 +3,7 @@
 #include "specfem/experimental/layout/view.hpp"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <charconv>
 #include <climits>
 #include <limits>
@@ -286,6 +287,16 @@ private:
     if (disabled_ && !empty_) {
       layout_impl::descriptor_error("disabled layout must be empty");
     }
+    if (kind_ != ValueKind::opaque) {
+      // Arithmetic types have power-of-two sizes of at most 16 bytes, and
+      // no floating-point type is one byte wide.
+      const std::size_t minimum = kind_ == ValueKind::floating ? 2 : 1;
+      if (!std::has_single_bit(value_size_) || value_size_ < minimum ||
+          value_size_ > 16) {
+        layout_impl::descriptor_error("unsupported numeric width");
+      }
+    }
+    bool zero_extent = false;
     for (const auto logical_extent : logical_) {
       if (modes.empty()) {
         layout_impl::descriptor_error("logical rank exceeds shape rank");
@@ -308,6 +319,7 @@ private:
       if (logical_extent > mode_extent) {
         layout_impl::descriptor_error("logical extent exceeds its shape");
       }
+      zero_extent = zero_extent || logical_extent == 0;
       if (!empty_) {
         if (logical_extent == 0) {
           layout_impl::descriptor_error("zero extent with empty=0");
@@ -319,6 +331,11 @@ private:
     if (!modes.empty()) {
       layout_impl::descriptor_error("logical rank is smaller than shape rank");
     }
+    // A Layout is empty exactly when it is disabled or an extent is zero.
+    if (empty_ && !disabled_ && !zero_extent) {
+      layout_impl::descriptor_error(
+          "empty=1 requires disabled=1 or a zero logical extent");
+    }
     if (!empty_) {
       span_ = layout_impl::descriptor_sum(displacement_, 1);
       for (const auto &token : envelope) {
@@ -327,6 +344,25 @@ private:
               span_,
               layout_impl::descriptor_product(token.extent - 1, token.stride));
         }
+      }
+      // Readers size buffers from the byte count, so it must be representable.
+      (void)layout_impl::descriptor_product(span_, value_size_);
+      // Root layouts certify this at construction only in debug builds. The
+      // span above bounds every sum in the certificate, so it cannot overflow.
+      std::vector<layout_impl::Leaf> leaves;
+      for (const auto &token : envelope) {
+        if (token.kind == layout_impl::DescriptorTokenKind::leaf &&
+            token.extent > 1) {
+          leaves.push_back({ token.extent, token.stride });
+        }
+      }
+      switch (layout_impl::certify_leaves(leaves.data(), leaves.size())) {
+      case layout_impl::Uniqueness::broadcast:
+        layout_impl::descriptor_error("zero stride on a nonsingleton leaf");
+      case layout_impl::Uniqueness::overlap:
+        layout_impl::descriptor_error("stride separation failed");
+      case layout_impl::Uniqueness::certified:
+        break;
       }
     }
   }
@@ -348,7 +384,8 @@ private:
  * @param view View to describe through its host handle.
  * @return Owning descriptor with static and dynamic leaf values normalized.
  * @throws std::runtime_error If the root's span differs from the encoded
- * envelope span or metadata arithmetic overflows.
+ * envelope span, metadata arithmetic overflows, or a nonempty root fails the
+ * uniqueness certificate of Layout.
  */
 template <typename RootView>
   requires layout_impl::DescribableRoot<RootView>
@@ -419,7 +456,11 @@ inline std::string encode(const LayoutDescriptor &descriptor) {
  * @brief Decode and validate hl1 text.
  * @param text Canonical hl1 text.
  * @return Owning descriptor with the original tree topology.
- * @throws std::runtime_error If the encoding or metadata is invalid.
+ * @throws std::runtime_error If the encoding is malformed or no Layout can
+ * produce the metadata. The checks cover the numeric width, the empty and
+ * disabled flags, logical extents, the uniqueness certificate of Layout, and
+ * overflow of the span and of its size in bytes. The displacement is not
+ * restricted.
  */
 inline LayoutDescriptor decode(std::string_view text) {
   using Kind = LayoutDescriptor::ValueKind;
@@ -509,7 +550,9 @@ inline LayoutDescriptor decode(std::string_view text) {
  * @param second Second descriptor.
  * @return No value for compatible descriptors, otherwise the first mismatch
  * in LayoutMismatch declaration order. Matching empty layouts skip the
- * displacement, span and offset checks.
+ * displacement, span and offset checks. Descriptors with equal logical
+ * extents and disabled flags always agree on the empty flag, so
+ * LayoutMismatch::empty is not returned.
  */
 inline std::optional<LayoutMismatch>
 first_layout_mismatch(const LayoutDescriptor &first,

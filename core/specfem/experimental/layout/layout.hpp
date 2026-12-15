@@ -131,31 +131,6 @@ template <typename Shape, typename Stride>
   }
 }
 
-// True when two trees provably differ from their types alone: their nesting
-// differs, or a corresponding pair of leaves are both constants with different
-// values. A runtime leaf never decides, so false means "equal, or unknown until
-// runtime". Constants compare by value, so c<7> as int equals a size_t 7.
-template <typename A, typename B>
-[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr bool statically_unequal() {
-  if constexpr (TupleTraits<A>::is_tuple != TupleTraits<B>::is_tuple) {
-    return true;
-  } else if constexpr (TupleTraits<A>::is_tuple) {
-    if constexpr (TupleTraits<A>::rank != TupleTraits<B>::rank) {
-      return true;
-    } else {
-      return []<std::size_t... I>(std::index_sequence<I...>) {
-        return (statically_unequal<tuple_element_t<I, A>,
-                                   tuple_element_t<I, B>>() ||
-                ...);
-      }(tuple_indices<A>);
-    }
-  } else if constexpr (Constant<A> && Constant<B>) {
-    return std::cmp_not_equal(A::value, B::value);
-  } else {
-    return false;
-  }
-}
-
 // Terms are nonnegative, so the running sum overflows exactly when the total
 // does.
 template <typename Shape, typename Stride>
@@ -363,25 +338,20 @@ enum class Uniqueness { certified, broadcast, overlap };
 // the leaves before it. Two distinct coordinates then differ at a highest
 // sorted leaf whose stride exceeds every lower contribution, so their offsets
 // differ. Some injective layouts, such as (2, 3) : (3, 2), are rejected.
-template <typename Shape, typename Stride>
+// The leaves must all have extent at least two. They are sorted in place.
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr Uniqueness
-certify(const Shape &shape, const Stride &stride) {
-  if (has_zero(shape)) {
-    return Uniqueness::certified;
-  }
-  Leaves<LeafCount<Shape>::value> leaves{};
-  collect_leaves(shape, stride, leaves);
-  for (std::size_t i = 1; i < leaves.size; ++i) {
-    const Leaf current = leaves.leaf[i];
+certify_leaves(Leaf *leaves, std::size_t size) {
+  for (std::size_t i = 1; i < size; ++i) {
+    const Leaf current = leaves[i];
     std::size_t j = i;
-    for (; j > 0 && leaves.leaf[j - 1].stride > current.stride; --j) {
-      leaves.leaf[j] = leaves.leaf[j - 1];
+    for (; j > 0 && leaves[j - 1].stride > current.stride; --j) {
+      leaves[j] = leaves[j - 1];
     }
-    leaves.leaf[j] = current;
+    leaves[j] = current;
   }
   std::size_t covered = 0;
-  for (std::size_t i = 0; i < leaves.size; ++i) {
-    const Leaf leaf = leaves.leaf[i];
+  for (std::size_t i = 0; i < size; ++i) {
+    const Leaf leaf = leaves[i];
     if (leaf.stride == 0) {
       return Uniqueness::broadcast;
     }
@@ -391,6 +361,17 @@ certify(const Shape &shape, const Stride &stride) {
     covered = add(covered, multiply(leaf.extent - 1, leaf.stride));
   }
   return Uniqueness::certified;
+}
+
+template <typename Shape, typename Stride>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr Uniqueness
+certify(const Shape &shape, const Stride &stride) {
+  if (has_zero(shape)) {
+    return Uniqueness::certified;
+  }
+  Leaves<LeafCount<Shape>::value> leaves{};
+  collect_leaves(shape, stride, leaves);
+  return certify_leaves(leaves.leaf, leaves.size);
 }
 
 template <typename Shape, typename Stride>

@@ -436,7 +436,7 @@ void construct_layout() {
   const std::size_t tile = 0;
   [[maybe_unused]] const auto invalid =
       mapping.offset(hl::make_tuple(hl::make_tuple(hl::c<7>, tile), 1));
-#elif LAYOUT_COMPILE_CASE >= 84 && LAYOUT_COMPILE_CASE <= 101
+#elif LAYOUT_COMPILE_CASE >= 84 && LAYOUT_COMPILE_CASE <= 102
   const auto mapping = padded_2d();
   using V = hl::ManagedView<int, decltype(mapping), Kokkos::HostSpace>;
   const V root("root", mapping);
@@ -487,6 +487,16 @@ void construct_layout() {
   N source("source", mapping);
   N destination("destination", mapping);
   hl::deep_copy(destination, source);
+#elif LAYOUT_COMPILE_CASE == 102
+  // Same padded shape, strides and span; the static logical extents differ.
+  const auto seven = padded();
+  const auto eight =
+      hl::make_layout(hl::make_tuple(hl::make_tuple(hl::c<32>, hl::c<1>)),
+                      hl::make_tuple(hl::make_tuple(hl::c<1>, hl::c<32>)),
+                      hl::make_tuple(hl::c<8>));
+  hl::ManagedView<int, decltype(seven), Kokkos::HostSpace> a("seven", seven);
+  hl::ManagedView<int, decltype(eight), Kokkos::HostSpace> b("eight", eight);
+  hl::deep_copy(b, a);
 #else
   // Raw pointers carry no memory space, so physical operations reject them.
   int *const pointer = root.flat_storage().data();
