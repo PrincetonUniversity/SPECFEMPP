@@ -42,6 +42,7 @@ Run from `scripts/`: `python -m okada <subcommand> [fault.yaml]`; the command li
 - `reference [--output-directory reference] [--no-surface] [--no-plots]` evaluates Okada at the stations (`--station-half-width 16000 --station-spacing 4000 --station-depths 0 2000 10000`) and, unless `--no-surface`, on a surface grid (`--surface-half-width 20000 --surface-spacing 100`), then plots it. Each half-width must be a multiple of its spacing.
 - `tensor-check [--stations reference/stations.txt]` checks our conversion of the fault into point moment tensors: the half-space displacement of those point sources at the surface stations is compared with Okada. Okada itself is assumed correct. It also checks the closed forms of that half-space solution. Prints the errors and PASS or FAIL; the exit status is 1 on FAIL.
 - `sources [--stations reference/stations.txt] [--output-directory .]` writes `sources.yaml` and `DATA/STATIONS`. The sources file has no time function, which today's SPECFEM++ source reader does not accept yet.
+- `truncation [--shape half-sphere|box] [--reaches 20000 50000 100000 150000 300000] [--depth-ratio 1] [--samples 101]` prints, for each reach, the largest Okada displacement on the clamped boundary as a fraction of the largest displacement on the surface grid, per component. It tells how much of the solution a clamped domain of that size cuts off.
 
 ## Files
 
