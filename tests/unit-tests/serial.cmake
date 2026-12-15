@@ -1148,6 +1148,26 @@ specfem_add_test(implicit_solver_tests
   LABELS    TRILINOS
 )
 
+# Disk checkpoint restore of an attenuating forward run against an
+# uninterrupted run, through the undo-attenuation restore path.
+specfem_add_test(checkpoint_restore_tests
+  SOURCES   solver/checkpoint_restore_tests.cpp
+  LIBRARIES specfem::quadrature
+            specfem::mesh
+            yaml-cpp
+            specfem_environment
+            specfem::assembly
+            specfem::runtime_configuration
+            specfem::io
+            timescheme
+            point
+            specfem::algorithms
+            specfem::solver
+            specfem::periodic_tasks
+            ${BOOST_LIBS}
+            -lpthread -lm
+)
+
 specfem_add_test(damping_assembler_tests
   SOURCES linear_system/damping_assembler_tests.cpp
   LIBRARIES specfem::linear_system

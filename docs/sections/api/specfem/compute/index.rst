@@ -22,6 +22,11 @@
 
 .. doxygenfunction:: specfem::compute::compute_derivatives
 
+``specfem::compute::compute_attenuation_strain``
+------------------------------------------------
+
+.. doxygenfunction:: specfem::compute::compute_attenuation_strain
+
 Implementation Details
 ^^^^^^^^^^^^^^^^^^^^^^
 

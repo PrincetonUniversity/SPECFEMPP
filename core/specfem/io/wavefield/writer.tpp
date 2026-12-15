@@ -151,9 +151,8 @@ void specfem::io::wavefield_writer<OutputLibrary>::run(
   // memory variables are written in a single pass. This mirrors
   // save_forward_arrays_undoatt() from the Fortran code:
   //   R_trace (= Rkappa), R_xx, R_yy, R_xy, R_xz, R_yz are checkpointed.
-  // SPECFEM++ also checkpoints the previous-step symmetrized strain fields used
-  // by its SLS recurrence (epsilon_*_att); this is C++ restart state, not
-  // kernel strain storage.
+  // As there, no strain is written: a restore recomputes it from the
+  // displacement (specfem::solver::impl::restore_forward_checkpoint).
   //
   // We must write everything in one pass because write-mode I/O backends (NPY,
   // ASCII) only expose createGroup, not openGroup: we cannot create the step

@@ -1,15 +1,25 @@
 #include "../../collapse_failures.hpp"
 #include "../../io/layout_oracle.hpp"
 #include "../test_fixture/test_fixture.hpp"
+#include "specfem/attenuation/strain_source.hpp"
+#include "specfem/compute/compute_attenuation_strain.tpp"
 #include "specfem/datatype/domain_view.hpp"
 #include "specfem/io.hpp"
 #include "specfem/io/impl/layout_view.hpp"
 #include "specfem/io/wavefield/reader.hpp"
 #include "specfem/io/wavefield/writer.hpp"
+#include "specfem/point.hpp"
+#include "specfem/solver/impl/attenuation_snapshot.hpp"
 #include "specfem/tag_dispatch.hpp"
+#include <Kokkos_Core.hpp>
+#include <algorithm>
 #include <boost/filesystem.hpp>
+#include <cmath>
 #include <gtest/gtest.h>
+#include <iostream>
+#include <limits>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace wavefield_checkpoint_impl {
@@ -105,6 +115,146 @@ void write_checkpoint(
   specfem::io::wavefield_writer<WriteBackend> writer(dir, true);
   writer.run(assembly, checkpoint_step);
   zero_attenuation(assembly);
+}
+
+constexpr int linear_strain_ngll = 5;
+
+// Rounding bound of a GLL-5 gradient, in units of
+// epsilon * (max|u| + |A| max|x|) / s, with s the smallest GLL spacing and |A|
+// the largest row sum of the displacement gradient. Each nodal value is off by
+// up to epsilon * max|u|, and the Jacobian, built from uncentred coordinates,
+// by up to epsilon * max|x| relative to s. The derivative weights have an
+// absolute row sum of at most 16.3 on [-1, 1], 5.7 / s in physical units; the
+// remainder covers the sums.
+constexpr type_real gradient_rounding_factor = 8;
+
+struct LinearStrainResult {
+  type_real maximum_error = 0;  ///< Largest |strain - exact strain|
+  type_real rounding_scale = 0; ///< epsilon (max|u| + |A| max|x|) / s
+  int points_checked = 0;       ///< GLL points compared
+};
+
+// Sets the elastic displacement to u = A (x - c), with c the mesh centre,
+// recomputes the attenuation strain and compares it with (A + A^T) / 2.
+// The forward displacement and every attenuation view are restored on exit:
+// the fixture shares them with the other tests.
+template <typename AssemblyType>
+LinearStrainResult linear_displacement_strain_error(AssemblyType &assembly) {
+  LinearStrainResult result;
+  // Only a stored-strain build instantiates the kernel and the strain views.
+  if constexpr (specfem::attenuation::strain_source ==
+                specfem::attenuation::StrainSource::stored) {
+    constexpr auto dim2 = specfem::element::dimension_tag::dim2;
+    constexpr auto elastic_psv = specfem::element::medium_tag::elastic_psv;
+    // u_x = a_xx x + a_xz z, u_z = a_zx x + a_zz z
+    constexpr type_real a_xx = 2e-3, a_xz = -1e-3, a_zx = 3e-3, a_zz = 5e-4;
+
+    using PointDisplacementType = specfem::point::displacement<
+        specfem::tags::Tags<dim2, elastic_psv, false>>;
+    using IndexType = specfem::point::index<dim2, false>;
+
+    auto &field = assembly.fields.forward;
+    const auto &medium_field = field.template get_field<elastic_psv>();
+    const auto device_displacement = medium_field.get_field();
+    const auto host_displacement = medium_field.get_host_field();
+
+    // Saved state, put back before returning.
+    using FieldViewType = std::remove_cvref_t<decltype(device_displacement)>;
+    FieldViewType saved_device_displacement("saved_displacement",
+                                            device_displacement.extent(0),
+                                            device_displacement.extent(1));
+    Kokkos::deep_copy(saved_device_displacement, device_displacement);
+    const auto saved_host_displacement =
+        Kokkos::create_mirror(host_displacement);
+    Kokkos::deep_copy(saved_host_displacement, host_displacement);
+    const auto saved_attenuation =
+        specfem::solver::impl::AttenuationState<dim2>::capture_from(
+            assembly.attenuation);
+
+    // Centring keeps max|u| near |A| times the mesh radius.
+    const type_real x_centre =
+        type_real(0.5) * (assembly.mesh.xmin + assembly.mesh.xmax);
+    const type_real z_centre =
+        type_real(0.5) * (assembly.mesh.zmin + assembly.mesh.zmax);
+    const auto &coordinates = assembly.mesh.h_coord;
+    const auto elements =
+        assembly.element_types.get_elements_on_host(elastic_psv);
+    type_real largest_displacement = 0;
+    type_real largest_coordinate = 0;
+    type_real smallest_spacing = std::numeric_limits<type_real>::max();
+    for (std::size_t e = 0; e < elements.size(); ++e) {
+      const int ispec = elements(e);
+      for (int iz = 0; iz < linear_strain_ngll; ++iz)
+        for (int ix = 0; ix < linear_strain_ngll; ++ix) {
+          const type_real x = coordinates(0, ispec, iz, ix) - x_centre;
+          const type_real z = coordinates(1, ispec, iz, ix) - z_centre;
+          PointDisplacementType displacement;
+          displacement(0) = a_xx * x + a_xz * z;
+          displacement(1) = a_zx * x + a_zz * z;
+          largest_displacement =
+              std::max({ largest_displacement, std::abs(displacement(0)),
+                         std::abs(displacement(1)) });
+          largest_coordinate = std::max(
+              { largest_coordinate, std::abs(coordinates(0, ispec, iz, ix)),
+                std::abs(coordinates(1, ispec, iz, ix)) });
+          specfem::assembly::store_on_host(IndexType(ispec, iz, ix), field,
+                                           displacement);
+          if (ix > 0)
+            smallest_spacing =
+                std::min(smallest_spacing,
+                         std::hypot(coordinates(0, ispec, iz, ix) -
+                                        coordinates(0, ispec, iz, ix - 1),
+                                    coordinates(1, ispec, iz, ix) -
+                                        coordinates(1, ispec, iz, ix - 1)));
+          if (iz > 0)
+            smallest_spacing =
+                std::min(smallest_spacing,
+                         std::hypot(coordinates(0, ispec, iz, ix) -
+                                        coordinates(0, ispec, iz - 1, ix),
+                                    coordinates(1, ispec, iz, ix) -
+                                        coordinates(1, ispec, iz - 1, ix)));
+        }
+    }
+    const type_real gradient_norm = std::max(std::abs(a_xx) + std::abs(a_xz),
+                                             std::abs(a_zx) + std::abs(a_zz));
+    result.rounding_scale =
+        std::numeric_limits<type_real>::epsilon() *
+        (largest_displacement + gradient_norm * largest_coordinate) /
+        smallest_spacing;
+    Kokkos::deep_copy(device_displacement, host_displacement);
+
+    specfem::compute::compute_attenuation_strain<linear_strain_ngll>(assembly,
+                                                                     field);
+
+    const auto check = [&](const auto &device_strain, const type_real exact) {
+      auto host_strain =
+          specfem::experimental::layout::create_mirror_view(device_strain);
+      specfem::experimental::layout::deep_copy(host_strain, device_strain);
+      visit(host_strain, [&](std::size_t, std::size_t, std::size_t, std::size_t,
+                             const type_real value) {
+        result.maximum_error =
+            std::max(result.maximum_error, std::abs(value - exact));
+        ++result.points_checked;
+      });
+    };
+
+    specfem::tag_dispatch::for_each(
+        AttenuationType::attenuation_medium_combinations,
+        [&]<typename TagsType>() {
+          const auto &medium =
+              assembly.attenuation.attenuation_storage.template get<TagsType>();
+          if (medium.element_range.extent(0) == 0)
+            return;
+          check(medium.epsilon_xx_att, a_xx);
+          check(medium.epsilon_zz_att, a_zz);
+          check(medium.epsilon_xz_att, type_real(0.5) * (a_xz + a_zx));
+        });
+
+    Kokkos::deep_copy(device_displacement, saved_device_displacement);
+    Kokkos::deep_copy(host_displacement, saved_host_displacement);
+    saved_attenuation.restore_into(assembly.attenuation);
+  }
+  return result;
 }
 
 } // namespace wavefield_checkpoint_impl
@@ -203,6 +353,11 @@ TEST_F(Assembly2D, AttenuationCheckpointHeaderIsRankOne) {
               group_path, "Rxx_layout", layout)
               .read();
           EXPECT_EQ(layout(0), hl::encode(hl::describe(view)));
+          // The strain is recomputed from the displacement on restore.
+          for (const std::string name :
+               { "EpsilonXX", "EpsilonZZ", "EpsilonXZ" })
+            EXPECT_FALSE(boost::filesystem::exists(group + "/" + name + ".npy"))
+                << name;
           ++n_checked;
         });
 
@@ -351,4 +506,34 @@ TEST_F(Assembly2D, WavefieldCoordinatesLayout) {
     boost::filesystem::remove_all(dir);
   }
   EXPECT_GT(n_media, 0) << "No medium was exercised";
+}
+
+TEST_F(Assembly2D, AttenuationStrainFromLinearDisplacement) {
+  namespace impl = wavefield_checkpoint_impl;
+  if constexpr (specfem::attenuation::strain_source !=
+                specfem::attenuation::StrainSource::stored)
+    GTEST_SKIP() << "This build keeps no attenuation strain.";
+
+  int n_checked = 0;
+  for (auto parameters : *this) {
+    auto Test = std::get<0>(parameters);
+    auto assembly = std::get<5>(parameters);
+    if (!Test.is_attenuation_enabled() ||
+        assembly.mesh.element_grid.ngllx != impl::linear_strain_ngll)
+      continue;
+
+    const auto result = impl::linear_displacement_strain_error(assembly);
+    if (result.points_checked == 0)
+      continue; // attenuation requested, but no medium supports it
+    std::cout << Test.name << ": strain error " << result.maximum_error << " = "
+              << result.maximum_error / result.rounding_scale
+              << " x epsilon (max|u| + |A| max|x|) / s over "
+              << result.points_checked << " points" << std::endl;
+    EXPECT_GT(result.rounding_scale, type_real(0)) << Test.name;
+    EXPECT_LE(result.maximum_error,
+              impl::gradient_rounding_factor * result.rounding_scale)
+        << Test.name;
+    ++n_checked;
+  }
+  EXPECT_GT(n_checked, 0) << "No attenuating configuration was exercised";
 }
