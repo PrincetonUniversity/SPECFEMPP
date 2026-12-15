@@ -1059,3 +1059,8 @@ specfem_add_test(tag_dispatch_tests
   SOURCES tag_dispatch/is_valid_tests.cpp
   LIBRARIES specfem::element gtest_main
 )
+
+specfem_add_test(solver_combinations_tests
+  SOURCES compute/solver_combinations_tests.cpp
+  LIBRARIES specfem::element specfem::macros gtest_main
+)
