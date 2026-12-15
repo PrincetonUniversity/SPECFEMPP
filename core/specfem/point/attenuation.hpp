@@ -150,8 +150,8 @@ public:
   // -----------------------------------------------------------------------
   // Data members — symmetrised strain ε(u) of the last step
   //
-  // Stores the 3 independent components of the symmetrised strain tensor
-  // from the previous time step (used as Sn in the SLS update).
+  // Stores the 3 independent components of the symmetrised strain of the last
+  // completed step (S_{k-1}, overwritten with S_k); used only if stores_strain.
   // Replacing the raw 2×2 gradient tensor halves the per-point storage for
   // this field (4 → 3 scalars) which matters for GPU bandwidth.
   // -----------------------------------------------------------------------
@@ -409,8 +409,8 @@ public:
   // -----------------------------------------------------------------------
   // Data members — symmetrised strain ε(u) of the last step
   //
-  // Stores the 6 independent components of the symmetrised strain tensor
-  // from the previous time step (Sn for SLS update).
+  // Stores the 6 independent components of the symmetrised strain of the last
+  // completed step (S_{k-1}, overwritten with S_k); used only if stores_strain.
   // Replaces the raw 3×3 gradient tensor (9 → 6 scalars per GLL point).
   // -----------------------------------------------------------------------
   datatype epsilon_xx; ///< ε_xx = ∂u_x/∂x

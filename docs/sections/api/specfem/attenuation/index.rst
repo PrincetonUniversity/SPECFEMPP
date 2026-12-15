@@ -61,6 +61,54 @@ of Tromp's attenuation notes (sections 5.4 to 5.6). With :math:`L` =
 Q. Whether kappa attenuates is decided by the mesh's ``bulk_attenuation`` flag
 alone, for isotropic and anisotropic elements alike. Globe meshes turn it off.
 
+Time integration
+----------------
+
+The memory variables are advanced update-then-use. At step :math:`k` the solver
+computes the strain :math:`S_k = \varepsilon(u_k)`, updates the memory
+variables, and then forms the stress:
+
+.. math::
+
+   R_k^{(j)} = \alpha_j R_{k-1}^{(j)} + \mathrm{rate}_j
+   \left(\beta_j S_{k-1} + \gamma_j S_k\right),
+   \qquad
+   \sigma_k = \sigma_{\mathrm{el}}(S_k) - \sum_j R_k^{(j)}
+
+Here :math:`\alpha_j`, :math:`\beta_j` and :math:`\gamma_j` are the
+integration coefficients of :doc:`compute_integration_factors` (not the
+defects :math:`\beta_i` above) and :math:`\mathrm{rate}_j` is the relaxation
+rate. The stress therefore uses memory variables of the same time level as the
+strain.
+The previous strain :math:`S_{k-1}` comes from one of two sources, fixed at
+compile time by the backend (``specfem::attenuation::strain_source``):
+
+- **Stored strain** (host backends). The strain is kept per GLL point and
+  overwritten with :math:`S_k` after the update. One gradient evaluation per
+  step.
+- **Velocity gradient** (GPU backends). No strain is stored. Instead
+  :math:`S_{k-1} = S_k - \Delta t\,\varepsilon(v)`, from a second gradient
+  evaluation of the velocity.
+
+Wavefield checkpoints contain the memory variables but not the strain; on
+restore the strain is recomputed from the displacement
+(``specfem::compute::compute_attenuation_strain``).
+
+.. doxygenenum:: specfem::attenuation::StrainSource
+
+.. doxygenvariable:: specfem::attenuation::strain_source
+
+.. doxygenvariable:: specfem::attenuation::stores_strain
+
+Sensitivity kernels
+-------------------
+
+In an attenuating model the adjoint simulation also runs with attenuation. The
+kernels are those for perturbations of the elastic (unrelaxed) moduli on an
+anelastic background; they are not kernels for :math:`Q`. See Liu and Tromp
+(2008), *Finite-frequency sensitivity kernels for global seismic wave
+propagation based upon adjoint methods*, Geophys. J. Int. 174, section 4.
+
 Quality factors
 ---------------
 

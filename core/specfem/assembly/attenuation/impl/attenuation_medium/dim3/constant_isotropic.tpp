@@ -98,8 +98,8 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
   view_type memory_variable_Ryz;
   view_type::host_mirror_type h_memory_variable_Ryz;
 
-  // Symmetrised strain components from previous Taylor step: shape
-  // [nspec_attn][ngllz][nglly][ngllx]
+  // Symmetrised strain components of the last completed step: shape
+  // [nspec_attn][ngllz][nglly][ngllx]. Allocated only if stores_strain.
   scalar_view_type epsilon_xx_att;
   scalar_view_type::host_mirror_type h_epsilon_xx_att;
   scalar_view_type epsilon_yy_att;
