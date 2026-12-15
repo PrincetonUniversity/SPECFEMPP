@@ -285,7 +285,7 @@ TEST_F(CheckpointRestore, WriteReadContinueMatchesUninterruptedRun) {
   const auto continued = impl::capture(assembly);
   boost::filesystem::remove_all(directory);
 
-  ASSERT_EQ(from_disk.memory_variables.size(), 7u);
+  ASSERT_EQ(from_disk.memory_variables.size(), 6u);
 
   const type_real restore_wavefield = impl::maximum_relative_difference(
       from_disk.wavefield, from_snapshot.wavefield);
@@ -477,8 +477,8 @@ TEST_F(CheckpointRestore, StrainFromLinearDisplacement) {
 TEST_F(CheckpointRestore, StrainViewsFollowTheStrainSource) {
   namespace impl = checkpoint_restore_test_impl;
   using AttenuationType = specfem::assembly::Attenuation<impl::dimension>;
-  // Three in-plane and four out-of-plane memory variables, plus six strains.
-  constexpr std::size_t expected_view_count = impl::stores_strain ? 13 : 7;
+  // Three in-plane and three out-of-plane memory variables, plus six strains.
+  constexpr std::size_t expected_view_count = impl::stores_strain ? 12 : 6;
 
   int n_checked = 0;
   specfem::tag_dispatch::for_each(

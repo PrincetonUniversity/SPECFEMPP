@@ -49,7 +49,6 @@ template <typename MediumType> struct AttenuationSnapshot {
   memory_view_type Rxx;        ///< Deviatoric memory variable, xx
   memory_view_type Rxz;        ///< Deviatoric memory variable, xz
   memory_view_type Ryy;        ///< Deviatoric memory variable, yy (dim3 only)
-  memory_view_type Rzz;        ///< Deviatoric memory variable, zz (dim3 only)
   memory_view_type Rxy;        ///< Deviatoric memory variable, xy (dim3 only)
   memory_view_type Ryz;        ///< Deviatoric memory variable, yz (dim3 only)
   strain_view_type epsilon_xx; ///< Attenuation strain, xx
@@ -101,7 +100,7 @@ constexpr auto make_attenuation_view_pair(MediumMember on_medium,
  * only when specfem::attenuation::stores_strain.
  *
  * @tparam MediumType The attenuation medium whose views are being listed
- * @return Tuple of pairs: three memory variables in two dimensions, seven in
+ * @return Tuple of pairs: three memory variables in two dimensions, six in
  * three, plus the strain components when strain is stored
  */
 template <typename MediumType> constexpr auto attenuation_views() {
@@ -128,8 +127,6 @@ template <typename MediumType> constexpr auto attenuation_views() {
         memory_in_plane,
         std::make_tuple(make_attenuation_view_pair(
                             &MediumType::memory_variable_Ryy, &Snapshot::Ryy),
-                        make_attenuation_view_pair(
-                            &MediumType::memory_variable_Rzz, &Snapshot::Rzz),
                         make_attenuation_view_pair(
                             &MediumType::memory_variable_Rxy, &Snapshot::Rxy),
                         make_attenuation_view_pair(
