@@ -1,7 +1,11 @@
+from pathlib import Path
+
 import pytest
 
 from okada.fault import load_fault
 from okada.reference import StationTable
+
+data_directory = Path(__file__).resolve().parent / "data"
 
 
 @pytest.fixture
@@ -22,3 +26,13 @@ def fault(fault_path):
 @pytest.fixture
 def stations(package_directory):
     return StationTable.load(package_directory / "reference" / "stations.txt")
+
+
+@pytest.fixture
+def general_fault():
+    return load_fault(data_directory / "fault_strike30_dip60_rake30.yaml")
+
+
+@pytest.fixture
+def general_stations():
+    return StationTable.load(data_directory / "stations_strike30_dip60_rake30.txt")

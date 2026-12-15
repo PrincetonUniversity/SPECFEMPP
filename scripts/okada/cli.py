@@ -6,12 +6,21 @@ in SI units.
 - ``reference`` evaluates the analytic Okada solution at the stations
   (``stations.txt``) and, unless ``--no-surface``, on a surface grid with
   figures.
+- ``tensor-check`` compares the half-space displacement of the fault's point
+  moment-tensor sources with the Okada stations and checks the closed forms of
+  that half-space solution.
+- ``sources`` writes the point sources as a static SPECFEM++ ``sources.yaml``
+  and the stations as ``DATA/STATIONS``.
 
 Modules of this package:
 
 - ``fault``: the fault description.
 - ``reference``: Okada solution; the only user of ``okada4py``.
 - ``plots``: figures.
+- ``point_sources``: moment tensors of the fault.
+- ``halfspace_point_source``: closed-form half-space point-source solution.
+- ``tensor_check``: source check.
+- ``specfem_files``: SPECFEM++ inputs.
 
 Run from ``scripts/``: python -m okada <subcommand> [fault.yaml].
 """
@@ -23,13 +32,21 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .fault import load_fault
+from .halfspace_point_source import verify_closed_forms
 from .plots import plot_reference
+from .point_sources import fault_point_sources, moment_magnitude
 from .reference import (
     StationTable,
     compute_reference,
     station_points,
     surface_points,
     write_surface,
+)
+from .specfem_files import write_sources, write_stations_file
+from .tensor_check import (
+    CLOSED_FORM_TOLERANCE,
+    TENSOR_CHECK_TOLERANCE,
+    check_moment_tensor,
 )
 
 PACKAGE_DIRECTORY = Path(__file__).resolve().parent
@@ -62,6 +79,50 @@ def run_reference(arguments: argparse.Namespace) -> int:
         if not arguments.no_plots:
             written += plot_reference(surface, stations, fault, output_directory)
 
+    for path in written:
+        print(f"wrote {path}")
+    return 0
+
+
+def run_tensor_check(arguments: argparse.Namespace) -> int:
+    fault = load_fault(arguments.fault)
+    defects = verify_closed_forms(fault.shear_modulus, fault.poisson_ratio)
+    closed_forms_hold = max(defects.values()) <= CLOSED_FORM_TOLERANCE
+    print(f"closed-form defects (tolerance {CLOSED_FORM_TOLERANCE:.1e}):")
+    for name, defect in defects.items():
+        print(f"  {name:<18} {defect:.1e}")
+
+    sources = fault_point_sources(fault)
+    result = check_moment_tensor(fault, sources, StationTable.load(arguments.stations))
+    print(
+        f"{len(sources)} point sources of {fault.patch_size:g} m patches, scalar "
+        f"moment {result.scalar_moment:.4e} N m (Mw "
+        f"{moment_magnitude(result.scalar_moment):.2f})"
+    )
+    print(
+        f"{result.points.shape[0]} surface stations, errors relative to "
+        f"max |U| = {result.scale:.4e} m (tolerance {TENSOR_CHECK_TOLERANCE:.1e}):"
+    )
+    print(f"  {'':<6} {'Ux':>9} {'Uy':>9} {'Uz':>9}")
+    for label, errors in (
+        ("worst", result.worst_relative_error),
+        ("rms", result.rms_relative_error),
+    ):
+        print(f"  {label:<6} " + " ".join(f"{error:9.2e}" for error in errors))
+
+    passed = closed_forms_hold and result.passed
+    print("PASS" if passed else "FAIL")
+    return 0 if passed else 1
+
+
+def run_sources(arguments: argparse.Namespace) -> int:
+    fault = load_fault(arguments.fault)
+    sources = fault_point_sources(fault)
+    stations = StationTable.load(arguments.stations)
+    written = [
+        write_sources(sources, arguments.output_directory),
+        write_stations_file(stations, arguments.output_directory),
+    ]
     for path in written:
         print(f"wrote {path}")
     return 0
@@ -129,6 +190,49 @@ def build_parser() -> argparse.ArgumentParser:
         help="station depths in metres, positive down",
     )
     reference.set_defaults(handler=run_reference)
+
+    tensor_check = subcommands.add_parser(
+        "tensor-check",
+        help="check the fault-to-moment-tensor conversion against the Okada stations",
+    )
+    tensor_check.add_argument(
+        "fault",
+        type=Path,
+        nargs="?",
+        default=PACKAGE_DIRECTORY / "fault.yaml",
+        help="fault description (YAML); defaults to the package's fault.yaml",
+    )
+    tensor_check.add_argument(
+        "--stations",
+        type=Path,
+        default=PACKAGE_DIRECTORY / "reference" / "stations.txt",
+        help="station table x y z Ux Uy Uz written by `reference`",
+    )
+    tensor_check.set_defaults(handler=run_tensor_check)
+
+    sources = subcommands.add_parser(
+        "sources", help="write the point sources and stations for SPECFEM++"
+    )
+    sources.add_argument(
+        "fault",
+        type=Path,
+        nargs="?",
+        default=PACKAGE_DIRECTORY / "fault.yaml",
+        help="fault description (YAML); defaults to the package's fault.yaml",
+    )
+    sources.add_argument(
+        "--stations",
+        type=Path,
+        default=PACKAGE_DIRECTORY / "reference" / "stations.txt",
+        help="station table x y z Ux Uy Uz written by `reference`",
+    )
+    sources.add_argument(
+        "--output-directory",
+        type=Path,
+        default=PACKAGE_DIRECTORY,
+        help="directory for sources.yaml and DATA/STATIONS",
+    )
+    sources.set_defaults(handler=run_sources)
 
     return parser
 

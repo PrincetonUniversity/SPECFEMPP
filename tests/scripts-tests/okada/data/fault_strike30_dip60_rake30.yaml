@@ -1,0 +1,12 @@
+# General-geometry case of the tensor check (nonzero strike, oblique rake).
+# The one description the reference and the sources both come from. SI units.
+strike: 30.0       # degrees
+dip: 60.0          # degrees
+rake: 30.0         # degrees
+length: 2000.0     # m, along strike
+width: 5000.0      # m, down dip
+centre: [0.0, 0.0, -6000.0]   # m; z is up, so the centre is 6 km deep
+slip: 1.0          # m
+shear-modulus: 4.5e10   # Pa
+poisson-ratio: 0.25
+patch-size: 250.0  # m; used when the fault is split into point sources
