@@ -83,8 +83,8 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
  * \f$ \hat{n} \f$ the unit outward normal of the solid element,
  * \f$ n \f$ that normal times the surface Jacobian (the stored face
  * normal), \f$ \omega \f$ the face factor and \f$ \gamma \f$ the signed
- * density times gravity of the face (@c gravity_factor), which is 0 on
- * faces without gravity.
+ * density times gravity of the face (@c gravity_factor of the Cowling
+ * `specfem::point::interface_gravity`).
  *
  * Cowling gravity runs with the forward field only
  * (`specfem::assembly::dim3_impl::check_gravity_mode`), so there is no
@@ -102,6 +102,9 @@ KOKKOS_INLINE_FUNCTION void compute_gravity_coupling(
     const std::integral_constant<specfem::element_coupling::interface_tag,
                                  specfem::element_coupling::interface_tag::
                                      elastic_acoustic> /*interface_dispatch*/,
+    const std::integral_constant<
+        specfem::element::gravity_tag,
+        specfem::element::gravity_tag::cowling> /*gravity_dispatch*/,
     const CoupledInterfaceType &interface_data,
     const SelfDisplacementType &self_displacement, SelfFieldType &self_field) {
 
@@ -115,8 +118,8 @@ KOKKOS_INLINE_FUNCTION void compute_gravity_coupling(
        self_displacement(2) * nz) /
       Kokkos::sqrt(nx * nx + ny * ny + nz * nz);
 
-  const auto scalar =
-      interface_data.face_factor * interface_data.gravity_factor * u_dot_unit_n;
+  const auto scalar = interface_data.face_factor *
+                      interface_data.gravity.gravity_factor * u_dot_unit_n;
 
   self_field(0) += scalar * nx;
   self_field(1) += scalar * ny;

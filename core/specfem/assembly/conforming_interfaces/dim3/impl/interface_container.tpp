@@ -13,10 +13,11 @@
 #include "specfem/point.hpp"
 
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag>
 specfem::assembly::conforming_interfaces_impl::interface_container<
     specfem::element::dimension_tag::dim3, InterfaceTag, BoundaryTag,
-    specfem::element_connections::type::weakly_conforming>::
+    specfem::element_connections::type::weakly_conforming, GravityTag>::
     interface_container(
         const int ngllz, const int nglly, const int ngllx,
         const specfem::assembly::element_intersections<
@@ -34,7 +35,8 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
   const auto [self_faces, coupled_faces] =
       element_intersections.get_intersections_on_host(
           specfem::element_connections::type::weakly_conforming, InterfaceTag,
-          BoundaryTag, specfem::element_coupling::flux_scheme_tag::natural);
+          BoundaryTag, specfem::element_coupling::flux_scheme_tag::natural,
+          GravityTag);
 
   const int N = self_faces.N;
   const int npoints = self_faces.n_points;
@@ -94,21 +96,5 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
   Kokkos::deep_copy(face_factor, h_face_factor);
   Kokkos::deep_copy(face_normal, h_face_normal);
 
-  if constexpr (has_gravity_factor) {
-    gravity_factor = FaceScalarView(
-        "specfem::assembly::coupled_interfaces::gravity_factor", N);
-    h_gravity_factor = Kokkos::create_mirror_view(gravity_factor);
-    Kokkos::deep_copy(h_gravity_factor, static_cast<type_real>(0));
-
-    for (int i = 0; i < N; ++i) {
-      const int ispec = self_faces(i)(0, 0).ispec;
-      if (element_types.get_gravity_tag(ispec) ==
-          specfem::element::gravity_tag::cowling) {
-        h_gravity_factor(i) = gravity.solid_boundary_factor(
-            element_types.get_region_tag(ispec));
-      }
-    }
-
-    Kokkos::deep_copy(gravity_factor, h_gravity_factor);
-  }
+  this->gravity_data = { self_faces, element_types, gravity };
 }

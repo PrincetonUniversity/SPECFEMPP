@@ -219,14 +219,22 @@ INSTANTIATE_TEST_SUITE_P(
 namespace cowling_coupling_test_impl {
 using dimension = specfem::element::dimension_tag;
 using medium = specfem::element::medium_tag;
-template <specfem::element_coupling::interface_tag InterfaceTag>
+using gravity = specfem::element::gravity_tag;
+template <specfem::element_coupling::interface_tag InterfaceTag,
+          gravity GravityTag>
 using interface =
     specfem::point::conforming_interface<dimension::dim3, InterfaceTag,
-                                         specfem::element::boundary_tag::none>;
+                                         specfem::element::boundary_tag::none,
+                                         GravityTag>;
 using cowling_interface =
-    interface<specfem::element_coupling::interface_tag::elastic_acoustic>;
+    interface<specfem::element_coupling::interface_tag::elastic_acoustic,
+              gravity::cowling>;
+using solid_receiver_interface =
+    interface<specfem::element_coupling::interface_tag::elastic_acoustic,
+              gravity::none>;
 using fluid_receiver_interface =
-    interface<specfem::element_coupling::interface_tag::acoustic_elastic>;
+    interface<specfem::element_coupling::interface_tag::acoustic_elastic,
+              gravity::cowling>;
 using fluid = specfem::tags::Tags<dimension::dim3, medium::acoustic, false>;
 using solid = specfem::tags::Tags<dimension::dim3, medium::elastic, false>;
 using solid_u = specfem::point::displacement<solid>;
@@ -241,8 +249,14 @@ concept CanCoupleGravity =
     };
 
 static_assert(CanCoupleGravity<cowling_interface, solid_u, solid_a>);
-// The fluid receiver resolves to the no-op overload.
+// Points without gravity data resolve to a no-op.
+static_assert(CanCoupleGravity<solid_receiver_interface, solid_u, solid_a>);
 static_assert(CanCoupleGravity<fluid_receiver_interface, fluid_u, fluid_a>);
+
+// Only the solid side of a Cowling face carries gravity data.
+static_assert(cowling_interface::gravity_type::is_enabled);
+static_assert(!solid_receiver_interface::gravity_type::is_enabled);
+static_assert(!fluid_receiver_interface::gravity_type::is_enabled);
 } // namespace cowling_coupling_test_impl
 
 struct ElasticAcousticDim3CowlingTestParams {
@@ -308,8 +322,8 @@ TEST_P(ElasticAcousticDim3CowlingCouplingTest, CowlingCouplingCalculation) {
   EXPECT_NEAR(self_field(1), params.expected_result[1], params.tolerance);
   EXPECT_NEAR(self_field(2), params.expected_result[2], params.tolerance);
 
-  // Default coefficients (gravity off) reproduce the legacy traction.
-  const cowling_coupling_test_impl::cowling_interface geometry_only(
+  // A face without gravity keeps the traction of the fluid pressure alone.
+  const cowling_coupling_test_impl::solid_receiver_interface geometry_only(
       params.face_factor,
       { params.normal[0], params.normal[1], params.normal[2] });
   decltype(self_field) geometry_only_field;
@@ -329,8 +343,8 @@ INSTANTIATE_TEST_SUITE_P(
     ElasticAcousticDim3CowlingVariations,
     ElasticAcousticDim3CowlingCouplingTest,
     ::testing::Values(
-        // Non-gravity default (gravity_factor=0) must ignore solid displacement
-        // and match the geometry-only traction.
+        // A zero factor must ignore the solid displacement and match the
+        // traction of a face without gravity.
         ElasticAcousticDim3CowlingTestParams{ 1.5,               // face_factor
                                               { 0.8, 0.6, 0.0 }, // normal
                                                                  // (unit)
@@ -339,7 +353,7 @@ INSTANTIATE_TEST_SUITE_P(
                                               { 7.0, -3.0, 5.0 },
                                               { 2.4, 1.8, 0.0 },
                                               1e-6,
-                                              "DefaultMatchesNonGravity" },
+                                              "ZeroFactorMatchesNoGravity" },
         // CMB with non-unit Jacobian-scaled normal: ||face_normal|| = 2.5,
         // unit_n = (0.6, -0.8, 0). u . unit_n = 0.6*2 - 0.8*(-1) = 2.0.
         // scalar = 3 + (-100000) * 2 = -199997.

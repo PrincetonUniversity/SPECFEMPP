@@ -61,15 +61,6 @@ public:
   }
 
   /**
-   * @brief Whether the self side receives a boundary-gravity traction.
-   *
-   * True in 3D, where the solid side of the CMB and ICB carries the Cowling
-   * term. Kernels and containers use it to compile the term out elsewhere.
-   */
-  static constexpr bool has_gravity_term =
-      DimensionTag == specfem::element::dimension_tag::dim3;
-
-  /**
    * @brief Self field type for connection types.
    * @tparam ConnectionTag Connection type (weakly_conforming, etc.)
    */
@@ -182,9 +173,6 @@ public:
       return specfem::element::medium_tag::elastic;
     }
   }
-
-  /// @brief Whether the self side receives a boundary-gravity traction.
-  static constexpr bool has_gravity_term = false;
 
   /**
    * @brief Self field type for connection types.

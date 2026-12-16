@@ -95,17 +95,18 @@ compute_coupling(const CoupledInterfaceType &interface_data,
 /**
  * @brief Adds the boundary-gravity traction on a weakly conforming interface.
  *
- * Only interfaces whose attributes set @c has_gravity_term (3D
- * elastic-acoustic, solid receiver) have a term,
+ * The term is selected by the gravity data of the interface point
+ * (`specfem::point::interface_gravity`): the 3D elastic-acoustic point with
+ * Cowling gravity adds
  * \f$ f\, \gamma\, (\mathbf{u} \cdot \hat{\mathbf{n}})\, \mathbf{n} \f$
- * with \f$ \gamma \f$ the interface @c gravity_factor (0 when gravity is
- * off); for all other interfaces this is a no-op. Call after compute_coupling.
+ * with \f$ \gamma \f$ its @c gravity_factor. For points without gravity
+ * data this is a no-op. Call after compute_coupling.
  *
  * @tparam CoupledInterfaceType Interface data type (coupled interface)
  * @tparam SelfDisplacementType Displacement type from self medium
  * @tparam SelfFieldType Field type from self medium (modified)
  *
- * @param interface_data Interface geometry and gravity coefficients
+ * @param interface_data Interface geometry and gravity data
  * @param self_displacement Self-medium displacement at the interface point
  * @param self_field Traction from compute_coupling (output)
  *
@@ -133,6 +134,7 @@ compute_gravity_coupling(const CoupledInterfaceType &interface_data,
   constexpr auto dimension_tag = CoupledInterfaceType::dimension_tag;
   constexpr auto interface_tag = CoupledInterfaceType::interface_tag;
   constexpr auto connection_tag = CoupledInterfaceType::connection_tag;
+  constexpr auto gravity_tag = CoupledInterfaceType::gravity_tag;
 
   static_assert(
       specfem::data_access::is_displacement<SelfDisplacementType>::value &&
@@ -148,8 +150,8 @@ compute_gravity_coupling(const CoupledInterfaceType &interface_data,
           SelfDisplacementType::medium_tag == self_medium_tag,
       "Inconsistent self medium tag between interface and self fields");
 
-  if constexpr (specfem::element_coupling::attributes<
-                    dimension_tag, interface_tag>::has_gravity_term) {
+  if constexpr (specfem::point::interface_gravity<dimension_tag, interface_tag,
+                                                  gravity_tag>::is_enabled) {
     using dimension_dispatch =
         std::integral_constant<specfem::element::dimension_tag, dimension_tag>;
     using connection_dispatch =
@@ -158,10 +160,12 @@ compute_gravity_coupling(const CoupledInterfaceType &interface_data,
     using interface_dispatch =
         std::integral_constant<specfem::element_coupling::interface_tag,
                                interface_tag>;
+    using gravity_dispatch =
+        std::integral_constant<specfem::element::gravity_tag, gravity_tag>;
 
-    impl::compute_gravity_coupling(dimension_dispatch(), connection_dispatch(),
-                                   interface_dispatch(), interface_data,
-                                   self_displacement, self_field);
+    impl::compute_gravity_coupling(
+        dimension_dispatch(), connection_dispatch(), interface_dispatch(),
+        gravity_dispatch(), interface_data, self_displacement, self_field);
   }
 }
 

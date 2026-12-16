@@ -1,6 +1,7 @@
 
 #pragma once
 
+#include "interface_gravity.hpp"
 #include "specfem/assembly/element_intersections.hpp"
 #include "specfem/assembly/element_types.hpp"
 #include "specfem/assembly/gravity/dim3/gravity.hpp"
@@ -27,13 +28,20 @@ namespace specfem::assembly::conforming_interfaces_impl {
  * surface Jacobian again.
  *
  * @tparam InterfaceTag Type of interface (ELASTIC_ACOUSTIC or ACOUSTIC_ELASTIC)
+ * The container covers the faces whose self element carries @c GravityTag.
+ * Its gravity data (`InterfaceGravity`) is empty unless the combination has
+ * a boundary-gravity term.
+ *
+ * @tparam InterfaceTag Type of interface (ELASTIC_ACOUSTIC or ACOUSTIC_ELASTIC)
  * @tparam BoundaryTag Boundary condition type (NONE, STACEY, etc.)
+ * @tparam GravityTag Gravity approximation of the self elements
  */
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag>
 struct interface_container<
     specfem::element::dimension_tag::dim3, InterfaceTag, BoundaryTag,
-    specfem::element_connections::type::weakly_conforming>
+    specfem::element_connections::type::weakly_conforming, GravityTag>
     : public specfem::data_access::Container<
           specfem::data_access::ContainerType::face,
           specfem::data_access::DataClassType::conforming_interface,
@@ -45,6 +53,8 @@ public:
   constexpr static auto interface_tag = InterfaceTag;
   /** @brief Boundary condition type */
   constexpr static auto boundary_tag = BoundaryTag;
+  /** @brief Gravity approximation of the self elements */
+  constexpr static auto gravity_tag = GravityTag;
   /** @brief Medium type on the self side of the interface */
   constexpr static auto self_medium =
       specfem::element_coupling::attributes<dimension_tag,
@@ -67,29 +77,18 @@ private:
    */
   using FaceNormalView = typename base_type::tensor_type<
       type_real, Kokkos::DefaultExecutionSpace::memory_space>;
-  /** @brief View type for per-face gravity factors: (nfaces) */
-  using FaceScalarView =
-      Kokkos::View<type_real *, Kokkos::DefaultExecutionSpace::memory_space>;
-
-  /** @brief Whether points load the gravity factor (solid receiver). */
-  constexpr static bool has_gravity_factor =
-      specfem::element_coupling::attributes<dimension_tag,
-                                            InterfaceTag>::has_gravity_term;
-
   /** @brief Device view for face scaling factors */
   FaceFactorView face_factor;
   /** @brief Device view for face normal vectors */
   FaceNormalView face_normal;
-  /** @brief Per-face signed density times gravity (0 without gravity).
-   * Allocated only for elastic-acoustic interfaces. */
-  FaceScalarView gravity_factor;
 
   /** @brief Host mirror for face scaling factors */
   FaceFactorView::host_mirror_type h_face_factor;
   /** @brief Host mirror for face normal vectors */
   FaceNormalView::host_mirror_type h_face_normal;
-  /** @brief Host mirror for per-face gravity factor */
-  FaceScalarView::host_mirror_type h_gravity_factor;
+
+  /** @brief Gravity data of the faces; empty without gravity terms */
+  InterfaceGravity<dimension_tag, InterfaceTag, GravityTag> gravity_data;
 
 public:
   /**
@@ -101,13 +100,9 @@ public:
    * @param element_intersections Element intersection information from mesh
    * @param jacobian_matrix Jacobian transformation data
    * @param mesh Mesh connectivity and geometry
-   * @param element_types Gravity and region tags of the solid elements
-   * @param gravity Gravity data with the CMB/ICB boundary scalars
-   *
-   * Elastic-acoustic faces also get their Cowling boundary factor
-   * @c gravity_factor: `Gravity::solid_boundary_factor` of the solid
-   * element's region when that element carries `gravity_tag::cowling`, and
-   * 0 otherwise.
+   * @param element_types Gravity and region tags of the self elements
+   * @param gravity Gravity data of the assembly, read by the gravity data of
+   *                the combination
    */
   interface_container(
       const int ngllz, const int nglly, const int ngllx,
@@ -153,6 +148,10 @@ public:
         specfem::data_access::is_conforming_interface<PointType>::value,
         "impl_load requires conforming interface point type for PointType");
 
+    static_assert(PointType::gravity_tag == GravityTag,
+                  "impl_load requires a point with the container's gravity "
+                  "tag");
+
     if constexpr (on_device) {
       point.face_factor =
           face_factor(index.iface, index.ipoint_i, index.ipoint_j);
@@ -162,9 +161,6 @@ public:
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (has_gravity_factor) {
-        point.gravity_factor = gravity_factor(index.iface);
-      }
     } else {
       point.face_factor =
           h_face_factor(index.iface, index.ipoint_i, index.ipoint_j);
@@ -174,10 +170,8 @@ public:
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (has_gravity_factor) {
-        point.gravity_factor = h_gravity_factor(index.iface);
-      }
     }
+    gravity_data.template load<on_device>(index.iface, point.gravity);
     return;
   }
 };

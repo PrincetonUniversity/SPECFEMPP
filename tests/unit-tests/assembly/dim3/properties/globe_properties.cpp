@@ -373,18 +373,22 @@ struct HostGravity {
 };
 
 using Interfaces = specfem::assembly::conforming_interfaces<dimension>;
-using SolidInterfacePoint = specfem::point::conforming_interface<
+using CowlingInterfacePoint = specfem::point::conforming_interface<
     dimension, specfem::element_coupling::interface_tag::elastic_acoustic,
-    specfem::element::boundary_tag::none>;
+    specfem::element::boundary_tag::none, GravityTag::cowling>;
 
-/** @brief Solid element of every elastic-acoustic face, in face order. */
-std::vector<int> solid_interface_elements(const Assembly &assembly) {
+/**
+ * @brief Solid element of every elastic-acoustic face whose solid element
+ * carries @p gravity, in face order.
+ */
+std::vector<int> solid_interface_elements(const Assembly &assembly,
+                                          const GravityTag gravity) {
   const auto [self_faces, coupled_faces] =
       assembly.element_intersections.get_intersections_on_host(
           specfem::element_connections::type::weakly_conforming,
           specfem::element_coupling::interface_tag::elastic_acoustic,
           specfem::element::boundary_tag::none,
-          specfem::element_coupling::flux_scheme_tag::natural);
+          specfem::element_coupling::flux_scheme_tag::natural, gravity);
   (void)coupled_faces;
   std::vector<int> elements(self_faces.N);
   for (int i = 0; i < self_faces.N; ++i) {
@@ -395,12 +399,12 @@ std::vector<int> solid_interface_elements(const Assembly &assembly) {
 
 /** @brief Cowling boundary factor of face @p iface, loaded on the host. */
 type_real host_gravity_factor(const Interfaces &interfaces, const int iface) {
-  SolidInterfacePoint point;
+  CowlingInterfacePoint point;
   specfem::assembly::load_on_host(
       specfem::point::face_index<dimension>(
           0, iface, 0, 0, 0, 0, 0, specfem::mesh_entity::dim3::type::bottom),
       interfaces, point);
-  return point.gravity_factor;
+  return point.gravity.gravity_factor;
 }
 
 /** @brief Cowling boundary factor of the first @p nfaces faces, loaded on the
@@ -410,12 +414,12 @@ std::vector<type_real> device_gravity_factors(const Interfaces &interfaces,
   Kokkos::View<type_real *> factors("gravity_factors", nfaces);
   Kokkos::parallel_for(
       "load_interface_gravity_factors", nfaces, KOKKOS_LAMBDA(const int i) {
-        SolidInterfacePoint point;
+        CowlingInterfacePoint point;
         specfem::assembly::load_on_device(
             specfem::point::face_index<dimension>(
                 0, i, 0, 0, 0, 0, 0, specfem::mesh_entity::dim3::type::bottom),
             interfaces, point);
-        factors(i) = point.gravity_factor;
+        factors(i) = point.gravity.gravity_factor;
       });
   const auto host =
       Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), factors);
@@ -1167,7 +1171,7 @@ TEST(GlobeGravity, SolidBoundaryFactorFollowsGlobeSigns) {
                std::runtime_error);
 }
 
-TEST(GlobeGravity, InterfaceFactorsMatchBoundaryScalarsOnHostAndDevice) {
+TEST(GlobeGravity, CowlingFacesCarryBoundaryFactorsOnHostAndDevice) {
   namespace test = specfem::assembly::globe_properties_test_impl;
   constexpr auto dim = test::Assembly::dimension_tag;
   auto mesh = specfem::io::read_globe_mesh(
@@ -1182,7 +1186,12 @@ TEST(GlobeGravity, InterfaceFactorsMatchBoundaryScalarsOnHostAndDevice) {
                                 1, 1, specfem::simulation::type::forward, false,
                                 nullptr);
 
-  const auto elements = test::solid_interface_elements(assembly);
+  // Every fluid-solid face is grouped under the Cowling tag of its solid
+  // element.
+  EXPECT_TRUE(
+      test::solid_interface_elements(assembly, test::GravityTag::none).empty());
+  const auto elements =
+      test::solid_interface_elements(assembly, test::GravityTag::cowling);
   const int nfaces = static_cast<int>(elements.size());
   ASSERT_GT(nfaces, 0);
   const auto device_factors =
@@ -1204,34 +1213,19 @@ TEST(GlobeGravity, InterfaceFactorsMatchBoundaryScalarsOnHostAndDevice) {
   EXPECT_GT(icb_faces, 0);
 }
 
-TEST(GlobeGravity, InterfaceFactorsFollowGravityTagNotBoundaryScalars) {
+TEST(GlobeGravity, FacesWithoutGravityTagAreNotCowlingFaces) {
   namespace test = specfem::assembly::globe_properties_test_impl;
   test::ReaderAssemblySetup setup;
   setup.mesh.globe.model_config.gravity = false;
   const auto assembly = setup.construct();
 
-  const auto elements = test::solid_interface_elements(assembly);
-  const int nfaces = static_cast<int>(elements.size());
-  ASSERT_GT(nfaces, 0);
-  for (int i = 0; i < nfaces; ++i) {
-    EXPECT_EQ(test::host_gravity_factor(assembly.conforming_interfaces, i),
-              0.0);
-  }
-
-  // Non-zero boundary scalars do not switch the term on: the solid elements
-  // carry gravity_tag::none.
-  test::Gravity gravity;
-  gravity.minus_g_cmb = -10.0;
-  gravity.minus_g_icb = -4.0;
-  gravity.rho_top_oc = 9900.0;
-  gravity.rho_bottom_oc = 12100.0;
-  const int ngll = assembly.mesh.element_grid.ngllx;
-  const test::Interfaces interfaces(
-      ngll, ngll, ngll, assembly.element_intersections,
-      assembly.jacobian_matrix, assembly.mesh, assembly.element_types, gravity);
-  for (int i = 0; i < nfaces; ++i) {
-    EXPECT_EQ(test::host_gravity_factor(interfaces, i), 0.0);
-  }
+  // The solid elements carry gravity_tag::none, so no face is grouped under
+  // the Cowling tag and none carries a boundary factor.
+  EXPECT_TRUE(
+      test::solid_interface_elements(assembly, test::GravityTag::cowling)
+          .empty());
+  EXPECT_FALSE(
+      test::solid_interface_elements(assembly, test::GravityTag::none).empty());
 }
 
 TEST(GlobeGravity, RejectsDensityJumpInsideOuterCore) {
