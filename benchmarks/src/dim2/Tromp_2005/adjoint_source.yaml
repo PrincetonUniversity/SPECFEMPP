@@ -1,7 +1,7 @@
 number-of-sources: 2
 sources:
 - force:
-    Ricker:
+    dGaussian:
       f0: 0.42
       factor: 7500000000.0
       tshift: 0.0

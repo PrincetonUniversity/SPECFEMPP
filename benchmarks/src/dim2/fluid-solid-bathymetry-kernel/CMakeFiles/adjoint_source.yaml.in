@@ -1,0 +1,12 @@
+number-of-sources: 1
+sources:
+  - adjoint-source:
+      station_name: S0001
+      network_name: AA
+      x: 10000.0
+      z: 8082.0
+      source_surf: false
+      External:
+        format: ascii
+        stf:
+          P-component: @CURRENT_BENCHMARK_BUILD_DIR@/adjoint_sources/AA.S0001.S2.FXP.adj
