@@ -653,10 +653,8 @@ A const handle to mutable elements remains writable.
 
 ``fill(root, value)`` writes every physical element, including padding and holes.
 ``deep_copy(destination, source)`` copies that full region. Copy operands must
-have equal logical extents, recursive shape and stride values, and full physical
-spans. Equal static and runtime encodings interoperate. Equivalent offsets with
-different hierarchies are insufficient. Copy requires the same underlying
-element type and mutable destination elements. Const sources are permitted.
+have compatible layouts and the same underlying element type. The destination
+must have mutable elements. Const sources are permitted.
 The element type must be trivially copyable. The copy moves raw bytes and never
 calls the element's copy assignment, so a type such as one that owns heap memory
 would end up shared between source and destination. ``fill`` has no such
@@ -666,12 +664,23 @@ Every operand must be backed by a Kokkos view, managed or unmanaged, and be an
 untransformed root with ``storage_span_size()`` equal
 to ``required_span_size()``. Identity permutations and full-range slices also
 lose eligibility. Handle copies retain it. No operation restores eligibility.
-Runtime descriptor and span mismatches abort in debug builds and violate release
-preconditions. Unsupported element types, hierarchies and transformed operands
-fail compilation. So does a copy whose operands carry different compile-time
-values in their shape, strides, displacement or logical extents, such as
-logical extents ``c<7>`` and ``c<8>`` over the same padded tile. A pair with a
-runtime value on either side compiles and is checked at runtime in debug builds.
+Invalid exact spans abort in debug builds and violate release preconditions.
+Different logical ranks, mismatched element types and transformed operands
+fail compilation.
+
+``deep_copy`` compares the descriptors of its operands with
+``first_layout_mismatch`` in every build type. It throws
+``std::runtime_error`` naming the first mismatched field when the layouts are
+incompatible. The check runs on the host and costs far less than the copy. Two
+logical extents on the same axis that are both constants and differ fail
+compilation. Strides, nested shapes and runtime extents are left to the
+runtime check, because layouts with different trees can still address the
+same elements.
+
+``deep_copy`` needs a mapping that ``describe`` accepts on both sides. A root
+whose mapping defines its own ``valid`` is not copyable, even to a view of the
+same type, because a descriptor cannot record its holes. ``fill`` and
+``create_mirror_view`` accept such a root.
 
 Native storage must also have a contiguous span, so that every element in
 ``[data(), data() + span())`` belongs to the native view. Each operation checks
@@ -723,3 +732,76 @@ pointer in an unmanaged Kokkos view tagged with its actual memory space and use
 .. doxygenfunction:: specfem::experimental::layout::require_layout
 
 .. doxygenfunction:: specfem::experimental::layout::require_same_layout
+
+Runtime layout descriptors
+--------------------------
+
+Include ``specfem/experimental/layout/descriptor.hpp`` to inspect a root
+through its host handle. ``describe(view)`` owns a snapshot of the mapping's
+metadata, including the element kind and size. It works for managed and
+borrowed roots, including device allocations. It accepts a ``Layout`` or a
+named mapping that declares its equivalent ``Layout`` as ``layout_type``.
+The named mapping promises identical state, validity, offsets and span.
+Describing a root requires no element access. Static and runtime metadata
+with the same values yield equal descriptors.
+
+``encode(descriptor)`` writes the raw metadata as text in this format::
+
+   hl1;<type>;empty=<0|1>;disabled=<0|1>;disp=<n>;shape=<tree>;strides=<tree>;logical=(<n>,...)
+
+The type is ``int<bits>``, ``uint<bits>``, ``float<bits>`` or ``bytes<n>``.
+Each tree is a decimal leaf or a parenthesized, comma-separated list of
+children. The outer lists contain one entry per top-level mode. A rank-zero
+mapping uses empty lists. An explicitly constructed zero-extent mapping is
+empty and enabled. A default-constructed mapping is empty and disabled.
+``decode(text)`` throws ``std::runtime_error`` on an unknown version,
+malformed text, arithmetic overflow, or metadata that no ``Layout`` can
+produce. It rejects these cases:
+
+* An ``int``, ``uint`` or ``float`` width whose size in bytes is not a power
+  of two, exceeds 16 bytes, or is one byte for ``float``.
+* ``empty=1`` with ``disabled=0`` and no zero logical extent, or ``empty=0``
+  with a zero logical extent or ``disabled=1``.
+* A logical extent larger than its shape mode.
+* A nonempty layout that fails the uniqueness certificate of ``Layout``, such
+  as a zero stride on a leaf of extent two or more, or two leaves whose
+  offsets overlap.
+* A span, or a span times the element size, that does not fit in
+  ``std::size_t``.
+
+``decode`` does not restrict the displacement. ``describe`` runs the same
+checks, so it also throws for a root with runtime leaves that was built with
+overlapping strides in a release build. Moving a descriptor leaves its source
+with a valid disabled rank-zero descriptor for one-byte opaque elements.
+
+``compatible(a, b)`` requires matching element kinds and sizes, logical
+extents, and empty and disabled flags. For nonempty roots it also requires the
+same displacement, span and physical offset for every valid logical index.
+It compares each mode independently by walking leaves in first-leaf-fastest
+order, removing singleton leaves, merging contiguous adjacent leaves and
+repeatedly clipping the outer leaf to the logical bound. For example, a flat
+32-element mode and a mode split into 4 by 8 contiguous elements can be
+compatible even though their encoded trees differ. Physical copies include
+the entire span, including any padding and holes.
+
+``first_layout_mismatch(a, b)`` returns the first failed check, in
+``LayoutMismatch`` declaration order. Compatible pairs return
+``std::nullopt``. A mode-offset mismatch can depend on both shape and
+strides. Descriptors with equal logical extents and disabled flags always
+agree on the empty flag, so ``LayoutMismatch::empty`` is never returned.
+Callers can report the failing check alongside the two encoded descriptors.
+
+.. doxygenclass:: specfem::experimental::layout::LayoutDescriptor
+   :members:
+
+.. doxygenfunction:: specfem::experimental::layout::describe
+
+.. doxygenfunction:: specfem::experimental::layout::encode
+
+.. doxygenfunction:: specfem::experimental::layout::decode
+
+.. doxygenfunction:: specfem::experimental::layout::compatible
+
+.. doxygenenum:: specfem::experimental::layout::LayoutMismatch
+
+.. doxygenfunction:: specfem::experimental::layout::first_layout_mismatch

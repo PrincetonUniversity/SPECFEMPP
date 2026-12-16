@@ -131,31 +131,6 @@ template <typename Shape, typename Stride>
   }
 }
 
-// True when two trees provably differ from their types alone: their nesting
-// differs, or a corresponding pair of leaves are both constants with different
-// values. A runtime leaf never decides, so false means "equal, or unknown until
-// runtime". Constants compare by value, so c<7> as int equals a size_t 7.
-template <typename A, typename B>
-[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr bool statically_unequal() {
-  if constexpr (TupleTraits<A>::is_tuple != TupleTraits<B>::is_tuple) {
-    return true;
-  } else if constexpr (TupleTraits<A>::is_tuple) {
-    if constexpr (TupleTraits<A>::rank != TupleTraits<B>::rank) {
-      return true;
-    } else {
-      return []<std::size_t... I>(std::index_sequence<I...>) {
-        return (statically_unequal<tuple_element_t<I, A>,
-                                   tuple_element_t<I, B>>() ||
-                ...);
-      }(tuple_indices<A>);
-    }
-  } else if constexpr (Constant<A> && Constant<B>) {
-    return std::cmp_not_equal(A::value, B::value);
-  } else {
-    return false;
-  }
-}
-
 // Terms are nonnegative, so the running sum overflows exactly when the total
 // does.
 template <typename Shape, typename Stride>
@@ -363,25 +338,20 @@ enum class Uniqueness { certified, broadcast, overlap };
 // the leaves before it. Two distinct coordinates then differ at a highest
 // sorted leaf whose stride exceeds every lower contribution, so their offsets
 // differ. Some injective layouts, such as (2, 3) : (3, 2), are rejected.
-template <typename Shape, typename Stride>
+// The leaves must all have extent at least two. They are sorted in place.
 [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr Uniqueness
-certify(const Shape &shape, const Stride &stride) {
-  if (has_zero(shape)) {
-    return Uniqueness::certified;
-  }
-  Leaves<LeafCount<Shape>::value> leaves{};
-  collect_leaves(shape, stride, leaves);
-  for (std::size_t i = 1; i < leaves.size; ++i) {
-    const Leaf current = leaves.leaf[i];
+certify_leaves(Leaf *leaves, std::size_t size) {
+  for (std::size_t i = 1; i < size; ++i) {
+    const Leaf current = leaves[i];
     std::size_t j = i;
-    for (; j > 0 && leaves.leaf[j - 1].stride > current.stride; --j) {
-      leaves.leaf[j] = leaves.leaf[j - 1];
+    for (; j > 0 && leaves[j - 1].stride > current.stride; --j) {
+      leaves[j] = leaves[j - 1];
     }
-    leaves.leaf[j] = current;
+    leaves[j] = current;
   }
   std::size_t covered = 0;
-  for (std::size_t i = 0; i < leaves.size; ++i) {
-    const Leaf leaf = leaves.leaf[i];
+  for (std::size_t i = 0; i < size; ++i) {
+    const Leaf leaf = leaves[i];
     if (leaf.stride == 0) {
       return Uniqueness::broadcast;
     }
@@ -391,6 +361,17 @@ certify(const Shape &shape, const Stride &stride) {
     covered = add(covered, multiply(leaf.extent - 1, leaf.stride));
   }
   return Uniqueness::certified;
+}
+
+template <typename Shape, typename Stride>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr Uniqueness
+certify(const Shape &shape, const Stride &stride) {
+  if (has_zero(shape)) {
+    return Uniqueness::certified;
+  }
+  Leaves<LeafCount<Shape>::value> leaves{};
+  collect_leaves(shape, stride, leaves);
+  return certify_leaves(leaves.leaf, leaves.size);
 }
 
 template <typename Shape, typename Stride>
@@ -605,6 +586,8 @@ template <typename Shape, typename Strides,
           typename Displacement = layout_impl::static_zero,
           typename LogicalBounds = void>
 class Layout {
+  enum class State : unsigned char { enabled, empty, disabled };
+
   static_assert(layout_impl::TupleTraits<Shape>::is_tuple &&
                     layout_impl::TupleTraits<Strides>::is_tuple,
                 "layout shape and strides must be tuples");
@@ -635,6 +618,9 @@ public:
                !layout_impl::has_zero(logical)) {
     static_assert(layout_impl::TupleTraits<Bounds>::rank == rank(),
                   "layout logical bound rank must match shape");
+    if (state_ == State::disabled) {
+      state_ = State::empty;
+    }
     logical_ = logical;
     layout_impl::validate_leaves(logical_);
     layout_impl::check_logical_bounds(shape_, logical_);
@@ -756,7 +742,12 @@ public:
   /** @brief Whether the logical domain is empty. @return True if no access is
    * valid. */
   [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr bool empty() const {
-    return !enabled_ || layout_impl::has_zero(shape_);
+    return state_ != State::enabled || layout_impl::has_zero(shape_);
+  }
+
+  /** @brief Return whether the mapping was enabled, including empty roots. */
+  [[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr bool enabled() const {
+    return state_ != State::disabled;
   }
 
   /**
@@ -844,7 +835,7 @@ private:
                                           Strides strides, bool enabled,
                                           Displacement displacement = {})
       : shape_(shape), strides_(strides), displacement_(displacement),
-        enabled_(enabled) {
+        state_(enabled ? State::enabled : State::disabled) {
     static_assert(layout_impl::is_displacement_v<Displacement>,
                   "layout displacement must be std::size_t or a constant");
     layout_impl::validate_leaves(shape_);
@@ -893,7 +884,7 @@ private:
   Shape shape_{};
   Strides strides_{};
   [[no_unique_address]] Displacement displacement_{};
-  bool enabled_ = true;
+  State state_ = State::enabled;
 };
 
 /**
@@ -995,6 +986,31 @@ concept Mapping = requires(const M &mapping) {
   { mapping.empty() } -> std::same_as<bool>;
   { mapping.required_span_size() } -> std::convertible_to<std::size_t>;
 };
+
+template <typename T> inline constexpr bool is_exact_layout_v = false;
+template <typename Shape, typename Strides, typename Displacement,
+          typename Bounds>
+inline constexpr bool
+    is_exact_layout_v<layout::Layout<Shape, Strides, Displacement, Bounds>> =
+        true;
+
+// A layout root is an exact Layout specialization or a named mapping that
+// derives from one and declares it as layout_type. The named mapping promises
+// to preserve its base's state, validity, offsets and span.
+template <typename T> KOKKOS_INLINE_FUNCTION constexpr bool layout_root() {
+  if constexpr (is_exact_layout_v<T>) {
+    return true;
+  } else if constexpr (requires { typename T::layout_type; }) {
+    return is_exact_layout_v<typename T::layout_type> &&
+           std::is_base_of_v<typename T::layout_type, T> &&
+           sizeof(T) == sizeof(typename T::layout_type);
+  } else {
+    return false;
+  }
+}
+
+template <typename T>
+inline constexpr bool is_layout_v = layout_root<std::remove_cv_t<T>>();
 
 } // namespace specfem::experimental::layout_impl
 /** @endcond */
