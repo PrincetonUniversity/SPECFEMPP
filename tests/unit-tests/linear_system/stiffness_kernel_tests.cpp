@@ -73,7 +73,12 @@ using PointPropertyType = specfem::point::properties<PointTags>;
 using PointFieldDerivativesType = specfem::point::field_derivatives<PointTags>;
 
 // Same fixture as element_stiffness_tests.cpp.
-std::unique_ptr<AssemblyType> build_assembly_3d(const std::string &test_name) {
+// A gravity tag other than none rebuilds the element types with it, as a
+// gravity-enabled assembly would carry.
+std::unique_ptr<AssemblyType>
+build_assembly_3d(const std::string &test_name,
+                  const specfem::element::gravity_tag gravity_tag =
+                      specfem::element::gravity_tag::none) {
   const std::string test_path =
       "configurations/dim3/explicit_solver/" + test_name;
 
@@ -98,11 +103,16 @@ std::unique_ptr<AssemblyType> build_assembly_3d(const std::string &test_name) {
 
   auto receivers = specfem::io::read_3d_receivers(stations_node);
 
-  return std::make_unique<AssemblyType>(
+  auto assembly = std::make_unique<AssemblyType>(
       mesh, quadratures, sources, receivers, setup.get_seismogram_types(),
       setup.get_t0(), dt, nsteps, setup.get_max_seismogram_step(),
       setup.get_nstep_between_samples(), setup.get_simulation_type(),
       setup.allocate_boundary_values(), setup.instantiate_property_reader());
+  if (gravity_tag != specfem::element::gravity_tag::none) {
+    assembly->element_types = { mesh.nspec, assembly->mesh.element_grid,
+                                assembly->mesh, mesh.tags, gravity_tag };
+  }
+  return assembly;
 }
 
 /// Weighted reference-frame constitutive tensor of one element on the host:
@@ -468,9 +478,8 @@ TEST_F(StiffnessKernel3D, WritesEveryEntry) {
 
 TEST(StiffnessKernel3DGravity, RejectsGravityAtConstruction) {
   const auto assembly =
-      build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource");
-  assembly->element_types.set_gravity_tag(
-      specfem::element::gravity_tag::cowling);
+      build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource",
+                        specfem::element::gravity_tag::cowling);
 
   EXPECT_THROW(
       specfem::linear_system::make_element_stiffness_kernel<StiffnessTags>(

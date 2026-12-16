@@ -137,13 +137,17 @@ using BoundaryComboTuple =
     TagValueTuple<specfem::element::dimension_tag, specfem::element::medium_tag,
                   specfem::element::property_tag,
                   specfem::element::boundary_tag>;
-/** @brief Tuple of (dimension, medium, property, attenuation, boundary) used by
- * `is_valid_full_combo`. */
-using ElementTagTuple =
+/** @brief Tuple of (dimension, medium, property, attenuation, boundary,
+ * gravity) used by `is_valid_full_combo`. */
+using ElementTagTuple = TagValueTuple<
+    specfem::element::dimension_tag, specfem::element::medium_tag,
+    specfem::element::property_tag, specfem::element::attenuation_tag,
+    specfem::element::boundary_tag, specfem::element::gravity_tag>;
+/** @brief Tuple of (dimension, medium, gravity) used by
+ * `is_valid_gravity_combo`. */
+using GravityComboTuple =
     TagValueTuple<specfem::element::dimension_tag, specfem::element::medium_tag,
-                  specfem::element::property_tag,
-                  specfem::element::attenuation_tag,
-                  specfem::element::boundary_tag>;
+                  specfem::element::gravity_tag>;
 
 /**
  * @brief Check whether a (dimension, medium) pair is a valid element type.
@@ -293,16 +297,6 @@ constexpr bool is_valid_boundary_combo(BoundaryComboTuple t) {
 }
 
 /**
- * @brief Check whether a full (dimension, medium, property, attenuation,
- * boundary) 5-tuple is a valid element configuration.
- *
- * Delegates to `is_valid_material_combo` and `is_valid_boundary_combo`;
- * both must return `true`.
- *
- * @param t  An `ElementTagTuple` holding all five tag values.
- * @return   `true` if the combination is physically valid.
- */
-/**
  * @brief Check whether a (dimension, medium, property, attenuation) quad is
  * valid for element *computation* (stricter than material storage).
  *
@@ -327,29 +321,13 @@ constexpr bool is_valid_element_attenuation_combo(MaterialTagTuple t) {
   return m == M::elastic_psv || m == M::elastic;
 }
 
-constexpr bool is_valid_full_combo(ElementTagTuple t) {
-  auto d = t.get<0>();
-  auto m = t.get<1>();
-  auto p = t.get<2>();
-  auto a = t.get<3>();
-  auto b = t.get<4>();
-
-  return is_valid_element_attenuation_combo({ d, m, p, a }) &&
-         is_valid_boundary_combo({ d, m, p, b });
-}
-
-/** @brief Tuple of (dimension, medium, gravity) used by
- * `is_valid_gravity_combo`. */
-using GravityComboTuple =
-    TagValueTuple<specfem::element::dimension_tag, specfem::element::medium_tag,
-                  specfem::element::gravity_tag>;
-
 /**
  * @brief Check whether a gravity tag applies to a (dimension, medium) pair.
  *
  * Media without gravity terms (`attributes::has_gravity == false`) take only
  * `gravity_tag::none`. Gravity-capable media (dim3 elastic and acoustic) take
- * both `none` and `cowling`.
+ * both `none` and `cowling`. The medium itself is not validated here; see
+ * `is_valid_medium_combo`.
  *
  * @param t  A `GravityComboTuple` holding (dimension, medium, gravity).
  * @return   `true` if kernels for this gravity variant should be compiled.
@@ -367,6 +345,30 @@ constexpr bool is_valid_gravity_combo(GravityComboTuple t) {
       d == D::dim3 && (m == M::elastic || m == M::acoustic);
 
   return has_gravity || g == G::none;
+}
+
+/**
+ * @brief Check whether a full (dimension, medium, property, attenuation,
+ * boundary, gravity) tuple is a valid element configuration.
+ *
+ * Delegates to `is_valid_element_attenuation_combo`,
+ * `is_valid_boundary_combo` and `is_valid_gravity_combo`; all must return
+ * `true`.
+ *
+ * @param t  An `ElementTagTuple` holding all six tag values.
+ * @return   `true` if the combination is physically valid.
+ */
+constexpr bool is_valid_full_combo(ElementTagTuple t) {
+  auto d = t.get<0>();
+  auto m = t.get<1>();
+  auto p = t.get<2>();
+  auto a = t.get<3>();
+  auto b = t.get<4>();
+  auto g = t.get<5>();
+
+  return is_valid_element_attenuation_combo({ d, m, p, a }) &&
+         is_valid_boundary_combo({ d, m, p, b }) &&
+         is_valid_gravity_combo({ d, m, g });
 }
 
 // ── Interface / coupling combinations ────────────────────────────────────────
