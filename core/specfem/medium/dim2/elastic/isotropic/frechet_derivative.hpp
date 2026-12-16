@@ -90,14 +90,12 @@ template <typename Tags>
              Tags::medium_tag == specfem::element::medium_tag::elastic)))
 KOKKOS_FUNCTION specfem::point::kernels<Tags> compute_frechet_derivatives(
     const specfem::point::properties<Tags> &properties,
-    const specfem::point::velocity<Tags> &adjoint_velocity,
+    [[maybe_unused]] const specfem::point::velocity<Tags> &adjoint_velocity,
     const specfem::point::acceleration<Tags> &adjoint_acceleration,
     const specfem::point::displacement<Tags> &backward_displacement,
     const specfem::point::field_derivatives<Tags> &adjoint_derivatives,
     const specfem::point::field_derivatives<Tags> &backward_derivatives,
     const type_real &dt) {
-
-  (void)adjoint_velocity;
 
   constexpr int ndim = specfem::element::dimension<Tags::dimension_tag>::dim;
 
