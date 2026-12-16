@@ -101,11 +101,14 @@ void compute_coupling_core_weakly_conforming(
         specfem::medium_physics::compute_coupling(point_interface_data,
                                                   coupled_field, self_field);
 
-        SelfDisplacementType self_displacement;
-        specfem::assembly::load_on_device(index.self_index, field,
-                                          self_displacement);
-        specfem::medium_physics::compute_gravity_coupling(
-            point_interface_data, self_displacement, self_field);
+        // The factor is per-face data, 0 on faces without gravity.
+        if constexpr (InterfaceAttributes::has_gravity_term) {
+          SelfDisplacementType self_displacement;
+          specfem::assembly::load_on_device(index.self_index, field,
+                                            self_displacement);
+          specfem::medium_physics::compute_gravity_coupling(
+              point_interface_data, self_displacement, self_field);
+        }
 
         PointBoundaryType point_boundary;
         specfem::assembly::load_on_device(index.self_index, boundaries,

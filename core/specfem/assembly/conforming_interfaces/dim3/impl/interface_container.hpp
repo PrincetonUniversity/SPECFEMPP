@@ -67,14 +67,14 @@ private:
    */
   using FaceNormalView = typename base_type::tensor_type<
       type_real, Kokkos::DefaultExecutionSpace::memory_space>;
-  /** @brief View type for per-face gravity coefficients: (nfaces) */
+  /** @brief View type for per-face gravity factors: (nfaces) */
   using FaceScalarView =
       Kokkos::View<type_real *, Kokkos::DefaultExecutionSpace::memory_space>;
 
-  /** @brief Whether points load the gravity coefficients (solid receiver). */
-  constexpr static bool has_gravity_coefficients =
-      InterfaceTag ==
-      specfem::element_coupling::interface_tag::elastic_acoustic;
+  /** @brief Whether points load the gravity factor (solid receiver). */
+  constexpr static bool has_gravity_factor =
+      specfem::element_coupling::attributes<dimension_tag,
+                                            InterfaceTag>::has_gravity_term;
 
   /** @brief Device view for face scaling factors */
   FaceFactorView face_factor;
@@ -105,13 +105,9 @@ public:
    * @param gravity Gravity data with the CMB/ICB boundary scalars
    *
    * Elastic-acoustic faces also get their Cowling boundary factor
-   * @c gravity_factor: \f$ \rho_{top}\,(-g_{CMB}) \f$ on the CMB and
-   * \f$ -\rho_{bottom}\,(-g_{ICB}) \f$ on the ICB when the solid elements
-   * carry `gravity_tag::cowling`, and 0 otherwise.
-   *
-   * @throws std::runtime_error if a solid element with Cowling gravity on an
-   * elastic-acoustic face is neither in the crust-mantle nor in the inner
-   * core.
+   * @c gravity_factor: `Gravity::solid_boundary_factor` of the solid
+   * element's region when that element carries `gravity_tag::cowling`, and
+   * 0 otherwise.
    */
   interface_container(
       const int ngllz, const int nglly, const int ngllx,
@@ -166,7 +162,7 @@ public:
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (has_gravity_coefficients) {
+      if constexpr (has_gravity_factor) {
         point.gravity_factor = gravity_factor(index.iface);
       }
     } else {
@@ -178,7 +174,7 @@ public:
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 1);
       point.face_normal(2) =
           h_face_normal(index.iface, index.ipoint_i, index.ipoint_j, 2);
-      if constexpr (has_gravity_coefficients) {
+      if constexpr (has_gravity_factor) {
         point.gravity_factor = h_gravity_factor(index.iface);
       }
     }

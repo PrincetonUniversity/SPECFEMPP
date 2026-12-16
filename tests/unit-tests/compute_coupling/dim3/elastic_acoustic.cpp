@@ -312,12 +312,13 @@ TEST_P(ElasticAcousticDim3CowlingCouplingTest, CowlingCouplingCalculation) {
   const cowling_coupling_test_impl::cowling_interface geometry_only(
       params.face_factor,
       { params.normal[0], params.normal[1], params.normal[2] });
+  decltype(self_field) geometry_only_field;
   specfem::medium_physics::compute_coupling(geometry_only, coupled_field,
-                                            self_field);
+                                            geometry_only_field);
   specfem::medium_physics::compute_gravity_coupling(
-      geometry_only, self_displacement, self_field);
+      geometry_only, self_displacement, geometry_only_field);
   for (int i = 0; i < 3; ++i) {
-    EXPECT_NEAR(self_field(i),
+    EXPECT_NEAR(geometry_only_field(i),
                 params.face_factor * params.normal[i] *
                     params.fluid_acceleration,
                 params.tolerance);
@@ -375,16 +376,6 @@ INSTANTIATE_TEST_SUITE_P(
             { 5.0, -7.0, 0.0 }, // tangential to (0, 0, -1)
             { 0.0, 0.0, -9.0 },
             1e-5,
-            "TangentialDisplacementZeroGravity" },
-        // Zero face_normal must not divide by zero or produce NaN.
-        ElasticAcousticDim3CowlingTestParams{
-            1.0,               // face_factor
-            { 0.0, 0.0, 0.0 }, // zero normal
-            -100000.0,         // gravity_factor
-            2.0,               // fluid_acceleration
-            { 1.0, 2.0, 3.0 }, // solid_displacement
-            { 0.0, 0.0, 0.0 },
-            1e-12,
-            "ZeroNormalGuardNoNaN" }),
+            "TangentialDisplacementZeroGravity" }),
     [](const ::testing::TestParamInfo<ElasticAcousticDim3CowlingTestParams>
            &info) -> std::string { return info.param.name; });

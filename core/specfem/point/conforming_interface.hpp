@@ -161,7 +161,7 @@ public:
    * @brief Signed boundary density times gravity for the Cowling traction
    * term (0 when gravity is off). Used only by elastic-acoustic interfaces.
    */
-  type_real gravity_factor = 0;
+  scalar_type<type_real> gravity_factor = 0;
 
   /**
    * @brief Constructs coupled interface point with geometric data.
@@ -185,7 +185,7 @@ public:
   KOKKOS_INLINE_FUNCTION
   conforming_interface(const scalar_type<type_real> &face_factor_,
                        const vector_type<type_real, 3> &face_normal_,
-                       const type_real gravity_factor_)
+                       const scalar_type<type_real> &gravity_factor_)
       : face_factor(face_factor_), face_normal(face_normal_),
         gravity_factor(gravity_factor_) {}
 

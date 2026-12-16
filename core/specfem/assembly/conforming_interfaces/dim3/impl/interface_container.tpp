@@ -94,36 +94,18 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
   Kokkos::deep_copy(face_factor, h_face_factor);
   Kokkos::deep_copy(face_normal, h_face_normal);
 
-  if constexpr (has_gravity_coefficients) {
+  if constexpr (has_gravity_factor) {
     gravity_factor = FaceScalarView(
         "specfem::assembly::coupled_interfaces::gravity_factor", N);
     h_gravity_factor = Kokkos::create_mirror_view(gravity_factor);
     Kokkos::deep_copy(h_gravity_factor, static_cast<type_real>(0));
 
-    // The gravity tag is uniform within a medium, so the solid side either
-    // carries Cowling gravity on every face or on none.
-    constexpr auto self_medium = specfem::element_coupling::attributes<
-        dimension_tag, InterfaceTag>::self_medium();
-    if (element_types.get_number_of_elements(
-            self_medium, specfem::element::gravity_tag::cowling) > 0) {
-      for (int i = 0; i < N; ++i) {
-        const int ispec = self_faces(i)(0, 0).ispec;
-        const auto region = element_types.get_region_tag(ispec);
-        if (region == specfem::element::region_tag::crust_mantle) {
-          // CMB: self-outward normal points along -r_hat (opposite
-          // n_top_oc). Two minus signs cancel on (u_s . N_s) * N_s, so the
-          // factor is +rho_top_oc * minus_g_cmb.
-          h_gravity_factor(i) = gravity.rho_top_oc * gravity.minus_g_cmb;
-        } else if (region == specfem::element::region_tag::inner_core) {
-          // ICB: self-outward normal points along +r_hat (same as
-          // n_bottom_oc). Globe subtracts the ICB pressure traction, so the
-          // gravity term gets -rho_bottom_oc * minus_g_icb.
-          h_gravity_factor(i) = -gravity.rho_bottom_oc * gravity.minus_g_icb;
-        } else {
-          throw std::runtime_error(
-              "conforming_interfaces: unexpected solid region at an "
-              "elastic-acoustic interface with Cowling gravity.");
-        }
+    for (int i = 0; i < N; ++i) {
+      const int ispec = self_faces(i)(0, 0).ispec;
+      if (element_types.get_gravity_tag(ispec) ==
+          specfem::element::gravity_tag::cowling) {
+        h_gravity_factor(i) = gravity.solid_boundary_factor(
+            element_types.get_region_tag(ispec));
       }
     }
 

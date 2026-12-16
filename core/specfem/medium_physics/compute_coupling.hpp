@@ -95,7 +95,8 @@ compute_coupling(const CoupledInterfaceType &interface_data,
 /**
  * @brief Adds the boundary-gravity traction on a weakly conforming interface.
  *
- * Only 3D elastic-acoustic (solid receiver) interfaces have a term,
+ * Only interfaces whose attributes set @c has_gravity_term (3D
+ * elastic-acoustic, solid receiver) have a term,
  * \f$ f\, \gamma\, (\mathbf{u} \cdot \hat{\mathbf{n}})\, \mathbf{n} \f$
  * with \f$ \gamma \f$ the interface @c gravity_factor (0 when gravity is
  * off); for all other interfaces this is a no-op. Call after compute_coupling.
@@ -147,9 +148,8 @@ compute_gravity_coupling(const CoupledInterfaceType &interface_data,
           SelfDisplacementType::medium_tag == self_medium_tag,
       "Inconsistent self medium tag between interface and self fields");
 
-  if constexpr (dimension_tag == specfem::element::dimension_tag::dim3 &&
-                interface_tag == specfem::element_coupling::interface_tag::
-                                     elastic_acoustic) {
+  if constexpr (specfem::element_coupling::attributes<
+                    dimension_tag, interface_tag>::has_gravity_term) {
     using dimension_dispatch =
         std::integral_constant<specfem::element::dimension_tag, dimension_tag>;
     using connection_dispatch =
