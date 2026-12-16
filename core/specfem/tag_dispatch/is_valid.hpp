@@ -458,9 +458,17 @@ constexpr bool is_valid_interface_gravity(InterfaceGravityTuple t) {
 
   // Keep in sync with
   // specfem::element_coupling::attributes<D, I>::self_medium().
-  const auto self_medium = i == I::acoustic_elastic ? M::acoustic
-                           : d == D::dim2           ? M::elastic_psv
-                                                    : M::elastic;
+  specfem::element::medium_tag self_medium;
+  switch (i) {
+  case I::acoustic_elastic:
+    self_medium = M::acoustic;
+    break;
+  case I::elastic_acoustic:
+    self_medium = d == D::dim2 ? M::elastic_psv : M::elastic;
+    break;
+  default:
+    return false;
+  }
   return is_valid_gravity_combo({ d, self_medium, t.get<2>() });
 }
 

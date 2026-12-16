@@ -378,15 +378,16 @@ using CowlingInterfacePoint = specfem::point::conforming_interface<
     specfem::element::boundary_tag::none, GravityTag::cowling>;
 
 /**
- * @brief Solid element of every elastic-acoustic face whose solid element
- * carries @p gravity, in face order.
+ * @brief Self element of every @p interface face whose self element carries
+ * @p gravity, in face order.
  */
-std::vector<int> solid_interface_elements(const Assembly &assembly,
-                                          const GravityTag gravity) {
+std::vector<int> interface_elements(
+    const Assembly &assembly, const GravityTag gravity,
+    const specfem::element_coupling::interface_tag interface =
+        specfem::element_coupling::interface_tag::elastic_acoustic) {
   const auto [self_faces, coupled_faces] =
       assembly.element_intersections.get_intersections_on_host(
-          specfem::element_connections::type::weakly_conforming,
-          specfem::element_coupling::interface_tag::elastic_acoustic,
+          specfem::element_connections::type::weakly_conforming, interface,
           specfem::element::boundary_tag::none,
           specfem::element_coupling::flux_scheme_tag::natural, gravity);
   (void)coupled_faces;
@@ -1186,14 +1187,22 @@ TEST(GlobeGravity, CowlingFacesCarryBoundaryFactorsOnHostAndDevice) {
                                 1, 1, specfem::simulation::type::forward, false,
                                 nullptr);
 
-  // Every fluid-solid face is grouped under the Cowling tag of its solid
-  // element.
+  // Every fluid-solid face is grouped under the Cowling tag of its self
+  // element, on both the solid and the fluid sides.
+  constexpr auto fluid_side =
+      specfem::element_coupling::interface_tag::acoustic_elastic;
   EXPECT_TRUE(
-      test::solid_interface_elements(assembly, test::GravityTag::none).empty());
+      test::interface_elements(assembly, test::GravityTag::none).empty());
+  EXPECT_TRUE(
+      test::interface_elements(assembly, test::GravityTag::none, fluid_side)
+          .empty());
   const auto elements =
-      test::solid_interface_elements(assembly, test::GravityTag::cowling);
+      test::interface_elements(assembly, test::GravityTag::cowling);
+  const auto fluid_elements =
+      test::interface_elements(assembly, test::GravityTag::cowling, fluid_side);
   const int nfaces = static_cast<int>(elements.size());
   ASSERT_GT(nfaces, 0);
+  EXPECT_EQ(static_cast<int>(fluid_elements.size()), nfaces);
   const auto device_factors =
       test::device_gravity_factors(assembly.conforming_interfaces, nfaces);
 
@@ -1219,13 +1228,20 @@ TEST(GlobeGravity, FacesWithoutGravityTagAreNotCowlingFaces) {
   setup.mesh.globe.model_config.gravity = false;
   const auto assembly = setup.construct();
 
-  // The solid elements carry gravity_tag::none, so no face is grouped under
-  // the Cowling tag and none carries a boundary factor.
+  // The elements carry gravity_tag::none, so no face is grouped under the
+  // Cowling tag and none carries a boundary factor.
+  constexpr auto fluid_side =
+      specfem::element_coupling::interface_tag::acoustic_elastic;
   EXPECT_TRUE(
-      test::solid_interface_elements(assembly, test::GravityTag::cowling)
+      test::interface_elements(assembly, test::GravityTag::cowling).empty());
+  EXPECT_TRUE(
+      test::interface_elements(assembly, test::GravityTag::cowling, fluid_side)
           .empty());
   EXPECT_FALSE(
-      test::solid_interface_elements(assembly, test::GravityTag::none).empty());
+      test::interface_elements(assembly, test::GravityTag::none).empty());
+  EXPECT_FALSE(
+      test::interface_elements(assembly, test::GravityTag::none, fluid_side)
+          .empty());
 }
 
 TEST(GlobeGravity, RejectsDensityJumpInsideOuterCore) {

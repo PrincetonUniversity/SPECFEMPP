@@ -4,7 +4,7 @@
 #include "specfem/assembly/conforming_interfaces.hpp"
 #include "specfem/assembly/element_intersections.hpp"
 #include "specfem/assembly/element_types.hpp"
-#include "specfem/assembly/gravity/dim3/gravity.hpp"
+#include "specfem/assembly/gravity.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/data_access.hpp"

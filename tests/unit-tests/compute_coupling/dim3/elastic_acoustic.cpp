@@ -1,4 +1,3 @@
-#include "specfem/chunk_element/acceleration.hpp"
 #include "specfem/element_coupling.hpp"
 #include "specfem/medium_physics.hpp"
 #include "specfem/point.hpp"

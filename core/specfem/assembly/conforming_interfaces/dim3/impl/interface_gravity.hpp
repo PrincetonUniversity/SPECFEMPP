@@ -2,7 +2,7 @@
 
 #include "specfem/assembly/element_intersections.hpp"
 #include "specfem/assembly/element_types.hpp"
-#include "specfem/assembly/gravity/dim3/gravity.hpp"
+#include "specfem/assembly/gravity.hpp"
 #include "specfem/element_coupling.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/point/interface_gravity.hpp"

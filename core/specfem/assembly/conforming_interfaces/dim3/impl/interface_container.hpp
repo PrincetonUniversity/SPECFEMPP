@@ -4,7 +4,7 @@
 #include "interface_gravity.hpp"
 #include "specfem/assembly/element_intersections.hpp"
 #include "specfem/assembly/element_types.hpp"
-#include "specfem/assembly/gravity/dim3/gravity.hpp"
+#include "specfem/assembly/gravity.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/data_access.hpp"
@@ -27,7 +27,6 @@ namespace specfem::assembly::conforming_interfaces_impl {
  * weights. Their product is the integration measure; do not apply the
  * surface Jacobian again.
  *
- * @tparam InterfaceTag Type of interface (ELASTIC_ACOUSTIC or ACOUSTIC_ELASTIC)
  * The container covers the faces whose self element carries @c GravityTag.
  * Its gravity data (`InterfaceGravity`) is empty unless the combination has
  * a boundary-gravity term.

@@ -316,9 +316,7 @@ void compute_coupling(
           INTERFACE_SET(elastic_acoustic, acoustic_elastic) *
           BOUNDARY_SET(none, acoustic_free_surface, stacey,
                        composite_stacey_dirichlet) *
-          FLUX_SCHEME_SET(natural) *
-          specfem::assembly::element_types_impl::ElementSets<
-              Tags::dimension_tag>::gravity_set,
+          FLUX_SCHEME_SET(natural) * GRAVITY_SET(none, cowling),
       [&]<typename ElementTags>() {
         constexpr auto self_medium = specfem::element_coupling::attributes<
             ElementTags::dimension_tag,
