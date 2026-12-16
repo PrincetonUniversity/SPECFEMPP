@@ -7,7 +7,16 @@ In this example we simulate wave propagation through a 2-dimensional homogeneous
 - `Par_file`, `topography_file.dat`: mesh parameters and interfaces for `xmeshfem2D`.
 - `single_source.yaml`, `specfem_config.yaml`: source and solver configuration.
 - `plot.py`: plots the seismograms into `OUTPUT_FILES/figures`.
-- `reference/`: figures of the traces this benchmark produces.
+- `reference/`: figures, wavefield snapshot and video this benchmark produces.
+
+Outputs:
+
+- `OUTPUT_FILES/figures/traces_{X,Z}.png`: plots of the seismograms.
+- `OUTPUT_FILES/seismograms/AA.S000{1..6}.S2.CX{X,Z}.semv`: velocity seismograms.
+- `OUTPUT_FILES/display/wavefield*.png`: wavefield snapshots every 5 steps, only
+  if the `display` writer is uncommented in `specfem_config.yaml`.
+  `uv run snakemake -j 1 video` combines them into
+  `OUTPUT_FILES/figures/wavefield.mp4`.
 
 Everything the workflow generates is written to `OUTPUT_FILES`.
 

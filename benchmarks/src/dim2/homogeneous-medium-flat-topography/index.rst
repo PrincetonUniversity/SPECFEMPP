@@ -52,6 +52,7 @@ artifacts.
 
     mkdir -p OUTPUT_FILES
     mkdir -p OUTPUT_FILES/seismograms
+    mkdir -p OUTPUT_FILES/display
     mkdir -p OUTPUT_FILES/figures
 
     touch specfem_config.yaml
@@ -169,7 +170,7 @@ description on parameters used to define sources refer
 .. literalinclude:: specfem_config.yaml
     :caption: specfem_config.yaml
     :language: yaml
-    :emphasize-lines: 3-12,14-32,46-49
+    :emphasize-lines: 3-12,14-40,54-57
 
 
 At this point lets focus on a few sections in this file:
@@ -191,6 +192,9 @@ At this point lets focus on a few sections in this file:
 * Define the solver scheme using the ``time-scheme`` parameter.
 * Define the simulation mode to be forward and the output format for synthetic
   seismograms seismograms.
+* The ``display`` writer is commented out. Uncommenting it writes a wavefield
+  snapshot at every 5th time step (320 PNG files, about 890 MB) into
+  ``OUTPUT_FILES/display``.
 
 - Define the path to the meshfem generated database file using the
   ``mesh-database`` parameter and the path to source description file using
@@ -247,16 +251,42 @@ this.
 Running ``python plot.py`` writes the figures to ``OUTPUT_FILES/figures``.
 
 
-.. figure:: reference/traces_X.svg
-   :alt: Traces
+.. figure:: reference/traces_X.png
+   :alt: X component traces
    :width: 800
    :align: center
 
-   Traces for the X component seismograms
+   Traces for the X component seismograms.
 
-.. figure:: reference/traces_Z.svg
-   :alt: Traces
+.. figure:: reference/traces_Z.png
+   :alt: Z component traces
    :width: 800
    :align: center
 
-   Traces for the Z component seismograms
+   Traces for the Z component seismograms.
+
+.. figure:: reference/wavefield000300.png
+   :alt: Wavefield
+   :width: 800
+   :align: center
+
+   Wavefield snapshot at time step 300.
+
+With the display writer enabled, the snapshots can be combined into a video
+using ``ffmpeg``. The video is written to ``OUTPUT_FILES/figures/wavefield.mp4``.
+
+.. code-block:: bash
+
+    ffmpeg -y -framerate 24 -pattern_type glob \
+        -i 'OUTPUT_FILES/display/wavefield*.png' \
+        -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p \
+        OUTPUT_FILES/figures/wavefield.mp4
+
+In the repository benchmark, ``snakemake -j 1 video`` runs this step.
+
+.. video:: reference/wavefield.mp4
+   :width: 800
+   :alt: Wavefield propagation through the homogeneous medium
+   :align: center
+
+   Wavefield propagation through the homogeneous medium.
