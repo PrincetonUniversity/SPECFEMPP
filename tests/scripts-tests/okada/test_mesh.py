@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 from okada.cli import build_parser, main
-from okada.mesh import HEXAHEDRON_FACES, build_mesh, element_quality
+from okada.mesh import (
+    HEXAHEDRON_FACES,
+    build_mesh,
+    check_scaled_jacobians,
+    element_quality,
+)
 from okada.mesh_files import GMSH_HEXAHEDRON, write_mesh
 
 BOUNDARY_NAMES = (
@@ -222,6 +227,20 @@ def test_core_roundness_with_the_box_is_rejected_on_the_command_line(tmp_path):
     arguments = ["mesh", "--shape", "box", "--core-roundness", "0.5"]
     with pytest.raises(SystemExit, match="roundness"):
         main(arguments + ["--output", str(tmp_path / "okada.vtk")])
+
+
+def test_inverted_mesh_is_rejected_on_the_command_line(tmp_path):
+    path = tmp_path / "okada.msh"
+    arguments = ["mesh", "--reach", "22000", "--depth", "22000"]
+    with pytest.raises(SystemExit, match=r"\d+ of \d+ hexahedra.*increase the reach"):
+        main(arguments + ["--output", str(path)])
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("invalid", [0.0, -0.5, np.nan])
+def test_invalid_scaled_jacobians_are_rejected(invalid):
+    with pytest.raises(ValueError, match="1 of 3 hexahedra"):
+        check_scaled_jacobians(np.array([0.9, invalid, 0.7]))
 
 
 def test_written_vtk(mesh, tmp_path):

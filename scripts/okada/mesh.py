@@ -260,6 +260,17 @@ def element_quality(
     return aspect_ratios, scaled_jacobians
 
 
+def check_scaled_jacobians(scaled_jacobians: np.ndarray) -> None:
+    """Reject a mesh with inverted or degenerate hexahedra."""
+    invalid_count = int(np.count_nonzero(~(scaled_jacobians > 0.0)))
+    if invalid_count > 0:
+        raise ValueError(
+            f"{invalid_count} of {scaled_jacobians.size} hexahedra have a scaled "
+            "Jacobian that is not positive or not finite; increase the reach "
+            "and the depth"
+        )
+
+
 def face_quadrangles(face_tags: np.ndarray) -> np.ndarray:
     """Quadrangles of a grid of node tags indexed (u, v), shape (count, 4).
 
@@ -428,6 +439,7 @@ def build_mesh(
     )
 
     aspect_ratios, scaled_jacobians = element_quality(coordinates, hexahedra)
+    check_scaled_jacobians(scaled_jacobians)
     summary = MeshSummary(
         element_count=hexahedra.shape[0],
         node_count=coordinates.shape[0],
