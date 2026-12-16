@@ -140,6 +140,34 @@ struct ForwardStateSnapshot {
 };
 
 /**
+ * @brief Load the forward state a disk checkpoint holds for @p step into the
+ * live forward field and attenuation container.
+ *
+ * The checkpoint holds the wavefield and the memory variables but no strain,
+ * as in SPECFEM3D's save_forward_arrays_undoatt(). With
+ * specfem::attenuation::StrainSource::stored the strain is recomputed from the
+ * restored displacement; with StrainSource::velocity_gradient there is no
+ * strain state to restore.
+ *
+ * Only the device strain is valid afterwards: the reader pushes the stale
+ * host strain mirrors to the device before the recompute overwrites them.
+ * Nothing reads those mirrors, since the wavefield writer copies device to
+ * host first and snapshots copy device views.
+ *
+ * @tparam NGLL Number of GLL points per element edge
+ * @tparam DimensionTag Spatial dimension (dim2 or dim3)
+ * @param assembly Assembly whose forward field and attenuation are overwritten
+ * @param checkpoint_reader Reads the checkpoint into the buffer field and the
+ * attenuation container
+ * @param step Step at which the checkpoint was written
+ */
+template <int NGLL, specfem::element::dimension_tag DimensionTag>
+void restore_forward_checkpoint(
+    specfem::assembly::assembly<DimensionTag> &assembly,
+    specfem::periodic_tasks::periodic_task<DimensionTag> &checkpoint_reader,
+    const int step);
+
+/**
  * @brief Where a forward replay resumes from: either a disk checkpoint at the
  * head of a window, or a snapshot retained in memory at a segment boundary.
  *

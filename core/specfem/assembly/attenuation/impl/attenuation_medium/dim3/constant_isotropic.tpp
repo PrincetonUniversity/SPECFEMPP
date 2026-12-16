@@ -384,8 +384,9 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
   /**
    * @brief Visit the host views that hold the checkpointed restart state.
    *
-   * Calls `f(dataset_name, host_view)` for every memory variable and previous
-   * strain view. Every wavefield checkpoint writer and reader uses this list.
+   * Calls `f(dataset_name, host_view)` for every memory variable. Every
+   * wavefield checkpoint writer and reader uses this list. The strain is not
+   * listed: a reader recomputes it from the restored displacement.
    *
    * @tparam FunctorType Callable `(const std::string &, const View &)`
    * @param f Functor applied to each view
@@ -398,12 +399,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
     f("Rxy", h_memory_variable_Rxy);
     f("Rxz", h_memory_variable_Rxz);
     f("Ryz", h_memory_variable_Ryz);
-    f("EpsilonXX", h_epsilon_xx_att);
-    f("EpsilonYY", h_epsilon_yy_att);
-    f("EpsilonZZ", h_epsilon_zz_att);
-    f("EpsilonXY", h_epsilon_xy_att);
-    f("EpsilonXZ", h_epsilon_xz_att);
-    f("EpsilonYZ", h_epsilon_yz_att);
   }
 
   /**

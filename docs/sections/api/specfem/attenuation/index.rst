@@ -90,6 +90,10 @@ compile time by the backend (``specfem::attenuation::strain_source``):
   :math:`S_{k-1} = S_k - \Delta t\,\varepsilon(v)`, from a second gradient
   evaluation of the velocity.
 
+Wavefield checkpoints contain the memory variables but not the strain; on
+restore the strain is recomputed from the displacement
+(``specfem::compute::compute_attenuation_strain``).
+
 .. doxygenenum:: specfem::attenuation::StrainSource
 
 .. doxygenvariable:: specfem::attenuation::strain_source

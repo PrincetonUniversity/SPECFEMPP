@@ -175,10 +175,10 @@ void specfem::io::wavefield_reader<IOLibrary>::run(
 
   buffer.copy_to_device();
 
-  // Load attenuation memory variables into assembly.attenuation.
-  // The combined_undoatt solver will deep_copy these into its forward
-  // attenuation container before replaying the subset, mirroring
-  // read_forward_arrays_undoatt() in the Fortran code.
+  // Load attenuation memory variables into assembly.attenuation, mirroring
+  // read_forward_arrays_undoatt() in the Fortran code. The checkpoint has no
+  // strain, so copy_to_device() below also pushes the stale host strain; see
+  // specfem::solver::impl::restore_forward_checkpoint.
   auto &attenuation = assembly.attenuation;
 
   specfem::tag_dispatch::for_each(
