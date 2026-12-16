@@ -19,6 +19,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -536,4 +537,46 @@ TEST_F(Assembly2D, AttenuationStrainFromLinearDisplacement) {
     ++n_checked;
   }
   EXPECT_GT(n_checked, 0) << "No attenuating configuration was exercised";
+}
+
+TEST_F(Assembly2D, AttenuationStrainViewsFollowTheStrainSource) {
+  namespace impl = wavefield_checkpoint_impl;
+  constexpr bool stores_strain = specfem::attenuation::stores_strain;
+  // Three memory variables, plus three strain components.
+  constexpr std::size_t expected_view_count = stores_strain ? 6 : 3;
+
+  int n_checked = 0;
+  for (auto parameters : *this) {
+    auto Test = std::get<0>(parameters);
+    auto assembly = std::get<5>(parameters);
+    if (!Test.is_attenuation_enabled())
+      continue;
+
+    specfem::tag_dispatch::for_each(
+        impl::AttenuationType::attenuation_medium_combinations,
+        [&]<typename TagsType>() {
+          auto &medium =
+              assembly.attenuation.attenuation_storage.template get<TagsType>();
+          if (medium.element_range.extent(0) == 0)
+            return;
+          using MediumType = std::remove_cvref_t<decltype(medium)>;
+          EXPECT_EQ(
+              std::tuple_size_v<decltype(specfem::solver::impl::
+                                             attenuation_views<MediumType>())>,
+              expected_view_count)
+              << Test.name;
+          EXPECT_EQ(medium.epsilon_xx_att.required_span_size() > 0,
+                    stores_strain)
+              << Test.name;
+          EXPECT_EQ(medium.h_epsilon_xz_att.required_span_size() > 0,
+                    stores_strain)
+              << Test.name;
+          int n_strain_views = 0;
+          medium.for_each_strain_view(
+              [&](const char *, auto &, auto &) { ++n_strain_views; });
+          EXPECT_EQ(n_strain_views, stores_strain ? 3 : 0) << Test.name;
+          ++n_checked;
+        });
+  }
+  EXPECT_GT(n_checked, 0) << "No attenuation container was exercised";
 }

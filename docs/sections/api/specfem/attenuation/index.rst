@@ -86,7 +86,7 @@ compile time by the backend (``specfem::attenuation::strain_source``):
 - **Stored strain** (host backends). The strain is kept per GLL point and
   overwritten with :math:`S_k` after the update. One gradient evaluation per
   step.
-- **Velocity gradient** (GPU backends). The stored strain is not used. Instead
+- **Velocity gradient** (GPU backends). No strain is stored. Instead
   :math:`S_{k-1} = S_k - \Delta t\,\varepsilon(v)`, from a second gradient
   evaluation of the velocity.
 
@@ -97,6 +97,8 @@ restore the strain is recomputed from the displacement
 .. doxygenenum:: specfem::attenuation::StrainSource
 
 .. doxygenvariable:: specfem::attenuation::strain_source
+
+.. doxygenvariable:: specfem::attenuation::stores_strain
 
 Sensitivity kernels
 -------------------

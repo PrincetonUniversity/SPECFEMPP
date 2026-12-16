@@ -25,6 +25,7 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -38,8 +39,7 @@ constexpr auto elastic = specfem::element::medium_tag::elastic;
 constexpr auto forward = specfem::simulation::field_type::forward;
 constexpr int ngll = 5;
 
-constexpr bool stores_strain = specfem::attenuation::strain_source ==
-                               specfem::attenuation::StrainSource::stored;
+constexpr bool stores_strain = specfem::attenuation::stores_strain;
 
 using AssemblyType = specfem::assembly::assembly<dimension>;
 
@@ -472,6 +472,41 @@ TEST_F(CheckpointRestore, StrainFromLinearDisplacement) {
   EXPECT_GT(result.rounding_scale, type_real(0));
   EXPECT_LE(result.maximum_error,
             impl::gradient_rounding_factor * result.rounding_scale);
+}
+
+TEST_F(CheckpointRestore, StrainViewsFollowTheStrainSource) {
+  namespace impl = checkpoint_restore_test_impl;
+  using AttenuationType = specfem::assembly::Attenuation<impl::dimension>;
+  // Three in-plane and three out-of-plane memory variables, plus six strains.
+  constexpr std::size_t expected_view_count = impl::stores_strain ? 12 : 6;
+
+  int n_checked = 0;
+  specfem::tag_dispatch::for_each(
+      AttenuationType::attenuation_medium_combinations,
+      [&]<typename TagsType>() {
+        const auto &medium = stepper_->assembly->attenuation.attenuation_storage
+                                 .template get<TagsType>();
+        if (medium.element_range.extent(0) == 0)
+          return;
+        using MediumType = std::remove_cvref_t<decltype(medium)>;
+        EXPECT_EQ(
+            std::tuple_size_v<decltype(specfem::solver::impl::attenuation_views<
+                                       MediumType>())>,
+            expected_view_count);
+        const auto strain_allocated = [&](const auto &view) {
+          return view.required_span_size() > 0;
+        };
+        EXPECT_EQ(strain_allocated(medium.epsilon_xx_att), impl::stores_strain);
+        EXPECT_EQ(strain_allocated(medium.epsilon_yz_att), impl::stores_strain);
+        EXPECT_EQ(strain_allocated(medium.h_epsilon_xx_att),
+                  impl::stores_strain);
+        int n_strain_views = 0;
+        const_cast<MediumType &>(medium).for_each_strain_view(
+            [&](const char *, auto &, auto &) { ++n_strain_views; });
+        EXPECT_EQ(n_strain_views, impl::stores_strain ? 6 : 0);
+        ++n_checked;
+      });
+  EXPECT_GT(n_checked, 0) << "No attenuating medium was exercised";
 }
 
 int main(int argc, char *argv[]) {
