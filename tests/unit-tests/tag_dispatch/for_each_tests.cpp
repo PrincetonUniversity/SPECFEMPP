@@ -26,17 +26,17 @@ namespace td = specfem::tag_dispatch;
 using SmallET = td::element_combinations<
     td::dimension_set<D::dim2>, td::medium_set<M::elastic_psv, M::acoustic>,
     td::property_set<P::isotropic>, td::attenuation_set<A::none>,
-    td::boundary_set<B::none> >;
+    td::boundary_set<B::none>>;
 
 // EmptyET: 0 valid combos (dim3 × elastic_psv is always invalid)
 using EmptyET = td::element_combinations<td::dimension_set<D::dim3>,
-                                         td::medium_set<M::elastic_psv> >;
+                                         td::medium_set<M::elastic_psv>>;
 
 // MultiET: several valid combos spanning two dimensions and two media
 using MultiET = td::element_combinations<
     td::dimension_set<D::dim2, D::dim3>,
     td::medium_set<M::elastic_psv, M::acoustic, M::elastic>,
-    td::property_set<P::isotropic, P::anisotropic> >;
+    td::property_set<P::isotropic, P::anisotropic>>;
 
 // ── Invocation count ──────────────────────────────────────────────────
 
@@ -83,9 +83,11 @@ TEST(ForEach, TagsTypes_AllValid) {
   // passes the full validity predicate.
   using namespace specfem::tag_dispatch::impl;
   td::for_each(SmallET{}, [&]<typename TagsType>() {
-    ElementTagTuple combo{ TagsType::dimension_tag, TagsType::medium_tag,
-                           TagsType::property_tag, TagsType::attenuation_tag,
-                           TagsType::boundary_tag };
+    ElementTagTuple combo{
+      TagsType::dimension_tag, TagsType::medium_tag,
+      TagsType::property_tag,  TagsType::attenuation_tag,
+      TagsType::boundary_tag,  specfem::element::gravity_tag::none
+    };
     EXPECT_TRUE(is_valid_full_combo(combo));
   });
 }

@@ -15,16 +15,16 @@ namespace specfem::medium_physics {
  * SPECFEM3D_GLOBE notation.
  *
  * @tparam DisplacementType Point displacement type (3 components).
- * @tparam ValueType Scalar or SIMD value type.
+ * @tparam VectorType Point vector type with three components.
  * @tparam StressType Point stress type with a 3-by-3 tensor @c T.
  * @param displacement Solid displacement \f$ \mathbf{s} \f$.
  * @param density_gravity Density-weighted gravity \f$ \rho \mathbf{g} \f$.
  * @param[in,out] stress Stress to which the gravity term is added.
  */
-template <typename DisplacementType, typename ValueType, typename StressType>
+template <typename DisplacementType, typename VectorType, typename StressType>
 KOKKOS_FORCEINLINE_FUNCTION void
 add_cowling_gravity_stress(const DisplacementType &displacement,
-                           const ValueType (&density_gravity)[3],
+                           const VectorType &density_gravity,
                            StressType &stress) {
   static_assert(DisplacementType::components == 3 &&
                     StressType::components == 3 && StressType::dimension == 3,
@@ -33,15 +33,15 @@ add_cowling_gravity_stress(const DisplacementType &displacement,
   const auto sy = displacement(1);
   const auto sz = displacement(2);
   const auto &g = density_gravity;
-  stress.T(0, 0) += sy * g[1] + sz * g[2];
-  stress.T(1, 1) += sx * g[0] + sz * g[2];
-  stress.T(2, 2) += sx * g[0] + sy * g[1];
-  stress.T(0, 1) -= sy * g[0];
-  stress.T(1, 0) -= sx * g[1];
-  stress.T(0, 2) -= sz * g[0];
-  stress.T(2, 0) -= sx * g[2];
-  stress.T(1, 2) -= sz * g[1];
-  stress.T(2, 1) -= sy * g[2];
+  stress.T(0, 0) += sy * g(1) + sz * g(2);
+  stress.T(1, 1) += sx * g(0) + sz * g(2);
+  stress.T(2, 2) += sx * g(0) + sy * g(1);
+  stress.T(0, 1) -= sy * g(0);
+  stress.T(1, 0) -= sx * g(1);
+  stress.T(0, 2) -= sz * g(0);
+  stress.T(2, 0) -= sx * g(2);
+  stress.T(1, 2) -= sz * g(1);
+  stress.T(2, 1) -= sy * g(2);
 }
 
 /**
@@ -50,19 +50,19 @@ add_cowling_gravity_stress(const DisplacementType &displacement,
  *
  * @tparam FactorType Integration factor type.
  * @tparam DisplacementType Point displacement type (3 components).
- * @tparam ValueType Scalar or SIMD value type.
+ * @tparam TensorType Point 3-by-3 tensor type.
  * @tparam AccelerationType Point acceleration type (3 components).
  * @param factor Integration factor \f$ w\, J \f$.
  * @param displacement Solid displacement \f$ \mathbf{s} \f$.
- * @param gradient Density-weighted gravity gradient \f$ H \f$ in
- * xx, yy, zz, xy, xz, yz order.
+ * @param gradient Density-weighted gravity gradient \f$ H \f$ (symmetric
+ * 3-by-3 tensor).
  * @param[in,out] acceleration Acceleration to which the term is added.
  */
-template <typename FactorType, typename DisplacementType, typename ValueType,
+template <typename FactorType, typename DisplacementType, typename TensorType,
           typename AccelerationType>
 KOKKOS_FORCEINLINE_FUNCTION void add_cowling_gravity_gradient(
     const FactorType &factor, const DisplacementType &displacement,
-    const ValueType (&gradient)[6], AccelerationType &acceleration) {
+    const TensorType &gradient, AccelerationType &acceleration) {
   static_assert(DisplacementType::components == 3 &&
                     AccelerationType::components == 3,
                 "Cowling body force requires two 3-component vectors");
@@ -70,9 +70,9 @@ KOKKOS_FORCEINLINE_FUNCTION void add_cowling_gravity_gradient(
   const auto sy = displacement(1);
   const auto sz = displacement(2);
   const auto &H = gradient;
-  acceleration(0) += factor * (sx * H[0] + sy * H[3] + sz * H[4]);
-  acceleration(1) += factor * (sx * H[3] + sy * H[1] + sz * H[5]);
-  acceleration(2) += factor * (sx * H[4] + sy * H[5] + sz * H[2]);
+  acceleration(0) += factor * (sx * H(0, 0) + sy * H(0, 1) + sz * H(0, 2));
+  acceleration(1) += factor * (sx * H(0, 1) + sy * H(1, 1) + sz * H(1, 2));
+  acceleration(2) += factor * (sx * H(0, 2) + sy * H(1, 2) + sz * H(2, 2));
 }
 
 /**

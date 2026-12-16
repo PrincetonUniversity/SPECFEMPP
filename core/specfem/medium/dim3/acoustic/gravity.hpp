@@ -11,7 +11,7 @@ namespace specfem::medium_physics {
  * \f$ \mathbf{u} \cdot \mathbf{v} \f$.
  *
  * @tparam StressTensorType 1-by-3 fluid displacement/stress tensor.
- * @tparam ValueType Scalar or SIMD value type.
+ * @tparam VectorType Point vector type with three components.
  * @param stress_tensor Physical fluid stress tensor
  * \f$ T = \mathbf{u} = \rho^{-1}\nabla\chi - (\chi/\kappa)\mathbf{g} \f$.
  * @param fluid_gravity Fluid gravity vector
@@ -19,16 +19,16 @@ namespace specfem::medium_physics {
  * (\rho/\kappa)\mathbf{g} \f$.
  * @return \f$ \mathbf{u} \cdot \mathbf{v} \f$.
  */
-template <typename StressTensorType, typename ValueType>
-KOKKOS_FORCEINLINE_FUNCTION ValueType
+template <typename StressTensorType, typename VectorType>
+KOKKOS_FORCEINLINE_FUNCTION typename VectorType::value_type
 cowling_fluid_gravity(const StressTensorType &stress_tensor,
-                      const ValueType (&fluid_gravity)[3]) {
+                      const VectorType &fluid_gravity) {
   static_assert(StressTensorType::components == 1 &&
                     StressTensorType::dimensions == 3,
                 "Cowling fluid gravity requires a 1-by-3 scalar gradient");
-  return stress_tensor(0, 0) * fluid_gravity[0] +
-         stress_tensor(0, 1) * fluid_gravity[1] +
-         stress_tensor(0, 2) * fluid_gravity[2];
+  return stress_tensor(0, 0) * fluid_gravity(0) +
+         stress_tensor(0, 1) * fluid_gravity(1) +
+         stress_tensor(0, 2) * fluid_gravity(2);
 }
 
 /**
@@ -91,9 +91,9 @@ KOKKOS_INLINE_FUNCTION void impl_compute_gravity_stress(
         &gravity,
     const DisplacementType &displacement, StressType &stress) {
   const auto factor = displacement(0) * properties.rho_inverse();
-  stress.T(0, 0) -= factor * gravity.fluid_gravity[0];
-  stress.T(0, 1) -= factor * gravity.fluid_gravity[1];
-  stress.T(0, 2) -= factor * gravity.fluid_gravity[2];
+  stress.T(0, 0) -= factor * gravity.fluid_gravity(0);
+  stress.T(0, 1) -= factor * gravity.fluid_gravity(1);
+  stress.T(0, 2) -= factor * gravity.fluid_gravity(2);
 }
 
 /**

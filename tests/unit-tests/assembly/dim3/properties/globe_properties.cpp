@@ -44,12 +44,14 @@ KOKKOS_INLINE_FUNCTION void
 gravity_components(const Point &point, type_real (&out)[NComp], int lane) {
   if constexpr (MediumTag == Medium::elastic) {
     for (int c = 0; c < 3; ++c)
-      out[c] = gravity_lane(point.density_gravity[c], lane);
-    for (int c = 0; c < 6; ++c)
-      out[3 + c] = gravity_lane(point.density_gravity_gradient[c], lane);
+      out[c] = gravity_lane(point.density_gravity(c), lane);
+    for (int c = 0; c < 3; ++c)
+      for (int d = 0; d < 3; ++d)
+        out[3 + 3 * c + d] =
+            gravity_lane(point.density_gravity_gradient(c, d), lane);
   } else {
     for (int c = 0; c < 3; ++c)
-      out[c] = gravity_lane(point.fluid_gravity[c], lane);
+      out[c] = gravity_lane(point.fluid_gravity(c), lane);
   }
 }
 
@@ -59,7 +61,9 @@ struct GlobeFixture {
   specfem::mesh::globe3d_mesh mesh;
   Assembly assembly;
 
-  explicit GlobeFixture(const bool anisotropic)
+  explicit GlobeFixture(const bool anisotropic,
+                        const specfem::element::gravity_tag gravity =
+                            specfem::element::gravity_tag::none)
       : mesh(specfem::io::read_globe_mesh(
             "data/dim3_globe/GlobalSmallMesh/DATABASES_MPI/"
             "proc000000_specfempp_database.bin",
@@ -88,9 +92,10 @@ struct GlobeFixture {
                       quadrature,
                       mesh.globe.reference_coordinates };
     assembly.mesh.compute_spherical_coordinates();
-    assembly.element_types = { mesh.nspec, assembly.mesh.element_grid,
-                               assembly.mesh, mesh.tags,
-                               mesh.globe.element_context };
+    assembly.element_types = {
+      mesh.nspec, assembly.mesh.element_grid, assembly.mesh,
+      mesh.tags,  mesh.globe.element_context, gravity
+    };
     assembly.properties = { assembly.element_types, assembly.mesh,
                             mesh.materials, true };
   }
@@ -339,7 +344,7 @@ struct HostGravity {
                   field.template get_iglob<false, Medium::acoustic>(ispec, iz,
                                                                     iy, ix);
               for (int c = 0; c < 3; ++c) {
-                fluid(iglob, c) = point.fluid_gravity[c];
+                fluid(iglob, c) = point.fluid_gravity(c);
               }
             } else {
               specfem::point::gravity<SolidTags, GravityTag::cowling> point;
@@ -347,11 +352,17 @@ struct HostGravity {
               const int iglob =
                   field.template get_iglob<false, Medium::elastic>(ispec, iz,
                                                                    iy, ix);
+              // Symmetric tensor in xx, yy, zz, xy, xz, yz order.
+              constexpr int row[6] = { 0, 1, 2, 0, 0, 1 };
+              constexpr int column[6] = { 0, 1, 2, 1, 2, 2 };
               for (int c = 0; c < 3; ++c) {
-                solid(iglob, c) = point.density_gravity[c];
+                solid(iglob, c) = point.density_gravity(c);
               }
               for (int c = 0; c < 6; ++c) {
-                tensor(iglob, c) = point.density_gravity_gradient[c];
+                tensor(iglob, c) =
+                    point.density_gravity_gradient(row[c], column[c]);
+                EXPECT_EQ(point.density_gravity_gradient(row[c], column[c]),
+                          point.density_gravity_gradient(column[c], row[c]));
               }
             }
           }
@@ -458,9 +469,12 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
   auto assembly = setup.construct();
   EXPECT_TRUE(setup.reader->called);
   EXPECT_FALSE(specfem::globe::ModelEvaluator::is_active());
-  EXPECT_EQ(assembly.element_types.get_number_of_elements(
-                specfem::element::gravity_tag::cowling),
-            0);
+  for (const auto medium : { specfem::element::medium_tag::elastic,
+                             specfem::element::medium_tag::acoustic }) {
+    EXPECT_EQ(assembly.element_types.get_number_of_elements(
+                  medium, specfem::element::gravity_tag::cowling),
+              0);
+  }
   EXPECT_TRUE(specfem::assembly::globe_properties_test_impl::gravity_is_empty(
       assembly.gravity));
   EXPECT_DOUBLE_EQ(assembly.gravity.minus_g_cmb, 0.0);
@@ -571,7 +585,7 @@ TEST(GlobeGravity, RejectsCowlingInCombinedModes) {
 
 TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
   using specfem::assembly::globe_properties_test_impl::GlobeFixture;
-  GlobeFixture fixture(false);
+  GlobeFixture fixture(false, specfem::element::gravity_tag::cowling);
   auto &assembly = fixture.assembly;
   auto &globe = fixture.mesh.globe;
   using Medium = specfem::element::medium_tag;
@@ -582,8 +596,6 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
   assembly.fields = { assembly.mesh, assembly.element_types,
                       specfem::simulation::type::combined };
   globe.model_config.gravity = true;
-  assembly.element_types.set_gravity_tag(
-      specfem::element::gravity_tag::cowling);
   const specfem::globe::ModelEvaluator evaluator(globe.model_config);
   const auto spline = evaluator.ellipticity_spline();
   const auto knot =
@@ -644,7 +656,8 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
   assembly.mesh.compute_spherical_coordinates();
 
   const specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>
-      gravity(evaluator, *globe.planet_constants, true, assembly.mesh, types);
+      gravity(evaluator, globe.planet_constants.value(), true, assembly.mesh,
+              types);
   const auto radial = evaluator.gravity_tables();
   ASSERT_EQ(radial.minus_gravity.size(), 70000);
   ASSERT_EQ(radial.minus_deriv_gravity.size(), 70000);
@@ -816,7 +829,7 @@ TEST(GlobeGravity, PrecomputesReferenceTablesAndDeviceData) {
 // expected table sample follows directly from the Cartesian radius.
 TEST(GlobeGravity, SolidTensorAndFluidVectorMatchGlobeAtObliquePoints) {
   using specfem::assembly::globe_properties_test_impl::GlobeFixture;
-  GlobeFixture fixture(false);
+  GlobeFixture fixture(false, specfem::element::gravity_tag::cowling);
   auto &assembly = fixture.assembly;
   auto &globe = fixture.mesh.globe;
   using Medium = specfem::element::medium_tag;
@@ -826,11 +839,9 @@ TEST(GlobeGravity, SolidTensorAndFluidVectorMatchGlobeAtObliquePoints) {
   assembly.fields = { assembly.mesh, assembly.element_types,
                       specfem::simulation::type::forward };
   globe.model_config.gravity = true;
-  assembly.element_types.set_gravity_tag(
-      specfem::element::gravity_tag::cowling);
   const specfem::globe::ModelEvaluator evaluator(globe.model_config);
   const specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>
-      gravity(evaluator, *globe.planet_constants, false, assembly.mesh,
+      gravity(evaluator, globe.planet_constants.value(), false, assembly.mesh,
               assembly.element_types);
 
   const auto radial = evaluator.gravity_tables();
@@ -961,18 +972,17 @@ TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
   using specfem::assembly::globe_properties_test_impl::GlobeFixture;
   using specfem::assembly::globe_properties_test_impl::gravity_components;
   using specfem::assembly::globe_properties_test_impl::Index;
-  GlobeFixture fixture(false);
-  auto &assembly = fixture.assembly;
-  auto &globe = fixture.mesh.globe;
   using Medium = specfem::element::medium_tag;
   using GravityTag = specfem::element::gravity_tag;
   constexpr auto dim = specfem::element::dimension_tag::dim3;
+  GlobeFixture fixture(false, GravityTag::cowling);
+  auto &assembly = fixture.assembly;
+  auto &globe = fixture.mesh.globe;
 
   globe.model_config.gravity = true;
-  assembly.element_types.set_gravity_tag(GravityTag::cowling);
   const specfem::globe::ModelEvaluator evaluator(globe.model_config);
   const specfem::assembly::Gravity<dim> gravity(
-      evaluator, *globe.planet_constants, false, assembly.mesh,
+      evaluator, globe.planet_constants.value(), false, assembly.mesh,
       assembly.element_types);
   const auto mesh = assembly.mesh;
   const int iz = 1, iy = 2, ix = 3;
@@ -1030,7 +1040,7 @@ TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
       gravity_components<MediumTag>(point, expected, 0);
       // The vector (first three) and tensor components differ in scale.
       double tolerance[NComp];
-      for (int first = 0; first < NComp; first += (first == 0 ? 3 : 6)) {
+      for (int first = 0; first < NComp; first += (first == 0 ? 3 : 9)) {
         const int last = first == 0 ? 3 : NComp;
         double scale = 0.0;
         for (int c = first; c < last; ++c)
@@ -1055,7 +1065,7 @@ TEST(GlobeGravity, DeviceLoadMatchesHostForScalarAndSimd) {
     }
     EXPECT_GT(norm, 0.0);
   };
-  check.template operator()<Medium::elastic, 9>();
+  check.template operator()<Medium::elastic, 12>();
   check.template operator()<Medium::acoustic, 3>();
 }
 
@@ -1094,10 +1104,39 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
       ASSERT_EQ(types.get_gravity_tag(ispec), GravityTag::cowling) << ispec;
     }
   }
-  EXPECT_EQ(types.get_number_of_elements(GravityTag::cowling),
-            types.get_number_of_elements(Medium::elastic) +
-                types.get_number_of_elements(Medium::acoustic));
-  EXPECT_EQ(types.get_number_of_elements(GravityTag::none), 0);
+  // The full element combinations select the same elements: every elastic
+  // element is found under the Cowling tag and none without it.
+  int with_gravity = 0;
+  int without_gravity = 0;
+  for (const auto property : { specfem::element::property_tag::isotropic,
+                               specfem::element::property_tag::anisotropic }) {
+    for (const auto attenuation :
+         { specfem::element::attenuation_tag::none,
+           specfem::element::attenuation_tag::constant_isotropic }) {
+      for (const auto boundary : { specfem::element::boundary_tag::none,
+                                   specfem::element::boundary_tag::stacey }) {
+        for (const auto mpi : { specfem::element::mpi_tag::inner,
+                                specfem::element::mpi_tag::outer }) {
+          with_gravity += types.get_number_of_elements(
+              Medium::elastic, property, attenuation, boundary, mpi,
+              GravityTag::cowling);
+          without_gravity += types.get_number_of_elements(
+              Medium::elastic, property, attenuation, boundary, mpi,
+              GravityTag::none);
+        }
+      }
+    }
+  }
+  EXPECT_EQ(with_gravity, types.get_number_of_elements(Medium::elastic));
+  EXPECT_EQ(without_gravity, 0);
+
+  // Media without gravity terms keep the default tag.
+  for (int ispec = 0; ispec < types.nspec; ++ispec) {
+    const auto medium = types.get_medium_tag(ispec);
+    if (medium != Medium::elastic && medium != Medium::acoustic) {
+      ASSERT_EQ(types.get_gravity_tag(ispec), GravityTag::none) << ispec;
+    }
+  }
 
   // The full element ranges split by gravity: all Cowling, none left over.
   int full_cowling = 0;
@@ -1109,10 +1148,6 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
                        composite_stacey_dirichlet) *
           MPI_SET(inner, outer),
       [&]<typename TagsType>() {
-        const auto element = types.get_elements_on_host(
-            TagsType::medium_tag, TagsType::property_tag,
-            TagsType::attenuation_tag, TagsType::boundary_tag,
-            TagsType::mpi_tag);
         const auto with_cowling = types.get_elements_on_host(
             TagsType::medium_tag, TagsType::property_tag,
             TagsType::attenuation_tag, TagsType::boundary_tag,
@@ -1121,11 +1156,13 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
             TagsType::medium_tag, TagsType::property_tag,
             TagsType::attenuation_tag, TagsType::boundary_tag,
             TagsType::mpi_tag, GravityTag::none);
-        EXPECT_EQ(with_cowling.size(), element.size());
         EXPECT_EQ(with_none.size(), 0);
         full_cowling += with_cowling.size();
       });
-  EXPECT_EQ(full_cowling, types.get_number_of_elements(GravityTag::cowling));
+  EXPECT_EQ(
+      full_cowling,
+      types.get_number_of_elements(Medium::elastic, GravityTag::cowling) +
+          types.get_number_of_elements(Medium::acoustic, GravityTag::cowling));
 
   // PREM at the CMB (3480 km) and ICB (1221.5 km): inward acceleration
   // in m/s^2 and density on the fluid side in kg/m^3.
@@ -1255,8 +1292,12 @@ TEST(GlobeGravity, CartesianAssemblyLeavesGravityEmpty) {
 
   using GravityTag = specfem::element::gravity_tag;
   const auto &types = assembly.element_types;
-  EXPECT_EQ(types.get_number_of_elements(GravityTag::cowling), 0);
-  EXPECT_EQ(types.get_number_of_elements(GravityTag::none), types.nspec);
+  for (int ispec = 0; ispec < types.nspec; ++ispec) {
+    ASSERT_EQ(types.get_gravity_tag(ispec), GravityTag::none) << ispec;
+  }
+  EXPECT_EQ(types.get_number_of_elements(specfem::element::medium_tag::elastic,
+                                         GravityTag::cowling),
+            0);
   EXPECT_EQ(
       types.get_number_of_elements(specfem::element::medium_tag::elastic,
                                    GravityTag::none),

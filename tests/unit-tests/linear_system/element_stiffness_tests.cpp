@@ -37,7 +37,12 @@ using StiffnessView = Kokkos::View<type_real ***, Kokkos::LayoutRight,
 // Build a full assembly from a Newmark displacement-test dataset. Paths are
 // relative to TEST_OUTPUT_DIR, where the configurations data tree is
 // linked (see SERIAL_LINK_DIRS in serial.cmake).
-std::unique_ptr<AssemblyType> build_assembly_3d(const std::string &test_name) {
+// A gravity tag other than none rebuilds the element types with it, as a
+// gravity-enabled assembly would carry.
+std::unique_ptr<AssemblyType>
+build_assembly_3d(const std::string &test_name,
+                  const specfem::element::gravity_tag gravity_tag =
+                      specfem::element::gravity_tag::none) {
   const std::string test_path =
       "configurations/dim3/explicit_solver/" + test_name;
 
@@ -62,11 +67,16 @@ std::unique_ptr<AssemblyType> build_assembly_3d(const std::string &test_name) {
 
   auto receivers = specfem::io::read_3d_receivers(stations_node);
 
-  return std::make_unique<AssemblyType>(
+  auto assembly = std::make_unique<AssemblyType>(
       mesh, quadratures, sources, receivers, setup.get_seismogram_types(),
       setup.get_t0(), dt, nsteps, setup.get_max_seismogram_step(),
       setup.get_nstep_between_samples(), setup.get_simulation_type(),
       setup.allocate_boundary_values(), setup.instantiate_property_reader());
+  if (gravity_tag != specfem::element::gravity_tag::none) {
+    assembly->element_types = { mesh.nspec, assembly->mesh.element_grid,
+                                assembly->mesh, mesh.tags, gravity_tag };
+  }
+  return assembly;
 }
 
 // Decode a local dof index back into (icomp, iz, iy, ix); inverse of
@@ -329,9 +339,8 @@ TEST(ElementStiffnessKernel3D, SkippedWithoutTensorOps) {
 
 TEST(ElementStiffnessScope3D, RejectsGravityInBothScopes) {
   const auto assembly =
-      build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource");
-  assembly->element_types.set_gravity_tag(
-      specfem::element::gravity_tag::cowling);
+      build_assembly_3d("HomogeneousHalfspaceSmallNoABCForceSource",
+                        specfem::element::gravity_tag::cowling);
 
   using Scope = specfem::linear_system::StiffnessScope;
   for (const auto scope : { Scope::natural_boundaries, Scope::with_stacey }) {

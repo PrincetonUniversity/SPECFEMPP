@@ -153,13 +153,17 @@ HostField host_gravity(const AssemblyType &assembly) {
           const int iglob =
               field.template get_iglob<false, MediumTag>(ispec, iz, iy, ix);
           if constexpr (is_elastic) {
+            // Symmetric tensor in xx, yy, zz, xy, xz, yz order.
+            constexpr int row[6] = { 0, 1, 2, 0, 0, 1 };
+            constexpr int column[6] = { 0, 1, 2, 1, 2, 2 };
             for (int c = 0; c < 3; ++c)
-              values(iglob, c) = point.density_gravity[c];
+              values(iglob, c) = point.density_gravity(c);
             for (int c = 0; c < 6; ++c)
-              values(iglob, 3 + c) = point.density_gravity_gradient[c];
+              values(iglob, 3 + c) =
+                  point.density_gravity_gradient(row[c], column[c]);
           } else {
             for (int c = 0; c < 3; ++c)
-              values(iglob, c) = point.fluid_gravity[c];
+              values(iglob, c) = point.fluid_gravity(c);
           }
         }
       }
@@ -170,14 +174,6 @@ HostField host_gravity(const AssemblyType &assembly) {
 
 template <template <int, typename> class Kernel, typename Tags>
 int run_stiffness_kernel(const AssemblyType &assembly) {
-  const auto elements = assembly.element_types.get_elements_on_device(
-      Tags::medium_tag, Tags::property_tag, Tags::attenuation_tag,
-      Tags::boundary_tag, Tags::mpi_tag);
-  const int nelements = elements.extent(0);
-  if (nelements == 0) {
-    return 0;
-  }
-
   // Select the gravity variant the same way compute_stiffness_interaction
   // does: enumerate GRAVITY_SET (filtered by is_valid at compile time), then
   // launch the variant whose gravity element range is not empty.
@@ -191,15 +187,16 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
       specfem::tag_dispatch::boundary_set<Tags::boundary_tag>{} *
       GRAVITY_SET(none, cowling);
 
+  int nelements = 0;
   int variants_launched = 0;
   specfem::tag_dispatch::for_each(combinations, [&]<typename KernelTags>() {
-    const auto variant_elements = assembly.element_types.get_elements_on_device(
+    const auto elements = assembly.element_types.get_elements_on_device(
         KernelTags::medium_tag, KernelTags::property_tag,
         KernelTags::attenuation_tag, KernelTags::boundary_tag,
         KernelTags::mpi_tag, KernelTags::gravity_tag);
-    if (variant_elements.size() == 0)
+    if (elements.size() == 0)
       return;
-    EXPECT_EQ(variant_elements.size(), nelements);
+    nelements += elements.size();
     ++variants_launched;
     using KernelType = Kernel<NGLL, KernelTags>;
     specfem::mesh_entity::element_grid<dim3_tag,
@@ -212,8 +209,8 @@ int run_stiffness_kernel(const AssemblyType &assembly) {
     KernelType{ assembly, 0, scratch_level }(chunk.set_scratch_size(
         scratch_level, Kokkos::PerTeam(KernelType::shmem_size())));
   });
-  EXPECT_EQ(variants_launched, 1)
-      << "exactly one gravity variant must run per element set";
+  EXPECT_LE(variants_launched, 1)
+      << "at most one gravity variant may run per element set";
 
   Kokkos::fence();
   return nelements;
@@ -464,7 +461,8 @@ void check_solid_stiffness(const bool anisotropic) {
        { specfem::element::mpi_tag::inner, specfem::element::mpi_tag::outer }) {
     const auto part = grav->element_types.get_elements_on_host(
         elastic_tag, PropertyTag, specfem::element::attenuation_tag::none,
-        specfem::element::boundary_tag::none, mpi_t);
+        specfem::element::boundary_tag::none, mpi_t,
+        specfem::element::gravity_tag::cowling);
     for (int e = 0; e < static_cast<int>(part.extent(0)); ++e) {
       element_ids.push_back(part(e));
     }
@@ -656,7 +654,8 @@ TEST(Dim3CowlingGravity, FluidStiffnessGatherScatterAndReference) {
     const auto part = grav->element_types.get_elements_on_host(
         acoustic_tag, specfem::element::property_tag::isotropic,
         specfem::element::attenuation_tag::none,
-        specfem::element::boundary_tag::none, mpi_t);
+        specfem::element::boundary_tag::none, mpi_t,
+        specfem::element::gravity_tag::cowling);
     for (int e = 0; e < static_cast<int>(part.extent(0)); ++e) {
       element_ids.push_back(part(e));
     }
