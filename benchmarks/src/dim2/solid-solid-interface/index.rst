@@ -70,6 +70,8 @@ artifacts.
     mkdir -p OUTPUT_FILES
     mkdir -p OUTPUT_FILES/seismograms_psv
     mkdir -p OUTPUT_FILES/seismograms_sh
+    mkdir -p OUTPUT_FILES/display_psv
+    mkdir -p OUTPUT_FILES/display_sh
     mkdir -p OUTPUT_FILES/figures
 
     touch specfem_config_psv.yaml
@@ -222,34 +224,60 @@ solved SH polarized elastic wave propagation.
 .. literalinclude:: specfem_config_psv.yaml
     :language: yaml
     :caption: specfem_config_psv.yaml
-    :emphasize-lines: 30-39,41-46
+    :emphasize-lines: 30-40,42-48
 
 
 For the ``specfem_config_psv.yaml`` file, nothing has changed compared to the
-previous example, :ref:`homogeneous_example`. With the configuration file in
-place, we can run the solver using the following command
+previous example, :ref:`homogeneous_example`. The ``display`` writer is
+commented out. Uncommenting it writes a wavefield snapshot at every 25th time
+step (300 PNG files, about 75 MB) into ``OUTPUT_FILES/display_psv``.
+
+.. literalinclude:: specfem_config_psv.yaml
+    :language: yaml
+    :caption: specfem_config_psv.yaml
+    :start-at: # display:
+    :end-at: time-interval: 25
+
+With the configuration file in place, we can run the solver using the
+following command
 
 .. code:: bash
 
     specfem 2d -p specfem_config_psv.yaml
 
 
-A snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`) is shown
+A snapshot of the wavefield at timestep 1650 (:math:`t=9.1\mathrm{s}`) is shown
 below.
 
 .. figure:: reference/wavefield001650_psv.png
     :width: 800
     :alt: wavefield
 
-    Snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`).
-
-.. note::
-
-    The wavefield snapshots are currently not being generated with this setup.
+    Snapshot of the wavefield at timestep 1650 (:math:`t=9.1\mathrm{s}`).
 
 The first (P) wavefront in the upper half of the medium reaches the horizontal
 center of model after 9 seconds, which is intuitive since the P-wave velocity
 in the upper half of the model is almost :math:`6\mathrm{km}/\mathrm{s}`.
+
+With the display writer enabled, the snapshots can be combined into a video
+using ``ffmpeg``. The video is written to
+``OUTPUT_FILES/figures/wavefield_psv.mp4``.
+
+.. code-block:: bash
+
+    ffmpeg -y -framerate 24 -pattern_type glob \
+        -i 'OUTPUT_FILES/display_psv/wavefield*.png' \
+        -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p \
+        OUTPUT_FILES/figures/wavefield_psv.mp4
+
+In the repository benchmark, ``snakemake -j 1 video`` runs this step.
+
+.. video:: reference/wavefield_psv.mp4
+   :width: 800
+   :alt: P-SV wavefield propagation through the solid-solid interface model
+   :align: center
+
+   P-SV wavefield propagation through the solid-solid interface model.
 
 The seismograms recorded at the receiver location are shown below.
 
@@ -277,46 +305,70 @@ To run the solver, we first need to define a configuration file
 .. literalinclude:: specfem_config_sh.yaml
     :language: yaml
     :caption: specfem_config_sh.yaml
-    :emphasize-lines: 30-39,41-46
+    :emphasize-lines: 30-40,42-48
 
 
 For the ``specfem_config_sh.yaml`` file, nothing has changed compared to the
-previous example, :ref:`homogeneous_example`. With the configuration file in
-place, we can run the solver using the following command
+previous example, :ref:`homogeneous_example`. The ``display`` writer is
+commented out. Uncommenting it writes a wavefield snapshot at every 25th time
+step (300 PNG files, about 120 MB) into ``OUTPUT_FILES/display_sh``.
+
+.. literalinclude:: specfem_config_sh.yaml
+    :language: yaml
+    :caption: specfem_config_sh.yaml
+    :start-at: # display:
+    :end-at: time-interval: 25
+
+With the configuration file in place, we can run the solver using the
+following command
 
 .. code:: bash
 
     specfem 2d -p specfem_config_sh.yaml
 
 
-A snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`) is shown
+A snapshot of the wavefield at timestep 1650 (:math:`t=9.1\mathrm{s}`) is shown
 below.
 
 .. figure:: reference/wavefield001650_sh.png
     :width: 800
     :alt: wavefield
 
-    Snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`).
+    Snapshot of the wavefield at timestep 1650 (:math:`t=9.1\mathrm{s}`).
 
-.. note::
-
-    The wavefield snapshots are currently not being generated with this setup.
-
-The SH wave has still not reach the vertical center of the model after 9.9 seconds,
+The SH wave has still not reach the vertical center of the model after 9.1 seconds,
 which is intuitive since the SH-wave velocity in the upper half of the model is
 :math:`\sim3.2\mathrm{km}/\mathrm{s}`.
 
 To see the SH interacting with the solid-solid interface, we need to run the
 simulation for a longer time. Here, another snapshot of the wavefield at
-timestep 3300 (:math:`t=19.8\mathrm{s}`) is shown below.
+timestep 3300 (:math:`t=19.0\mathrm{s}`) is shown below.
 
 .. figure:: reference/wavefield003300_sh.png
     :width: 800
     :alt: wavefield
 
-    Snapshot of the wavefield at timestep 3300 (:math:`t=19.8\mathrm{s}`).
+    Snapshot of the wavefield at timestep 3300 (:math:`t=19.0\mathrm{s}`).
     The SH wave has now reached the solid-solid interface and is propagating
     through the model.
+
+The SH snapshots are combined the same way, reading
+``OUTPUT_FILES/display_sh/wavefield*.png`` and writing
+``OUTPUT_FILES/figures/wavefield_sh.mp4``.
+
+.. code-block:: bash
+
+    ffmpeg -y -framerate 24 -pattern_type glob \
+        -i 'OUTPUT_FILES/display_sh/wavefield*.png' \
+        -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p \
+        OUTPUT_FILES/figures/wavefield_sh.mp4
+
+.. video:: reference/wavefield_sh.mp4
+   :width: 800
+   :alt: SH wavefield propagation through the solid-solid interface model
+   :align: center
+
+   SH wavefield propagation through the solid-solid interface model.
 
 
 The seismograms recorded at the receiver location are shown below.

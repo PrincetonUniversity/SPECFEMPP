@@ -39,14 +39,13 @@ parameters:
             format: ascii
             directory: OUTPUT_FILES/seismograms_psv
 
-          ## Uncomment to enable the storing of snapshots if VTK is enabled
-          ## and installed
+          # Uncomment to write wavefield snapshots.
           # display:
           #   format: PNG
-          #   directory: "OUTPUT_FILES/display_psv"
-          #   field: velocity
+          #   directory: OUTPUT_FILES/display_psv
+          #   field: displacement
           #   simulation-field: forward
-          #   time-interval: 150
+          #   time-interval: 25
 
   receivers:
     stations: OUTPUT_FILES/STATIONS
