@@ -1,10 +1,10 @@
 #pragma once
 
 #include "specfem/compute.tpp"
-#include "specfem/compute/solver_combinations.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/solver/impl/update_medium.hpp"
 #include "specfem/solver/impl/update_step.hpp"
+#include "specfem/solver/solver_combinations.hpp"
 #include "specfem/solver/time_marching.hpp"
 #include "specfem/tags.hpp"
 
@@ -17,7 +17,7 @@ void specfem::solver::time_marching<specfem::simulation::type::forward,
   // Compute and invert the mass matrix.
   const auto mass_dt = time_scheme->get_timestep();
 
-  specfem::compute::for_each_medium<DimensionTag, forward>(
+  specfem::solver::for_each_medium<DimensionTag, forward>(
       [&]<typename MediumTags>() {
         specfem::solver::impl::init_medium_mass<NGLL, MediumTags>(
             assembly, mpi_buffers, mass_dt);

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "specfem/compute/solver_combinations.hpp"
 #include "specfem/element.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/simulation.hpp"
 #include "specfem/solver/impl/update_medium.hpp"
+#include "specfem/solver/solver_combinations.hpp"
 #include "specfem/tags.hpp"
 #include "specfem/timescheme.hpp"
 #include <sstream>
@@ -103,7 +103,7 @@ int apply_corrector_phase(specfem::time_scheme::time_scheme &time_scheme,
  * all media.
  *
  * Media are updated group by group in the order of
- * `specfem::compute::medium_groups`. The backward reconstruction uses the
+ * `specfem::solver::medium_groups`. The backward reconstruction uses the
  * forward order too: the acoustic update reads only displacements, which the
  * predictor has already restored, while the elastic coupling term reads the
  * acoustic acceleration, which the predictor zeroes. Only this order
@@ -148,8 +148,8 @@ std::pair<int, int> apply_step(
       dofs_updated += apply_corrector_phase<FieldType>(time_scheme, medium);
   };
 
-  specfem::compute::for_each_medium_group<FieldType>(predict);
-  specfem::compute::for_each_medium_group<FieldType>(update_and_correct);
+  specfem::solver::for_each_medium_group<FieldType>(predict);
+  specfem::solver::for_each_medium_group<FieldType>(update_and_correct);
 
   check_medium_step_update(assembly, dofs_updated, elements_updated,
                            specfem::simulation::to_string(FieldType).c_str());

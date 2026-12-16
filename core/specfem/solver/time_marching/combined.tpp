@@ -1,10 +1,10 @@
 #pragma once
 
 #include "specfem/compute.tpp"
-#include "specfem/compute/solver_combinations.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/solver/impl/update_medium.hpp"
 #include "specfem/solver/impl/update_step.hpp"
+#include "specfem/solver/solver_combinations.hpp"
 #include "specfem/solver/time_marching.hpp"
 #include "specfem/tags.hpp"
 
@@ -21,8 +21,8 @@ void specfem::solver::time_marching<specfem::simulation::type::combined,
     specfem::solver::impl::init_medium_mass<NGLL, MediumTags>(
         assembly, mpi_buffers, mass_dt);
   };
-  specfem::compute::for_each_medium<DimensionTag, adjoint>(init_mass);
-  specfem::compute::for_each_medium<DimensionTag, backward>(init_mass);
+  specfem::solver::for_each_medium<DimensionTag, adjoint>(init_mass);
+  specfem::solver::for_each_medium<DimensionTag, backward>(init_mass);
 
   // The mass-matrix buffers are no longer needed after assembly + inversion.
   mpi_buffers

@@ -1,4 +1,4 @@
-// Unit tests for specfem/compute/solver_combinations.hpp
+// Unit tests for specfem/solver/solver_combinations.hpp
 //
 // Covers:
 //   medium_groups<FieldType>        — group order and contents per wavefield
@@ -6,7 +6,7 @@
 //   for_each_medium<dim, ...>(f)    — visits each valid medium once, in group
 //                                     order
 
-#include "specfem/compute/solver_combinations.hpp"
+#include "specfem/solver/solver_combinations.hpp"
 #include <algorithm>
 #include <gtest/gtest.h>
 #include <tuple>
@@ -18,7 +18,7 @@ namespace specfem::test::solver_combinations_impl {
 template <specfem::simulation::field_type FieldType>
 std::vector<std::vector<specfem::element::medium_tag>> visited_groups() {
   std::vector<std::vector<specfem::element::medium_tag>> groups;
-  specfem::compute::for_each_medium_group<FieldType>([&](const auto &group) {
+  specfem::solver::for_each_medium_group<FieldType>([&](const auto &group) {
     groups.emplace_back(group.values.begin(), group.values.end());
   });
   return groups;
@@ -37,7 +37,7 @@ template <specfem::element::dimension_tag DimensionTag,
           specfem::simulation::field_type FieldType>
 std::vector<specfem::element::medium_tag> visited_media() {
   std::vector<specfem::element::medium_tag> media;
-  specfem::compute::for_each_medium<DimensionTag, FieldType>(
+  specfem::solver::for_each_medium<DimensionTag, FieldType>(
       [&]<typename TagsType>() {
         static_assert(TagsType::dimension_tag == DimensionTag);
         static_assert(TagsType::wavefield_tag == FieldType);
@@ -52,7 +52,7 @@ std::vector<specfem::element::medium_tag> visited_media() {
 
 TEST(SolverCombinations, MediumGroups_ForwardOrderAndContents) {
   constexpr auto forward = specfem::simulation::field_type::forward;
-  constexpr auto &groups = specfem::compute::medium_groups<forward>;
+  constexpr auto &groups = specfem::solver::medium_groups<forward>;
   static_assert(std::tuple_size_v<std::remove_cvref_t<decltype(groups)>> == 3);
 
   EXPECT_EQ(specfem::test::solver_combinations_impl::visited_groups<forward>(),

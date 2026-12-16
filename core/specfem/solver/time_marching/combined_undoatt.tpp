@@ -1,6 +1,5 @@
 #pragma once
 
-#include "specfem/compute/solver_combinations.hpp"
 #include "specfem/logger.hpp"
 #include "specfem/periodic_tasks/wavefield_checkpoint.hpp"
 #include "specfem/periodic_tasks/wavefield_reader.hpp"
@@ -8,6 +7,7 @@
 #include "specfem/solver/impl/attenuation_snapshot.hpp"
 #include "specfem/solver/impl/checkpointed_replay.hpp"
 #include "specfem/solver/impl/update_medium.hpp"
+#include "specfem/solver/solver_combinations.hpp"
 #include "specfem/solver/time_marching.hpp"
 #include "specfem/tags.hpp"
 #include <sstream>
@@ -71,7 +71,7 @@ void specfem::solver::time_marching<specfem::simulation::type::combined_undoatt,
             assembly, mpi_buffers, dt);
       });
 
-  specfem::compute::for_each_medium<DimensionTag, adjoint_ft>(
+  specfem::solver::for_each_medium<DimensionTag, adjoint_ft>(
       [&]<typename MediumTags>() {
         specfem::solver::impl::init_medium_mass<NGLL, MediumTags>(
             assembly, mpi_buffers, dt);

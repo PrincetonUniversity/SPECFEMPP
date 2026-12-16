@@ -6,7 +6,7 @@
 #include "specfem/tag_dispatch/for_each.hpp"
 #include <tuple>
 
-namespace specfem::compute {
+namespace specfem::solver {
 
 /**
  * @brief Media stepped for one wavefield, grouped in update order.
@@ -71,4 +71,4 @@ void for_each_medium(Function &&function) {
   });
 }
 
-} // namespace specfem::compute
+} // namespace specfem::solver
