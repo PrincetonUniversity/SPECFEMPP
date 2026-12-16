@@ -27,7 +27,7 @@ parameters:
         time-scheme:
           type: Newmark
           dt: 0.85e-3
-          nstep: 600
+          nstep: 2700
 
     simulation-mode:
       forward:
@@ -35,6 +35,14 @@ parameters:
           seismogram:
             format: ascii
             directory: OUTPUT_FILES/seismograms
+
+          # Uncomment to write wavefield snapshots.
+          # display:
+          #   format: PNG
+          #   directory: OUTPUT_FILES/display
+          #   field: displacement
+          #   simulation-field: forward
+          #   time-interval: 9
 
   receivers:
     stations: OUTPUT_FILES/STATIONS

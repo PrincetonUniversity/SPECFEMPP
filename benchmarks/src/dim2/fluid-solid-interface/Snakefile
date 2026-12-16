@@ -64,6 +64,7 @@ rule run_solver:
     shell:
         """
             mkdir -p OUTPUT_FILES/seismograms
+            mkdir -p OUTPUT_FILES/display
             {SPECFEM_BIN} -p {input.config}
         """
 
@@ -90,6 +91,19 @@ rule plot_seismograms:
 
         os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
         plot_seismograms("OUTPUT_FILES/seismograms", output.traces_x, output.traces_z)
+
+
+# Needs the display writer enabled in specfem_config.yaml.
+rule video:
+    input:
+        rules.run_solver.output.log,
+    output:
+        "OUTPUT_FILES/figures/wavefield.mp4",
+    localrule: True
+    shell:
+        "ffmpeg -y -framerate 24 -pattern_type glob "
+        "-i 'OUTPUT_FILES/display/wavefield*.png' "
+        "-vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p {output}"
 
 
 rule clean:

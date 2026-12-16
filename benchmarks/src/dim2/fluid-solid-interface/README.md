@@ -36,9 +36,15 @@ uv run snakemake --executor slurm -j 1
 
 ## Output
 
-All generated files are written to `OUTPUT_FILES/`: the mesh database and
-`STATIONS`, the seismograms in `OUTPUT_FILES/seismograms`, and the figures in
-`OUTPUT_FILES/figures`.
+All generated files are written to `OUTPUT_FILES/`:
+
+- `OUTPUT_FILES/figures/seismograms_{X,Z}.png`: plots of the 11 seismograms.
+- `OUTPUT_FILES/seismograms/AA.S00{01..11}.S2.FX{X,Z}.semd`: displacement
+  seismograms for the 11 stations.
+- `OUTPUT_FILES/display/wavefield*.png`: wavefield snapshots every 9 steps, only
+  if the `display` writer is uncommented in `specfem_config.yaml`.
+  `uv run snakemake -j 1 video` combines them into
+  `OUTPUT_FILES/figures/wavefield.mp4`.
 
 ## Cleaning up
 

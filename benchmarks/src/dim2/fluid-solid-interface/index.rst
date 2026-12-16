@@ -54,6 +54,7 @@ artifacts.
 
     mkdir -p OUTPUT_FILES
     mkdir -p OUTPUT_FILES/seismograms
+    mkdir -p OUTPUT_FILES/display
     mkdir -p OUTPUT_FILES/figures
 
     touch specfem_config.yaml
@@ -168,6 +169,17 @@ To run the solver, we first need to define a configuration file ``specfem_config
 .. literalinclude:: specfem_config.yaml
     :language: yaml
     :caption: specfem_config.yaml
+    :emphasize-lines: 39-45
+
+The ``display`` writer is commented out. Uncommenting it writes a wavefield
+snapshot at every 9th time step (300 PNG files, about 450 MB) into
+``OUTPUT_FILES/display``.
+
+.. literalinclude:: specfem_config.yaml
+    :language: yaml
+    :caption: specfem_config.yaml
+    :start-at: # display:
+    :end-at: time-interval: 9
 
 With the configuration file in place, we can run the solver using the following command
 
@@ -195,17 +207,42 @@ Run it from the example directory with
     python plot.py
 
 
-.. figure:: reference/seismograms_X.svg
+.. figure:: reference/seismograms_X.png
    :alt: X-component seismograms
    :width: 800
    :align: center
 
-   X-component seismograms
+   X-component seismograms.
 
+.. figure:: reference/seismograms_Z.png
+   :alt: Z-component seismograms
+   :width: 800
+   :align: center
 
-.. figure:: reference/seismograms_Z.svg
-    :alt: Z-component seismograms
-    :width: 800
-    :align: center
+   Z-component seismograms.
 
-    Z-component seismograms
+.. figure:: reference/wavefield001116.png
+   :alt: Wavefield
+   :width: 800
+   :align: center
+
+   Wavefield snapshot at time step 1116 (0.95 s).
+
+With the display writer enabled, the snapshots can be combined into a video
+using ``ffmpeg``. The video is written to ``OUTPUT_FILES/figures/wavefield.mp4``.
+
+.. code-block:: bash
+
+    ffmpeg -y -framerate 24 -pattern_type glob \
+        -i 'OUTPUT_FILES/display/wavefield*.png' \
+        -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p \
+        OUTPUT_FILES/figures/wavefield.mp4
+
+In the repository benchmark, ``snakemake -j 1 video`` runs this step.
+
+.. video:: reference/wavefield.mp4
+   :width: 800
+   :alt: Wavefield propagation through the fluid-solid interface
+   :align: center
+
+   Wavefield propagation through the fluid-solid interface.
