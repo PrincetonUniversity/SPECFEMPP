@@ -9,27 +9,9 @@ subroutine globe_evaluator_gravity_size(size_out) bind(C, name="globe_evaluator_
   size_out = NRAD_GRAVITY
 end subroutine globe_evaluator_gravity_size
 
-module globe_evaluator_gravity_impl
-  implicit none
-contains
-
-integer(c_int) function globe_evaluator_gravity_tables( &
-    capacity, range_max, minus_gravity, minus_deriv_gravity, density, &
-    minus_rho_g_over_kappa_fluid) result(status) bind(C, name="globe_evaluator_gravity_tables")
-  use iso_c_binding, only: c_int, c_double
-  use constants, only: NRAD_GRAVITY
-  implicit none
-  integer(c_int), value, intent(in) :: capacity
-  real(c_double), intent(out) :: range_max
-  real(c_double), dimension(NRAD_GRAVITY), intent(out) :: minus_gravity, minus_deriv_gravity, density, &
-    minus_rho_g_over_kappa_fluid
-  real(c_double) :: minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc, density_r_icb, density_r_cmb
-
-  status = globe_evaluator_gravity_tables_extended(capacity, range_max, minus_g_cmb, minus_g_icb, &
-      rho_top_oc, rho_bottom_oc, density_r_icb, density_r_cmb, &
-      minus_gravity, minus_deriv_gravity, density, minus_rho_g_over_kappa_fluid)
-end function globe_evaluator_gravity_tables
-
+! Named apart from the removed globe_evaluator_gravity_tables, whose argument
+! list was shorter: a stale caller fails to link instead of passing shifted
+! pointers.
 integer(c_int) function globe_evaluator_gravity_tables_extended( &
     capacity, range_max, minus_g_cmb, minus_g_icb, rho_top_oc, rho_bottom_oc, &
     density_r_icb, density_r_cmb, minus_gravity, minus_deriv_gravity, density, &
@@ -146,5 +128,3 @@ integer(c_int) function globe_evaluator_gravity_tables_extended( &
 
   status = GLOBE_EVALUATOR_OK
 end function globe_evaluator_gravity_tables_extended
-
-end module globe_evaluator_gravity_impl

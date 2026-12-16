@@ -23,7 +23,7 @@ namespace specfem::compute::impl {
  *
  * @tparam NGLL Number of GLL points per element edge
  * @tparam Tags Compile-time tags (dimension, medium, property, attenuation,
- *              boundary, wavefield, and mpi)
+ *              boundary, wavefield, mpi, and gravity)
  * @param assembly The assembly object containing the mesh
  * @param istep Current time step
  * @return Number of elements processed
@@ -41,7 +41,8 @@ int compute_stiffness_interaction_core(
   constexpr auto mpi_tag = Tags::mpi_tag;
 
   const auto elements = assembly.element_types.get_elements_on_device(
-      medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag);
+      medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag,
+      Tags::gravity_tag);
 
   const int nelements = elements.extent(0);
 
@@ -161,7 +162,8 @@ int compute_stiffness_interaction(
       PROPERTY_SET(isotropic, anisotropic, isotropic_cosserat) *
       ATTENUATION_SET(none, constant_isotropic) *
       BOUNDARY_SET(none, stacey, acoustic_free_surface,
-                   composite_stacey_dirichlet);
+                   composite_stacey_dirichlet) *
+      GRAVITY_SET(none, cowling);
 
   auto compute_stiffness = [&]<typename ElementTags>() {
     // Append the wavefield tag, then the mpi (inner/outer) tag, to the

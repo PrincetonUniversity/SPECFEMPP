@@ -1,6 +1,8 @@
 #pragma once
 
+#include "specfem/enums.hpp"
 #include "specfem/globe/model_evaluator.hpp"
+#include "specfem/medium_container/point_gravity.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -8,6 +10,13 @@
 namespace specfem::assembly::gravity_impl {
 
 using vector_type = std::array<double, 3>;
+
+/// @brief Scalar values stored in the gravity container of a 3D
+/// (medium, gravity) combination at a point.
+template <specfem::element::medium_tag MediumTag,
+          specfem::element::gravity_tag GravityTag>
+using stored_point_type = specfem::medium_container::gravity::point_container<
+    specfem::element::dimension_tag::dim3, MediumTag, GravityTag, false>;
 
 struct RadialProfile {
   const specfem::globe::ModelEvaluator::GravityTables &radial;
@@ -60,7 +69,25 @@ inline vector_type radial_direction(const vector_type &position,
 }
 
 /**
- * @brief Radial coefficients of the solid gravity terms at a point.
+ * @brief Values stored in the gravity container of a (medium, gravity)
+ * combination at a point.
+ *
+ * Specialized for each combination that carries gravity terms; the gravity
+ * container of the combination stores the returned values.
+ *
+ * @tparam MediumTag Medium owning the point.
+ * @tparam GravityTag Gravity approximation.
+ * @param profile Radial tables.
+ * @param position Cartesian position, m.
+ * @return Stored point values of the combination.
+ */
+template <specfem::element::medium_tag MediumTag,
+          specfem::element::gravity_tag GravityTag>
+stored_point_type<MediumTag, GravityTag>
+radial_coefficients(const RadialProfile &profile, const vector_type &position);
+
+/**
+ * @brief Radial coefficients of the Cowling solid gravity terms at a point.
  *
  * With position \f$ \mathbf{x} \f$, \f$ \rho\mathbf{g} = b\,\mathbf{x} \f$
  * and \f$ \rho\nabla\mathbf{g} = b\,\mathbf{I} + d\,\mathbf{x}\mathbf{x}^T
@@ -72,9 +99,12 @@ inline vector_type radial_direction(const vector_type &position,
  * @param position Cartesian position, m.
  * @return {b, d}.
  */
-inline std::array<double, 2>
-solid_radial_coefficients(const RadialProfile &profile,
-                          const vector_type &position) {
+template <>
+inline stored_point_type<specfem::element::medium_tag::elastic,
+                         specfem::element::gravity_tag::cowling>
+radial_coefficients<specfem::element::medium_tag::elastic,
+                    specfem::element::gravity_tag::cowling>(
+    const RadialProfile &profile, const vector_type &position) {
   constexpr double center_threshold_m = 100.0;
   const auto &radial = profile.radial;
   const double radius = std::hypot(position[0], position[1], position[2]);
@@ -90,7 +120,7 @@ solid_radial_coefficients(const RadialProfile &profile,
 }
 
 /**
- * @brief Radial coefficient of the fluid gravity vector at a point.
+ * @brief Radial coefficient of the Cowling fluid gravity vector at a point.
  *
  * The fluid gravity vector is the returned value times the position.
  *
@@ -98,13 +128,18 @@ solid_radial_coefficients(const RadialProfile &profile,
  * @param position Cartesian position, m (non-zero in the fluid).
  * @return \f$ -\rho g/(\kappa r) \f$, 1/m^2.
  */
-inline std::array<double, 1>
-fluid_radial_coefficient(const RadialProfile &profile,
-                         const vector_type &position) {
+template <>
+inline stored_point_type<specfem::element::medium_tag::acoustic,
+                         specfem::element::gravity_tag::cowling>
+radial_coefficients<specfem::element::medium_tag::acoustic,
+                    specfem::element::gravity_tag::cowling>(
+    const RadialProfile &profile, const vector_type &position) {
   const double radius = std::hypot(position[0], position[1], position[2]);
   const auto direction = radial_direction(position, radius);
   const int sample = profile.table_sample(radius, direction[2]);
-  return { profile.radial.minus_rho_g_over_kappa_fluid[sample] / radius };
+  return stored_point_type<specfem::element::medium_tag::acoustic,
+                           specfem::element::gravity_tag::cowling>(
+      profile.radial.minus_rho_g_over_kappa_fluid[sample] / radius);
 }
 
 /**
@@ -120,5 +155,34 @@ fluid_radial_coefficient(const RadialProfile &profile,
 void check_smooth_fluid_density(
     const specfem::globe::ModelEvaluator::GravityTables &radial,
     double planet_radius);
+
+/**
+ * @brief Check the preconditions a (medium, gravity) combination places on
+ * the reference profile.
+ *
+ * No precondition by default. Specialized for the combinations that have
+ * one.
+ *
+ * @tparam MediumTag Medium to check.
+ * @tparam GravityTag Gravity approximation.
+ * @param profile Radial tables.
+ * @throws std::runtime_error if the profile violates a precondition.
+ */
+template <specfem::element::medium_tag MediumTag,
+          specfem::element::gravity_tag GravityTag>
+inline void check_profile(const RadialProfile & /*profile*/) {}
+
+/**
+ * @brief The Cowling fluid terms need a smooth outer-core density.
+ *
+ * @param profile Radial tables.
+ * @throws std::runtime_error see @ref check_smooth_fluid_density.
+ */
+template <>
+inline void check_profile<specfem::element::medium_tag::acoustic,
+                          specfem::element::gravity_tag::cowling>(
+    const RadialProfile &profile) {
+  check_smooth_fluid_density(profile.radial, profile.planet_radius);
+}
 
 } // namespace specfem::assembly::gravity_impl

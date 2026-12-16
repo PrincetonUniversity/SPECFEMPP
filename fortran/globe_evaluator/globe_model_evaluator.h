@@ -104,17 +104,12 @@ void globe_evaluator_reference_size(int *size);
 /* Returns the non-dimensional pure 1-D reference density at radius r. */
 int globe_evaluator_reference_density(double r, double *rho);
 
-/* Gravity-enabled radial tables in catalog units. Buffers have gravity_size entries. */
-void globe_evaluator_gravity_size(int *size_out);
-int globe_evaluator_gravity_tables(int capacity, double *range_max,
-                                   double *minus_gravity,
-                                   double *minus_deriv_gravity, double *density,
-                                   double *minus_rho_g_over_kappa_fluid);
-
 /*
- * Same tables, plus boundary accelerations and outer-core densities in catalog
- * units, and the ICB and CMB radii (m) of the profile that fills `density`.
+ * Gravity-enabled radial tables, boundary accelerations and outer-core
+ * densities in catalog units, and the ICB and CMB radii (m) of the profile that
+ * fills `density`. Buffers have gravity_size entries.
  */
+void globe_evaluator_gravity_size(int *size_out);
 int globe_evaluator_gravity_tables_extended(
     int capacity, double *range_max, double *minus_g_cmb, double *minus_g_icb,
     double *rho_top_oc, double *rho_bottom_oc, double *density_r_icb,
