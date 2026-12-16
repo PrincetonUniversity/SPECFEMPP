@@ -2,6 +2,7 @@
 
 #include "specfem/execution.hpp"
 #include "specfem/parallel_configuration.hpp"
+#include "specfem/solver/solver_combinations.hpp"
 #include "specfem/tag_dispatch.hpp"
 #include "specfem/timescheme/newmark.hpp"
 
@@ -133,17 +134,14 @@ int apply_corrector_phase(
     const specfem::element::medium_tag tag, const type_real deltatover2) {
 
   int result = 0;
-  specfem::tag_dispatch::for_each(
-      specfem::tag_dispatch::dimension_set<AssemblyFields::dimension_tag>{} *
-          MEDIUM_SET(elastic, elastic_psv, elastic_sh, acoustic, poroelastic,
-                     elastic_psv_t, elastic_spin),
-      [&]<typename ElementTags>() {
-        if (tag == ElementTags::medium_tag) {
-          result = specfem::time_scheme::newmark_impl::corrector_phase_impl<
-              AssemblyFields::dimension_tag, ElementTags::medium_tag,
-              WavefieldType>(field, deltatover2);
-        }
-      });
+  specfem::solver::for_each_medium<AssemblyFields::dimension_tag,
+                                   WavefieldType>([&]<typename ElementTags>() {
+    if (tag == ElementTags::medium_tag) {
+      result = specfem::time_scheme::newmark_impl::corrector_phase_impl<
+          AssemblyFields::dimension_tag, ElementTags::medium_tag,
+          WavefieldType>(field, deltatover2);
+    }
+  });
 
   return result;
 }
@@ -157,17 +155,14 @@ int apply_predictor_phase(
     const type_real deltatover2, const type_real deltasquareover2) {
 
   int result = 0;
-  specfem::tag_dispatch::for_each(
-      specfem::tag_dispatch::dimension_set<AssemblyFields::dimension_tag>{} *
-          MEDIUM_SET(elastic, elastic_psv, elastic_sh, acoustic, poroelastic,
-                     elastic_psv_t, elastic_spin),
-      [&]<typename ElementTags>() {
-        if (tag == ElementTags::medium_tag) {
-          result = specfem::time_scheme::newmark_impl::predictor_phase_impl<
-              AssemblyFields::dimension_tag, ElementTags::medium_tag,
-              WavefieldType>(field, deltat, deltatover2, deltasquareover2);
-        }
-      });
+  specfem::solver::for_each_medium<AssemblyFields::dimension_tag,
+                                   WavefieldType>([&]<typename ElementTags>() {
+    if (tag == ElementTags::medium_tag) {
+      result = specfem::time_scheme::newmark_impl::predictor_phase_impl<
+          AssemblyFields::dimension_tag, ElementTags::medium_tag,
+          WavefieldType>(field, deltat, deltatover2, deltasquareover2);
+    }
+  });
 
   return result;
 }
