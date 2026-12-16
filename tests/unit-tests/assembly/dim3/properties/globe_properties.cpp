@@ -511,8 +511,12 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
   gravity.minus_g_icb = -4.0;
   gravity.rho_top_oc = 9900.0;
   gravity.rho_bottom_oc = 12100.0;
-  assembly.conforming_interfaces.configure_gravity(
-      assembly.element_intersections, assembly.element_types, gravity);
+  const int ngll = assembly.mesh.element_grid.ngllx;
+  const specfem::assembly::conforming_interfaces<
+      specfem::element::dimension_tag::dim3>
+      interfaces(ngll, ngll, ngll, assembly.element_intersections,
+                 assembly.jacobian_matrix, assembly.mesh,
+                 assembly.element_types, gravity);
   for (int i = 0; i < self_faces.N; ++i) {
     specfem::point::conforming_interface<
         specfem::element::dimension_tag::dim3,
@@ -523,7 +527,7 @@ TEST(GlobePropertyReader, BypassesOracleInitialization) {
         specfem::point::face_index<specfem::element::dimension_tag::dim3>(
             self_faces.element_index(i), i, 0, 0, 0, 0, 0,
             self_faces.face_types(i)),
-        assembly.conforming_interfaces, pt);
+        interfaces, pt);
     EXPECT_NEAR(pt.gravity_factor, 0.0, 0.0);
   }
 }
