@@ -2,6 +2,15 @@
 
 In this example we simulate wave propagation through a 2-dimensional homogeneous medium. For a step-by-step guide on this example, please refer to the [documentation](https://specfem2d-kokkos.readthedocs.io/en/latest/cookbooks/dim2/homogeneous-medium/index.html).
 
+## Files
+
+- `Par_file`, `topography_file.dat`: mesh parameters and interfaces for `xmeshfem2D`.
+- `single_source.yaml`, `specfem_config.yaml`: source and solver configuration.
+- `plot.py`: plots the seismograms into `OUTPUT_FILES/figures`.
+- `reference/`: figures of the traces this benchmark produces.
+
+Everything the workflow generates is written to `OUTPUT_FILES`.
+
 ## Running the examples
 
 To run the examples, you first need to install uv following these
@@ -22,6 +31,8 @@ After installing the dependencies, you can run the examples by running the follo
 
 ```bash
 
+cd <example directory>
+
 # run the example
 uv run snakemake -j 1
 
@@ -29,6 +40,16 @@ uv run snakemake -j 1
 uv run snakemake --executor slurm -j 1
 
 ```
+
+The workflow can be started from any directory: all of its paths are relative to
+the directory of the `Snakefile`.
+
+```bash
+snakemake -s <path>/Snakefile -j 1
+```
+
+The executables are taken from the `PATH`, or from the `bin_dir` entry of an
+optional `benchmark_config.yaml` next to the `Snakefile`.
 
 ## Cleaning up
 

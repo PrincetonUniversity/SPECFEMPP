@@ -1,0 +1,98 @@
+import os
+
+workdir: workflow.basedir
+
+benchmark_config = os.path.join(workflow.basedir, "benchmark_config.yaml")
+if os.path.exists(benchmark_config):
+    configfile: benchmark_config
+
+# Executables come from `bin_dir` when it is configured, otherwise from the PATH.
+bin_dir = config.get("bin_dir")
+
+
+def executable(name):
+    return os.path.join(bin_dir, name) if bin_dir else name
+
+
+SPECFEM_BIN = executable("specfem") + " 2d"
+MESHFEM_BIN = executable("xmeshfem2D")
+
+
+rule all:
+    input:
+        traces_X="OUTPUT_FILES/figures/traces_X.png",
+        traces_Z="OUTPUT_FILES/figures/traces_Z.png",
+    localrule: True
+
+
+rule generate_mesh:
+    input:
+        par_file="Par_file",
+        topography="topography_file.dat",
+    output:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+    localrule: True
+    shell:
+        """
+            mkdir -p OUTPUT_FILES
+            {MESHFEM_BIN} -p {input.par_file}
+        """
+
+
+rule run_solver:
+    input:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+        source="single_source.yaml",
+        config="specfem_config.yaml",
+    output:
+        seismograms=expand(
+            "OUTPUT_FILES/seismograms/{network_name}.{station_name}.S2.{component}.semv",
+            station_name=["S0001", "S0002", "S0003", "S0004", "S0005", "S0006"],
+            network_name=["AA"],
+            component=["CXX", "CXZ"],
+        ),
+        log="OUTPUT_FILES/output.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=10,
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/seismograms
+            {SPECFEM_BIN} -p {input.config}
+        """
+
+
+rule plot_seismogram:
+    input:
+        trace_files=rules.run_solver.output.seismograms,
+        plot_script="plot.py",
+    output:
+        traces_X="OUTPUT_FILES/figures/traces_X.png",
+        traces_Z="OUTPUT_FILES/figures/traces_Z.png",
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        import matplotlib
+
+        # Set matplotlib gui off
+        matplotlib.use("Agg")
+
+        from plot import plot_traces
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_traces("OUTPUT_FILES/seismograms", output.traces_X, output.traces_Z)
+
+
+rule clean:
+    localrule: True
+    shell:
+        """
+            rm -rf OUTPUT_FILES
+        """

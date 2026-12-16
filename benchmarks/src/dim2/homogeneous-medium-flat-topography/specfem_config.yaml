@@ -49,3 +49,6 @@ parameters:
 
   ## sources
   sources: single_source.yaml
+
+  ## log-file configuration
+  log-file: OUTPUT_FILES/output
