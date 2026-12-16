@@ -31,7 +31,7 @@ public:
   constexpr static auto property_tag = Tags::property_tag;
   constexpr static auto boundary_tag = Tags::boundary_tag;
   constexpr static auto attenuation_tag = Tags::attenuation_tag;
-  constexpr static auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
+  constexpr static auto gravity_tag = Tags::gravity_tag;
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 
@@ -284,7 +284,7 @@ public:
   constexpr static auto property_tag = Tags::property_tag;
   constexpr static auto boundary_tag = Tags::boundary_tag;
   constexpr static auto attenuation_tag = Tags::attenuation_tag;
-  constexpr static auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
+  constexpr static auto gravity_tag = Tags::gravity_tag;
   constexpr static auto dimension_tag = Tags::dimension_tag;
   constexpr static int ngll = NGLL;
 

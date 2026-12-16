@@ -228,8 +228,11 @@ using expand = typename expand_impl<TagsType, NewTag>::type;
  * @brief Gravity tag carried by @p TagsType, or `gravity_tag::none` when the
  * bundle has no gravity tag.
  *
- * Kernels instantiated without a gravity tag (for example the element
- * stiffness of the linear system) run without gravity terms.
+ * Element kernels read `Tags::gravity_tag` directly: their dispatch always
+ * supplies it. This fallback serves the wavefield output path
+ * (`medium_physics::compute_wavefield` and its callers), which is dispatched
+ * by (medium, property) and carries the gravity tag inside its point tags
+ * only for the Cowling variant.
  *
  * @tparam TagsType Compile-time tag bundle (`specfem::tags::Tags<...>`).
  */
@@ -241,5 +244,24 @@ inline constexpr specfem::element::gravity_tag gravity_tag_of = []() {
     return specfem::element::gravity_tag::none;
   }
 }();
+
+/**
+ * @brief Point tags of the wavefield output path for a kernel tag bundle.
+ *
+ * (dimension, medium, property, SIMD) when @p TagsType has no gravity or
+ * `gravity_tag::none`, and (dimension, medium, property, gravity, SIMD)
+ * otherwise, so `medium_physics::compute_wavefield` sees the gravity tag only
+ * in the variant that has gravity terms.
+ *
+ * @tparam TagsType Kernel tag bundle with dimension, medium and property.
+ * @tparam UseSIMD Whether the point types hold SIMD values.
+ */
+template <typename TagsType, bool UseSIMD>
+using wavefield_point_tags = std::conditional_t<
+    gravity_tag_of<TagsType> == specfem::element::gravity_tag::none,
+    Tags<TagsType::dimension_tag, TagsType::medium_tag, TagsType::property_tag,
+         UseSIMD>,
+    Tags<TagsType::dimension_tag, TagsType::medium_tag, TagsType::property_tag,
+         gravity_tag_of<TagsType>, UseSIMD>>;
 
 } // namespace specfem::tags
