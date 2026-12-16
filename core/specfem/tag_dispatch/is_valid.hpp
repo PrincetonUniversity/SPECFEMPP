@@ -430,6 +430,48 @@ constexpr bool is_valid_edge(EdgeTuple t) {
            b == B::composite_stacey_dirichlet;
 }
 
+/** @brief Tuple of (dimension, interface, gravity) used by
+ * `is_valid_interface_gravity`. */
+using InterfaceGravityTuple =
+    TagValueTuple<specfem::element::dimension_tag,
+                  specfem::element_coupling::interface_tag,
+                  specfem::element::gravity_tag>;
+
+/**
+ * @brief Check whether a gravity tag applies to the faces of an interface.
+ *
+ * Interface faces are grouped by the gravity tag of their self element, so
+ * the tag must be valid for the self medium of the interface
+ * (`is_valid_gravity_combo`). In 3D both directions take `none` and
+ * `cowling`; in 2D only `none`.
+ *
+ * @param t  An `InterfaceGravityTuple` holding (dimension, interface,
+ *           gravity).
+ * @return   `true` if faces of this interface can carry the gravity tag.
+ */
+constexpr bool is_valid_interface_gravity(InterfaceGravityTuple t) {
+  using D = specfem::element::dimension_tag;
+  using M = specfem::element::medium_tag;
+  using I = specfem::element_coupling::interface_tag;
+  const auto d = t.get<0>();
+  const auto i = t.get<1>();
+
+  // Keep in sync with
+  // specfem::element_coupling::attributes<D, I>::self_medium().
+  specfem::element::medium_tag self_medium;
+  switch (i) {
+  case I::acoustic_elastic:
+    self_medium = M::acoustic;
+    break;
+  case I::elastic_acoustic:
+    self_medium = d == D::dim2 ? M::elastic_psv : M::elastic;
+    break;
+  default:
+    return false;
+  }
+  return is_valid_gravity_combo({ d, self_medium, t.get<2>() });
+}
+
 /// Valid edge + flux scheme combinations.
 constexpr bool is_valid_edge_and_flux_scheme(EdgeFluxSchemeTuple t) {
   using D = specfem::element::dimension_tag;

@@ -15,7 +15,21 @@
 3D Specialization
 -----------------
 
-.. doxygenstruct:: specfem::point::conforming_interface< specfem::element::dimension_tag::dim3, InterfaceTag, BoundaryTag >
+.. doxygenstruct:: specfem::point::conforming_interface< specfem::element::dimension_tag::dim3, InterfaceTag, BoundaryTag, GravityTag >
+    :members:
+
+Gravity data
+~~~~~~~~~~~~
+
+The 3D point carries the gravity data of its face in ``gravity``. Faces are
+grouped by the gravity tag of their self element, and the data type is empty
+unless that combination has a boundary-gravity term. Only the solid side of a
+fluid-solid face with Cowling gravity (the CMB and the ICB) carries data.
+
+.. doxygenstruct:: specfem::point::interface_gravity
+    :members:
+
+.. doxygenstruct:: specfem::point::interface_gravity< specfem::element::dimension_tag::dim3, specfem::element_coupling::interface_tag::elastic_acoustic, specfem::element::gravity_tag::cowling >
     :members:
 
 Orientation and surface measure

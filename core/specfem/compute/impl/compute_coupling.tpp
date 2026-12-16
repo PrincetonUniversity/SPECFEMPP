@@ -21,6 +21,33 @@
 
 namespace specfem::compute::impl {
 
+/**
+ * @brief Device faces of a weakly conforming kernel combination.
+ *
+ * 3D faces are grouped by the gravity tag of the self element; 2D elements
+ * carry no gravity tag.
+ *
+ * @tparam Tags Kernel tags (dimension, connection, interface, boundary, flux
+ *              scheme, gravity).
+ * @param assembly Assembly holding the element intersections.
+ * @return Tuple of (self faces, coupled faces).
+ */
+template <typename Tags>
+auto weakly_conforming_intersections(
+    const specfem::assembly::assembly<Tags::dimension_tag> &assembly) {
+  constexpr auto connection_tag =
+      specfem::element_connections::type::weakly_conforming;
+  if constexpr (Tags::dimension_tag == specfem::element::dimension_tag::dim3) {
+    return assembly.element_intersections.get_intersections_on_device(
+        connection_tag, Tags::interface_tag, Tags::boundary_tag,
+        Tags::flux_scheme_tag, Tags::gravity_tag);
+  } else {
+    return assembly.element_intersections.get_intersections_on_device(
+        connection_tag, Tags::interface_tag, Tags::boundary_tag,
+        Tags::flux_scheme_tag);
+  }
+}
+
 template <typename Tags>
 void compute_coupling_core_weakly_conforming(
     const specfem::assembly::assembly<Tags::dimension_tag> &assembly) {
@@ -32,6 +59,7 @@ void compute_coupling_core_weakly_conforming(
   constexpr static auto boundary_tag = Tags::boundary_tag;
   constexpr static auto wavefield = Tags::wavefield_tag;
   constexpr static auto flux_scheme_tag = Tags::flux_scheme_tag;
+  constexpr static auto gravity_tag = Tags::gravity_tag;
 
   static_assert(flux_scheme_tag ==
                     specfem::element_coupling::flux_scheme_tag::natural,
@@ -43,8 +71,7 @@ void compute_coupling_core_weakly_conforming(
 
   const auto &conforming_interfaces = assembly.conforming_interfaces;
   const auto [self_intersections, coupled_intersections] =
-      assembly.element_intersections.get_intersections_on_device(
-          connection_tag, interface_tag, boundary_tag, flux_scheme_tag);
+      weakly_conforming_intersections<Tags>(assembly);
 
   if (self_intersections.N != coupled_intersections.N) {
     KOKKOS_ABORT_WITH_LOCATION(
@@ -75,6 +102,12 @@ void compute_coupling_core_weakly_conforming(
 
   using SelfDisplacementType = specfem::point::displacement<
       specfem::tags::Tags<dimension_tag, self_medium, false>>;
+  using PointInterfaceType =
+      specfem::point::conforming_interface<dimension_tag, interface_tag,
+                                           boundary_tag, gravity_tag>;
+  // Whether the faces carry a boundary-gravity term.
+  constexpr bool has_gravity = specfem::point::interface_gravity<
+      dimension_tag, interface_tag, gravity_tag>::is_enabled;
 
   using PointBoundaryType =
       specfem::point::boundary<boundary_tag, dimension_tag, false>;
@@ -88,9 +121,7 @@ void compute_coupling_core_weakly_conforming(
           const typename decltype(chunk)::base_index_type &iterator_index) {
         const auto index = iterator_index.get_index();
 
-        specfem::point::conforming_interface<dimension_tag, interface_tag,
-                                             boundary_tag>
-            point_interface_data;
+        PointInterfaceType point_interface_data;
         specfem::assembly::load_on_device(
             index.self_index, conforming_interfaces, point_interface_data);
 
@@ -101,11 +132,13 @@ void compute_coupling_core_weakly_conforming(
         specfem::medium_physics::compute_coupling(point_interface_data,
                                                   coupled_field, self_field);
 
-        SelfDisplacementType self_displacement;
-        specfem::assembly::load_on_device(index.self_index, field,
-                                          self_displacement);
-        specfem::medium_physics::compute_gravity_coupling(
-            point_interface_data, self_displacement, self_field);
+        if constexpr (has_gravity) {
+          SelfDisplacementType self_displacement;
+          specfem::assembly::load_on_device(index.self_index, field,
+                                            self_displacement);
+          specfem::medium_physics::compute_gravity_coupling(
+              point_interface_data, self_displacement, self_field);
+        }
 
         PointBoundaryType point_boundary;
         specfem::assembly::load_on_device(index.self_index, boundaries,
@@ -283,7 +316,7 @@ void compute_coupling(
           INTERFACE_SET(elastic_acoustic, acoustic_elastic) *
           BOUNDARY_SET(none, acoustic_free_surface, stacey,
                        composite_stacey_dirichlet) *
-          FLUX_SCHEME_SET(natural),
+          FLUX_SCHEME_SET(natural) * GRAVITY_SET(none, cowling),
       [&]<typename ElementTags>() {
         constexpr auto self_medium = specfem::element_coupling::attributes<
             ElementTags::dimension_tag,
@@ -294,8 +327,8 @@ void compute_coupling(
               specfem::tags::Tags<
                   ElementTags::dimension_tag, ElementTags::connection_tag,
                   WavefieldType, ElementTags::interface_tag,
-                  ElementTags::boundary_tag, ElementTags::flux_scheme_tag>>(
-              assembly);
+                  ElementTags::boundary_tag, ElementTags::flux_scheme_tag,
+                  ElementTags::gravity_tag>>(assembly);
         }
       });
 }

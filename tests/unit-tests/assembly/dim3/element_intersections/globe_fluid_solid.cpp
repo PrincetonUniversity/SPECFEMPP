@@ -91,7 +91,8 @@ struct Fixture {
     return element_intersections.get_intersections_on_host(
         specfem::element_connections::type::weakly_conforming, interface,
         specfem::element::boundary_tag::none,
-        specfem::element_coupling::flux_scheme_tag::natural);
+        specfem::element_coupling::flux_scheme_tag::natural,
+        specfem::element::gravity_tag::none);
   }
 };
 
