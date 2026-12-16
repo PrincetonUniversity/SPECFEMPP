@@ -185,7 +185,7 @@ TYPED_TEST(PointPropertiesTest, PoroelasticIsotropic2D) {
   using PointPropertiesType = specfem::point::properties<specfem::tags::Tags<
       specfem::element::dimension_tag::dim2,
       specfem::element::medium_tag::poroelastic,
-      specfem::element::property_tag::isotropic, using_simd> >;
+      specfem::element::property_tag::isotropic, using_simd>>;
   PointPropertiesType props(phi, rho_s, rho_f, tortuosity, mu_G, H_Biot, C_Biot,
                             M_Biot, permxx, permxz, permzz, eta_f);
 
@@ -321,4 +321,90 @@ TYPED_TEST(PointPropertiesTest, PoroelasticIsotropic2D) {
   EXPECT_TRUE(specfem::utilities::is_close(props4.permxz(), phi));
   EXPECT_TRUE(specfem::utilities::is_close(props4.permzz(), phi));
   EXPECT_TRUE(specfem::utilities::is_close(props4.eta_f(), phi));
+}
+
+// Wave speeds of a known Biot medium. The reference speeds are the square
+// roots of the eigenvalues of R^-1 K, with K = [[H, C], [C, M]] and
+// R = [[rho_bar, rho_f], [rho_f, rho_f * tortuosity / phi]], computed
+// independently of the closed form used by the implementation.
+TYPED_TEST(PointPropertiesTest, PoroelasticIsotropic2DWaveSpeeds) {
+  constexpr bool using_simd = TypeParam::value;
+  using simd_type =
+      typename specfem::datatype::simd<type_real, using_simd>::datatype;
+
+  const double porosity = 0.1;
+  const double solid_density = 2650.0;
+  const double fluid_density = 880.0;
+  const double tortuosity = 2.0;
+  const double solid_bulk_modulus = 12.2e9;
+  const double fluid_bulk_modulus = 1.985e9;
+  const double frame_bulk_modulus = 9.6e9;
+  const double frame_shear_modulus = 5.1e9;
+
+  // Biot moduli from the grain, fluid and frame moduli
+  const double biot_denominator =
+      solid_bulk_modulus *
+          (1.0 + porosity * (solid_bulk_modulus / fluid_bulk_modulus - 1.0)) -
+      frame_bulk_modulus;
+  const double bulk_modulus_difference =
+      solid_bulk_modulus - frame_bulk_modulus;
+  const double H_Biot =
+      bulk_modulus_difference * bulk_modulus_difference / biot_denominator +
+      frame_bulk_modulus + 4.0 / 3.0 * frame_shear_modulus;
+  const double C_Biot =
+      solid_bulk_modulus * bulk_modulus_difference / biot_denominator;
+  const double M_Biot =
+      solid_bulk_modulus * solid_bulk_modulus / biot_denominator;
+
+  const auto to_simd = [](const double value) {
+    return simd_type{ static_cast<type_real>(value) };
+  };
+
+  using PointPropertiesType = specfem::point::properties<specfem::tags::Tags<
+      specfem::element::dimension_tag::dim2,
+      specfem::element::medium_tag::poroelastic,
+      specfem::element::property_tag::isotropic, using_simd>>;
+  const PointPropertiesType properties(
+      to_simd(porosity), to_simd(solid_density), to_simd(fluid_density),
+      to_simd(tortuosity), to_simd(frame_shear_modulus), to_simd(H_Biot),
+      to_simd(C_Biot), to_simd(M_Biot), to_simd(1.0e-10), to_simd(0.0),
+      to_simd(1.0e-10), to_simd(0.0));
+
+  const simd_type relative_tolerance{ static_cast<type_real>(1.0e-4) };
+  const simd_type absolute_tolerance{ static_cast<type_real>(0.0) };
+  const auto expect_close = [&](const simd_type &value, const double expected) {
+    EXPECT_TRUE(specfem::utilities::is_close(
+        value, to_simd(expected), relative_tolerance, absolute_tolerance))
+        << ExpectedGot(to_simd(expected), value);
+  };
+
+  const double fast_p_speed = 2639.02976788;
+  const double slow_p_speed = 960.95712852;
+  const double s_speed = 1449.00982645;
+
+  expect_close(properties.vpI(), fast_p_speed);
+  expect_close(properties.vpII(), slow_p_speed);
+  expect_close(properties.vs(), s_speed);
+  expect_close(properties.vp(), fast_p_speed);
+  expect_close(properties.vmax(), fast_p_speed);
+  expect_close(properties.vmin(), slow_p_speed);
+
+  // The squared P speeds are the two roots of det(K - v^2 R) = 0, so their
+  // sum and product are trace(R^-1 K) and det(K) / det(R).
+  const double average_density =
+      (1.0 - porosity) * solid_density + porosity * fluid_density;
+  const double fluid_inertia = fluid_density * tortuosity / porosity;
+  const double density_determinant =
+      average_density * fluid_inertia - fluid_density * fluid_density;
+  const double squared_speed_sum =
+      (fluid_inertia * H_Biot - 2.0 * fluid_density * C_Biot +
+       average_density * M_Biot) /
+      density_determinant;
+  const double squared_speed_product =
+      (H_Biot * M_Biot - C_Biot * C_Biot) / density_determinant;
+
+  const simd_type fast_squared = properties.vpI() * properties.vpI();
+  const simd_type slow_squared = properties.vpII() * properties.vpII();
+  expect_close(fast_squared + slow_squared, squared_speed_sum);
+  expect_close(fast_squared * slow_squared, squared_speed_product);
 }
