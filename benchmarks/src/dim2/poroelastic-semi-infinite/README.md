@@ -1,6 +1,7 @@
-# Wave propagation through homogeneous medium with no interfaces
+# Wave propagation through a poroelastic medium
 
-In this example we simulate wave propagation through a 2-dimensional poroelastic medium.
+In this example we simulate wave propagation from a force source through a
+homogeneous 2-dimensional poroelastic medium with free surfaces on all edges.
 
 ## Running the examples
 
@@ -29,6 +30,25 @@ uv run snakemake -j 1
 uv run snakemake --executor slurm -j 1
 
 ```
+
+## Outputs
+
+All outputs are written to `OUTPUT_FILES`:
+
+- `OUTPUT_FILES/figures/traces_{X,Z}.png`: displacement seismograms of station
+  `S0001`.
+- `OUTPUT_FILES/seismograms/AA.S0001.S2.FX{X,Z}.semd`: the displacement
+  seismograms.
+- `OUTPUT_FILES/display/wavefield*.png`: wavefield snapshots every 3 steps, only
+  if the `display` writer is uncommented in `specfem_config.yaml`.
+  `uv run snakemake -j 1 video` combines them into
+  `OUTPUT_FILES/figures/wavefield.mp4`.
+
+The executables are taken from the `PATH`, or from the `bin_dir` entry of an
+optional `benchmark_config.yaml` next to the `Snakefile`.
+
+The reference results are in `reference/`: `traces_X.png`, `traces_Z.png`, the
+snapshot `wavefield000600.png` and the video `wavefield.mp4`.
 
 ## Cleaning up
 
