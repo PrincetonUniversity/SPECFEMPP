@@ -428,32 +428,38 @@ impl_enforce_traction(const poroelastic_type &, const isotropic_type &,
   if (boundary.tag != tag)
     return;
 
-  const auto rho = (property.rho_bar() -
-                    property.phi() / property.tortuosity() * property.rho_f());
-  const auto rho_vpI = property.vpI() * rho;   // @f$ \rho v_{pI} @f$
-  const auto rho_vpII = property.vpII() * rho; // @f$ \rho v_{pII} @f$
-  const auto rho_vs = property.vs() * rho;     // @f$ \rho v_{s} @f$
+  // Density factors of the solid and of the fluid equation
+  const auto rho_solid =
+      property.rho_bar() -
+      property.phi() / property.tortuosity() * property.rho_f();
+  const auto rho_fluid_p = property.rho_f() * property.tortuosity() /
+                           (property.phi() * property.rho_bar()) * rho_solid;
+  const auto rho_fluid_s = property.rho_f() / property.rho_bar() * rho_solid;
 
   const auto &dn = boundary.edge_normal;
 
   const auto jacobian1d = dn.l2_norm();
 
-  const auto vn = velocity(0) * dn(0) + velocity(1) * dn(1);
-  const auto vnf = velocity(1) * dn(0) + velocity(2) * dn(1);
+  // Unit normal
+  const auto nx = dn(0) / jacobian1d;
+  const auto nz = dn(1) / jacobian1d;
 
-  const auto tsx =
-      rho_vpI * vn * dn(0) +
-      rho_vs * (velocity(0) - vn * dn(0)); /// Solid traction X component
-  const auto tsz =
-      rho_vpI * vn * dn(1) +
-      rho_vs * (velocity(1) - vn * dn(1)); /// Solid traction Z component
+  const auto vn = velocity(0) * nx + velocity(1) * nz;
+  const auto vnf = velocity(2) * nx + velocity(3) * nz;
 
-  const auto tfx =
-      rho_vpII * vnf * dn(0) -
-      rho_vs * (velocity(2) - vn * dn(0)); /// Fluid traction X component
-  const auto tfz =
-      rho_vpII * vnf * dn(1) -
-      rho_vs * (velocity(3) - vn * dn(1)); /// Fluid traction Z component
+  // Tangential part of the solid velocity
+  const auto vtx = velocity(0) - vn * nx;
+  const auto vtz = velocity(1) - vn * nz;
+
+  const auto tsx = rho_solid * (property.vpI() * vn * nx +
+                                property.vs() * vtx); ///< Solid traction X
+  const auto tsz = rho_solid * (property.vpI() * vn * nz +
+                                property.vs() * vtz); ///< Solid traction Z
+
+  const auto tfx = rho_fluid_p * property.vpII() * vnf * nx -
+                   rho_fluid_s * property.vs() * vtx; ///< Fluid traction X
+  const auto tfz = rho_fluid_p * property.vpII() * vnf * nz -
+                   rho_fluid_s * property.vs() * vtz; ///< Fluid traction Z
 
   traction(0) +=
       static_cast<type_real>(-1.0) * tsx * jacobian1d * boundary.edge_weight;
@@ -501,32 +507,38 @@ impl_enforce_traction(const poroelastic_type &, const isotropic_type &,
   if (Kokkos::Experimental::none_of(mask))
     return;
 
-  const auto rho = (property.rho_bar() -
-                    property.phi() / property.tortuosity() * property.rho_f());
-  const auto rho_vpI = property.vpI() * rho;   // @f$ \rho v_{pI} @f$
-  const auto rho_vpII = property.vpII() * rho; // @f$ \rho v_{pII} @f$
-  const auto rho_vs = property.vs() * rho;     // @f$ \rho v_{s} @f$
+  // Density factors of the solid and of the fluid equation
+  const auto rho_solid =
+      property.rho_bar() -
+      property.phi() / property.tortuosity() * property.rho_f();
+  const auto rho_fluid_p = property.rho_f() * property.tortuosity() /
+                           (property.phi() * property.rho_bar()) * rho_solid;
+  const auto rho_fluid_s = property.rho_f() / property.rho_bar() * rho_solid;
 
   const auto &dn = boundary.edge_normal;
 
   const auto jacobian1d = dn.l2_norm();
 
-  const auto vn = velocity(0) * dn(0) + velocity(1) * dn(1);
-  const auto vnf = velocity(1) * dn(0) + velocity(2) * dn(1);
+  // Unit normal
+  const auto nx = dn(0) / jacobian1d;
+  const auto nz = dn(1) / jacobian1d;
 
-  const auto tsx =
-      rho_vpI * vn * dn(0) +
-      rho_vs * (velocity(0) - vn * dn(0)); /// Solid traction X component
-  const auto tsz =
-      rho_vpI * vn * dn(1) +
-      rho_vs * (velocity(1) - vn * dn(1)); /// Solid traction Z component
+  const auto vn = velocity(0) * nx + velocity(1) * nz;
+  const auto vnf = velocity(2) * nx + velocity(3) * nz;
 
-  const auto tfx =
-      rho_vpII * vnf * dn(0) -
-      rho_vs * (velocity(2) - vn * dn(0)); /// Fluid traction X component
-  const auto tfz =
-      rho_vpII * vnf * dn(1) -
-      rho_vs * (velocity(3) - vn * dn(1)); /// Fluid traction Z component
+  // Tangential part of the solid velocity
+  const auto vtx = velocity(0) - vn * nx;
+  const auto vtz = velocity(1) - vn * nz;
+
+  const auto tsx = rho_solid * (property.vpI() * vn * nx +
+                                property.vs() * vtx); ///< Solid traction X
+  const auto tsz = rho_solid * (property.vpI() * vn * nz +
+                                property.vs() * vtz); ///< Solid traction Z
+
+  const auto tfx = rho_fluid_p * property.vpII() * vnf * nx -
+                   rho_fluid_s * property.vs() * vtx; ///< Fluid traction X
+  const auto tfz = rho_fluid_p * property.vpII() * vnf * nz -
+                   rho_fluid_s * property.vs() * vtz; ///< Fluid traction Z
 
   // Apply Stacey boundary condition
   traction(0) = Kokkos::Experimental::condition(
@@ -989,6 +1001,12 @@ specfem::boundary_conditions::impl_compute_mass_matrix_terms(
   constexpr static auto PropertyTag = PointPropertyType::property_tag;
   constexpr static bool using_simd = PointPropertyType::simd::using_simd;
   constexpr static auto DimTag = PointBoundaryType::dimension_tag;
+
+  // The poroelastic traction couples the fluid equation to the solid
+  // velocity, so it is applied explicitly and leaves the mass matrix alone.
+  if constexpr (MediumTag == specfem::element::medium_tag::poroelastic) {
+    return;
+  }
 
   using PointVelocityType =
       specfem::point::velocity<specfem::tags::Tags<DimTag, MediumTag,

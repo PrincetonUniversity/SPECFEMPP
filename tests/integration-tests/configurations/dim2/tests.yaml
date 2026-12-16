@@ -14,6 +14,7 @@ tests2d:
   - "HomogeneousElasticAnisotropicDomain"
   - "HomogeneousElasticIsotropicDomainSH"
   - "PoroelasticCoupledDomainPSV"
+  - "HomogeneousPoroelasticDomainStaceyBC"
   # # - "TwoLayerElectromagneticDomain"
   - "HomogeneousIsotropicCosseratDomainNu0"
   - "HomogeneousIsotropicCosseratDomainHighFrequency"
