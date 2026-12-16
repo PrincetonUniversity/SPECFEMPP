@@ -41,7 +41,7 @@ int compute_stiffness_interaction_core(
   constexpr auto attenuation_tag = Tags::attenuation_tag;
   constexpr auto dimension_tag = Tags::dimension_tag;
   constexpr auto mpi_tag = Tags::mpi_tag;
-  constexpr auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
+  constexpr auto gravity_tag = Tags::gravity_tag;
 
   const auto elements = assembly.element_types.get_elements_on_device(
       medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag,

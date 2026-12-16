@@ -1080,11 +1080,17 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
   ASSERT_GT(field_l2_norm(fluid_acc_gr), 0.0);
   EXPECT_LT(relative_l2_error(fluid_acc_gr, fluid_acc_no), tol);
 
-  // Reconfigure just the interfaces with zero boundary scalars. The traction
+  // Rebuild just the interfaces with zero boundary scalars. The traction
   // must then not depend on solid displacement, even though the elements still
   // carry the Cowling tag.
-  grav->conforming_interfaces.configure_gravity(grav->element_intersections,
-                                                grav->element_types, {});
+  grav->conforming_interfaces = { NGLL,
+                                  NGLL,
+                                  NGLL,
+                                  grav->element_intersections,
+                                  grav->jacobian_matrix,
+                                  grav->mesh,
+                                  grav->element_types,
+                                  specfem::assembly::Gravity<dim3_tag>{} };
   fill_smooth_field<acoustic_tag>(*grav, false, true);
   zero_acceleration<elastic_tag>(*grav);
   Kokkos::deep_copy(e_field_impl.get_field(), static_cast<type_real>(1.0e6));

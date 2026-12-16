@@ -94,6 +94,10 @@ public:
    *                        between reference and physical coordinates.
    * @param mesh Reference to the 3D mesh container that provides element
    *             connectivity, material properties, and geometric information.
+   * @param element_types Gravity and region tags of the elements.
+   * @param gravity Gravity data with the CMB/ICB boundary scalars. Sets the
+   *                Cowling boundary factors of the elastic-acoustic faces;
+   *                they are 0 when the solid elements carry no gravity.
    *
    * @pre element_intersections must be properly initialized for the given mesh
    * @pre jacobian_matrix must be computed for all elements in the mesh
@@ -110,23 +114,11 @@ public:
       const specfem::assembly::element_intersections<dimension_tag>
           &element_intersections,
       const specfem::assembly::jacobian_matrix<dimension_tag> &jacobian_matrix,
-      const specfem::assembly::mesh<dimension_tag> &mesh);
-
-  conforming_interfaces() = default;
-
-  /**
-   * @brief Configure Cowling boundary density and gravity factors on CMB/ICB
-   * elastic-acoustic faces, or reset them to 1 and 0 when gravity is off.
-   *
-   * @param element_intersections Element intersection lookup.
-   * @param element_types Compute-order region tags.
-   * @param gravity Precomputed 3D Globe gravity data.
-   */
-  void configure_gravity(
-      const specfem::assembly::element_intersections<dimension_tag>
-          &element_intersections,
+      const specfem::assembly::mesh<dimension_tag> &mesh,
       const specfem::assembly::element_types<dimension_tag> &element_types,
       const specfem::assembly::Gravity<dimension_tag> &gravity);
+
+  conforming_interfaces() = default;
 
   /**
    * @brief Get interface container for specific coupling and boundary types

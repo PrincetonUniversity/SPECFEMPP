@@ -101,34 +101,29 @@ public:
    * @param element_intersections Element intersection information from mesh
    * @param jacobian_matrix Jacobian transformation data
    * @param mesh Mesh connectivity and geometry
+   * @param element_types Gravity and region tags of the solid elements
+   * @param gravity Gravity data with the CMB/ICB boundary scalars
+   *
+   * Elastic-acoustic faces also get their Cowling boundary factor
+   * @c gravity_factor: \f$ \rho_{top}\,(-g_{CMB}) \f$ on the CMB and
+   * \f$ -\rho_{bottom}\,(-g_{ICB}) \f$ on the ICB when the solid elements
+   * carry `gravity_tag::cowling`, and 0 otherwise.
+   *
+   * @throws std::runtime_error if a solid element with Cowling gravity on an
+   * elastic-acoustic face is neither in the crust-mantle nor in the inner
+   * core.
    */
   interface_container(
       const int ngllz, const int nglly, const int ngllx,
       const specfem::assembly::element_intersections<
           specfem::element::dimension_tag::dim3> &element_intersections,
       const specfem::assembly::jacobian_matrix<dimension_tag> &jacobian_matrix,
-      const specfem::assembly::mesh<dimension_tag> &mesh);
+      const specfem::assembly::mesh<dimension_tag> &mesh,
+      const specfem::assembly::element_types<dimension_tag> &element_types,
+      const specfem::assembly::Gravity<dimension_tag> &gravity);
 
   /** @brief Default constructor */
   interface_container() = default;
-
-  /**
-   * @brief Configure per-face Cowling boundary gravity factors.
-   *
-   * Populates @c gravity_factor on elastic-acoustic CMB/ICB faces from the
-   * precomputed Globe boundary gravity scalars, on faces whose solid element
-   * carries `gravity_tag::cowling`. Other faces are reset to 0.
-   *
-   * @param element_intersections Element intersections for face element lookup.
-   * @param element_types Compute-order region tags (crust_mantle vs
-   * inner_core).
-   * @param gravity Precomputed 3D Globe gravity data.
-   */
-  void configure_gravity(
-      const specfem::assembly::element_intersections<dimension_tag>
-          &element_intersections,
-      const specfem::assembly::element_types<dimension_tag> &element_types,
-      const specfem::assembly::Gravity<dimension_tag> &gravity);
 
   /**
    * @brief Loads interface data at specified index into point
