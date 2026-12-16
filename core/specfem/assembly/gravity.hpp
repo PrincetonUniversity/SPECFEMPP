@@ -29,6 +29,8 @@ struct NoGravity {};
  * a no-op. Only 3D assemblies have a gravity member; it is not referenced for
  * other dimensions.
  *
+ * Host only: call it before the kernel is launched and capture the result.
+ *
  * @tparam GravityTag Gravity approximation of the kernel.
  * @tparam AssemblyType Assembly type.
  * @param assembly Assembly holding the gravity container.

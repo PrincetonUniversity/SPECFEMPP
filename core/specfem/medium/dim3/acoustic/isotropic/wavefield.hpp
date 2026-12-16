@@ -38,12 +38,10 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
   using PointPropertyType = specfem::point::properties<Tags>;
 
   const auto &properties = assembly.properties;
-  constexpr auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
-  constexpr bool gravity_enabled =
-      gravity_tag == specfem::element::gravity_tag::cowling;
-  // Empty placeholder unless this is the Cowling variant.
-  const auto &gravity =
-      specfem::assembly::kernel_gravity<gravity_tag>(assembly);
+  // This function runs on the device, so the gravity container is read from
+  // the assembly directly, and only in the Cowling variant.
+  constexpr bool gravity_enabled = specfem::tags::gravity_tag_of<Tags> ==
+                                   specfem::element::gravity_tag::cowling;
   const auto &active_field = [&]() {
     if (wavefield_type == specfem::enums::wavefield::displacement) {
       return displacement.get_data();
@@ -86,8 +84,8 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
             specfem::point::gravity<Tags,
                                     specfem::element::gravity_tag::cowling>
                 point_gravity;
-            specfem::assembly::load_on_device(index, assembly.mesh, gravity,
-                                              point_gravity);
+            specfem::assembly::load_on_device(index, assembly.mesh,
+                                              assembly.gravity, point_gravity);
             FieldDerivativesType point_field_derivatives(du);
             auto point_stress =
                 compute_stress<Tags>(point_property, point_field_derivatives);
@@ -126,8 +124,8 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
         if constexpr (gravity_enabled) {
           specfem::point::gravity<Tags, specfem::element::gravity_tag::cowling>
               point_gravity;
-          specfem::assembly::load_on_device(index, assembly.mesh, gravity,
-                                            point_gravity);
+          specfem::assembly::load_on_device(index, assembly.mesh,
+                                            assembly.gravity, point_gravity);
           specfem::point::displacement<Tags> point_chi;
           point_chi(0) =
               active_field(ielement, index.iz, index.iy, index.ix, 0);
