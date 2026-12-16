@@ -19,7 +19,7 @@ void specfem::linear_system::validate_stiffness_scope(
   }
 
   if (assembly.element_types.get_number_of_elements(
-          specfem::element::gravity_tag::cowling) > 0) {
+          Tags::medium_tag, specfem::element::gravity_tag::cowling) > 0) {
     throw std::runtime_error(
         "specfem::linear_system::validate_stiffness_scope: the element "
         "stiffness does not include gravity terms.");

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "specfem/assembly/element_types.hpp"
+#include "specfem/assembly/impl/domain_accessor.hpp"
 #include "specfem/datatype/element_index_range.hpp"
 #include "specfem/enums.hpp"
 #include "specfem/macros/tag_dispatch.hpp"
@@ -23,13 +24,16 @@ template <specfem::element::dimension_tag DimensionTag> struct mesh;
 
 namespace gravity_impl {
 
+struct RadialProfile;
+
 /**
  * @brief Element-wise gravity values for the elements of one
  * (medium, gravity) combination.
  *
  * Adds the element range to the stored values, so a compute-domain element
  * index maps to the container-local index
- * `ispec - element_range.begin_index()`.
+ * `ispec - element_range.begin_index()`. Point values are read and written
+ * through the shared `DomainAccessor` interface, like material properties.
  *
  * @tparam DimensionTag Spatial dimension.
  * @tparam MediumTag Medium owning the elements.
@@ -40,7 +44,9 @@ template <specfem::element::dimension_tag DimensionTag,
           specfem::element::gravity_tag GravityTag>
 struct DomainGravity
     : public specfem::medium_container::gravity::data_container<
-          DimensionTag, MediumTag, GravityTag> {
+          DimensionTag, MediumTag, GravityTag>,
+      public specfem::assembly::impl::DomainAccessor<
+          DimensionTag, DomainGravity<DimensionTag, MediumTag, GravityTag>> {
   /// @brief Stored values.
   using base_type =
       specfem::medium_container::gravity::data_container<DimensionTag,
@@ -53,13 +59,22 @@ struct DomainGravity
   DomainGravity() = default;
 
   /**
-   * @brief Allocate storage for a range of elements.
+   * @brief Fill the gravity values of a range of elements.
+   *
+   * Checks the preconditions of the combination on the reference profile,
+   * then evaluates its stored values at the Cartesian position of every GLL
+   * point and copies them to the device. The checks run for an empty range
+   * too, so every MPI rank reaches the same verdict.
+   *
    * @param elements Contiguous compute-domain element range.
-   * @param grid GLL grid layout.
+   * @param mesh Assembly mesh with its host Cartesian GLL coordinates.
+   * @param profile Radial tables of the reference model.
+   * @throws std::runtime_error if the profile violates a precondition of
+   * the combination.
    */
   DomainGravity(const specfem::datatype::ElementIndexRange &elements,
-                const specfem::mesh_entity::element_grid<DimensionTag> &grid)
-      : base_type(elements.size(), grid), element_range(elements) {}
+                const specfem::assembly::mesh<DimensionTag> &mesh,
+                const RadialProfile &profile);
 };
 
 } // namespace gravity_impl
@@ -93,7 +108,7 @@ template <> struct Gravity<specfem::element::dimension_tag::dim3> {
    * points.
    *
    * Fills the containers of the elements tagged with gravity in
-   * @p element_types, so the gravity tags must be set before this runs.
+   * @p element_types.
    *
    * @param evaluator Configured reference model oracle.
    * @param planet Validated SI planet constants.
