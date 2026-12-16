@@ -28,17 +28,18 @@ parameters:
         writer:
           seismogram:
             format: "ascii"
-            directory: "OUTPUT_FILES/attenuation_on/results"
+            directory: "OUTPUT_FILES/seismograms_attenuation_off"
 
-  attenuation:
-    enabled: true
-    reference-frequency: 30.0 Hz
-    attenuation-frequency-band:
-      - 3.0 Hz
-      - 300.0 Hz
+          # Uncomment to write wavefield snapshots.
+          # display:
+          #   format: PNG
+          #   directory: OUTPUT_FILES/display_attenuation_off
+          #   field: displacement
+          #   simulation-field: forward
+          #   time-interval: 5
 
   receivers:
-    stations: "OUTPUT_FILES/attenuation_on/STATIONS"
+    stations: "OUTPUT_FILES/attenuation_off/STATIONS"
     angle: 0.0
     seismogram-type:
       - velocity
@@ -51,10 +52,10 @@ parameters:
 
   ## databases
   databases:
-    mesh-database: "OUTPUT_FILES/attenuation_on/database.bin"
+    mesh-database: "OUTPUT_FILES/attenuation_off/database.bin"
 
   ## sources
   sources: "source.yaml"
 
   ## log-file configuration
-  log-file: "OUTPUT_FILES/attenuation_on/output"
+  log-file: "OUTPUT_FILES/output_attenuation_off"
