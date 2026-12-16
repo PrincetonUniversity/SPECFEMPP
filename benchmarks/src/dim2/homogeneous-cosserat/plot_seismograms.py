@@ -41,13 +41,7 @@ def get_traces(directory, ext):
     return stream
 
 
-def main():
-    if len(sys.argv) != 2:
-        print("Usage: python plot_seismograms.py <output_file>")
-        sys.exit(1)
-
-    output_file = sys.argv[1]
-
+def main(output_file):
     # Read station coordinates
     stations_info = {}
     with open("OUTPUT_FILES/STATIONS", "r") as f:
@@ -71,10 +65,10 @@ def main():
     source_z = source_data["sources"][0]["force"]["z"]
 
     # Get all streams
-    streamd = get_traces("OUTPUT_FILES/results", "semd")
-    streamr = get_traces("OUTPUT_FILES/results", "semr")
-    streamir = get_traces("OUTPUT_FILES/results", "semir")
-    streamc = get_traces("OUTPUT_FILES/results", "semc")
+    streamd = get_traces("OUTPUT_FILES/seismograms", "semd")
+    streamr = get_traces("OUTPUT_FILES/seismograms", "semr")
+    streamir = get_traces("OUTPUT_FILES/seismograms", "semir")
+    streamc = get_traces("OUTPUT_FILES/seismograms", "semc")
 
     # Calculate distances and create master station order
     def get_station_distance(station_name):
@@ -125,7 +119,7 @@ def main():
         axes = axes.reshape(1, -1)
 
     # Column titles
-    col_titles = ["BXX.D", "BXZ.D", "BXY.R & BXY.C", "BXY.IR"]
+    col_titles = ["FXX.D", "FXZ.D", "FXY.R & FXY.C", "FXY.IR"]
     for col, title in enumerate(col_titles):
         axes[0, col].set_title(title, pad=10, loc="left")
 
@@ -296,4 +290,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) != 2:
+        print("Usage: python plot_seismograms.py <output_file>")
+        sys.exit(1)
+    main(sys.argv[1])

@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 
 import numpy as np
+import matplotlib
 import matplotlib.pyplot as plt
 import yaml
 import sys
 import os
 
 
-def main():
-    if len(sys.argv) != 2:
-        print("Usage: python plot_reference_comparison.py <output_file>")
-        sys.exit(1)
+# Set matplotlib gui off
+matplotlib.use("Agg")
 
-    output_file = sys.argv[1]
 
+def main(output_file):
     # Read station coordinates for distance-based sorting
     stations_info = {}
     with open("OUTPUT_FILES/STATIONS", "r") as f:
@@ -74,12 +73,12 @@ def main():
         uz_ref[i, :] = uz_ref_orig[station_idx, :]
 
         # Load X displacement
-        file_x = f"OUTPUT_FILES/results/AA.{station}.S2.BXX.semd"
+        file_x = f"OUTPUT_FILES/seismograms/AA.{station}.S2.FXX.semd"
         if os.path.exists(file_x):
             ux_specfem[i, :] = np.loadtxt(file_x)[:, 1]
 
         # Load Z displacement
-        file_z = f"OUTPUT_FILES/results/AA.{station}.S2.BXZ.semd"
+        file_z = f"OUTPUT_FILES/seismograms/AA.{station}.S2.FXZ.semd"
         if os.path.exists(file_z):
             uz_specfem[i, :] = np.loadtxt(file_z)[:, 1]
 
@@ -101,7 +100,7 @@ def main():
         # Reorder reference data to match sorted stations
         ry_ref[i, :] = ry_ref_orig[station_idx, :]
 
-        file_r = f"OUTPUT_FILES/results/AA.{station}.S2.BXY.semr"
+        file_r = f"OUTPUT_FILES/seismograms/AA.{station}.S2.FXY.semr"
         if os.path.exists(file_r):
             ry_specfem[i, :] = np.loadtxt(file_r)[:, 1]
 
@@ -239,4 +238,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) != 2:
+        print("Usage: python plot_reference_comparison.py <output_file>")
+        sys.exit(1)
+    main(sys.argv[1])

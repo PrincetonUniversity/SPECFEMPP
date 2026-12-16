@@ -1,0 +1,5 @@
+OUTPUT_FILES/
+.snakemake/
+benchmark_config.yaml
+*.pyc
+__pycache__/
