@@ -1013,12 +1013,14 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
           specfem::element_connections::type::weakly_conforming,
           specfem::element_coupling::interface_tag::elastic_acoustic,
           specfem::element::boundary_tag::none,
-          specfem::element_coupling::flux_scheme_tag::natural);
+          specfem::element_coupling::flux_scheme_tag::natural,
+          specfem::element::gravity_tag::cowling);
   ASSERT_GT(self_faces.N, 0);
 
   using PointInterface = specfem::point::conforming_interface<
       dim3_tag, specfem::element_coupling::interface_tag::elastic_acoustic,
-      specfem::element::boundary_tag::none>;
+      specfem::element::boundary_tag::none,
+      specfem::element::gravity_tag::cowling>;
 
   for (int iface = 0; iface < self_faces.N; ++iface) {
     const auto self_face = self_faces(iface);
@@ -1039,7 +1041,7 @@ TEST(Dim3CowlingGravity, CouplingKernelAppliesCowlingCMBandICBTerms) {
         const double nx = static_cast<double>(pt.face_normal(0));
         const double ny = static_cast<double>(pt.face_normal(1));
         const double nz = static_cast<double>(pt.face_normal(2));
-        const double g_factor = static_cast<double>(pt.gravity_factor);
+        const double g_factor = static_cast<double>(pt.gravity.gravity_factor);
         const double norm = std::hypot(nx, ny, nz);
         const double inv_norm = norm > 0.0 ? 1.0 / norm : 0.0;
         const double u_dot_n =

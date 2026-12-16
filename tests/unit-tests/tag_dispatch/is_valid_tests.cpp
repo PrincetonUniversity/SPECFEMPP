@@ -347,6 +347,38 @@ TEST(IsValidGravity, FullComboAppliesGravityFilter) {
       { D::dim2, M::elastic_psv, P::isotropic, A::none, B::none, G::cowling }));
 }
 
+// Interface tuples: the gravity tag must be valid for the self medium.
+TEST(IsValidGravity, InterfaceTuplesFollowSelfMedium) {
+  using C = specfem::element_connections::type;
+  using I = specfem::element_coupling::interface_tag;
+  using F = specfem::element_coupling::flux_scheme_tag;
+  using specfem::tag_dispatch::impl::is_valid_interface_gravity;
+  using EdgeGravityTuple = TagValueTuple<D, C, I, B, F, G>;
+
+  for (const auto i : { I::elastic_acoustic, I::acoustic_elastic }) {
+    EXPECT_TRUE(is_valid_interface_gravity({ D::dim3, i, G::none }));
+    EXPECT_TRUE(is_valid_interface_gravity({ D::dim3, i, G::cowling }));
+    EXPECT_TRUE(is_valid_interface_gravity({ D::dim2, i, G::none }));
+    EXPECT_FALSE(is_valid_interface_gravity({ D::dim2, i, G::cowling }));
+
+    // Fluid-side faces of a Cowling run must not be dropped.
+    EXPECT_TRUE(is_valid(EdgeGravityTuple{ D::dim3, C::weakly_conforming, i,
+                                           B::none, F::natural, G::cowling }));
+    EXPECT_FALSE(is_valid(EdgeGravityTuple{ D::dim2, C::weakly_conforming, i,
+                                            B::none, F::natural, G::cowling }));
+    EXPECT_TRUE(is_valid(EdgeGravityTuple{ D::dim2, C::nonconforming, i,
+                                           B::none, F::natural, G::none }));
+  }
+
+  // A valid gravity tag must not mask an invalid edge.
+  EXPECT_FALSE(is_valid(
+      EdgeGravityTuple{ D::dim3, C::weakly_conforming, I::elastic_acoustic,
+                        B::acoustic_free_surface, F::natural, G::cowling }));
+  EXPECT_FALSE(
+      is_valid(EdgeGravityTuple{ D::dim3, C::nonconforming, I::elastic_acoustic,
+                                 B::none, F::natural, G::cowling }));
+}
+
 // (dimension, medium, gravity) keys of the gravity containers.
 using MediumGravityTuple = TagValueTuple<D, M, G>;
 
@@ -436,8 +468,17 @@ static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, P, G>>());
 static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, P, B, G>>());
 static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, P, A, G>>());
 static_assert(!has_supported_gravity_shape<TagValueTuple<M, G>>());
+// Interface tuples carry the gravity tag of the self element.
+using Flux = specfem::element_coupling::flux_scheme_tag;
 static_assert(
-    !has_supported_gravity_shape<TagValueTuple<D, Connection, Interface, G>>());
+    has_supported_gravity_shape<TagValueTuple<D, Connection, Interface, G>>());
+static_assert(has_supported_gravity_shape<
+              TagValueTuple<D, Connection, Interface, B, G>>());
+static_assert(has_supported_gravity_shape<
+              TagValueTuple<D, Connection, Interface, B, Flux, G>>());
+static_assert(!has_supported_gravity_shape<
+              TagValueTuple<D, M, Connection, Interface, G>>());
+static_assert(!has_supported_gravity_shape<TagValueTuple<D, Connection, G>>());
 static_assert(!is_valid_gravity_combo({ D::dim2, M::acoustic, G::cowling }));
 
 } // namespace

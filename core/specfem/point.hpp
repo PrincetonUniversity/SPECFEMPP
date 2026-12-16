@@ -12,6 +12,7 @@
 #include "point/gradient_field_pack.hpp"
 #include "point/gravity.hpp"
 #include "point/index.hpp"
+#include "point/interface_gravity.hpp"
 #include "point/interface_index.hpp"
 #include "point/jacobian_matrix.hpp"
 #include "point/kernels.hpp"

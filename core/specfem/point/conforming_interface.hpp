@@ -3,6 +3,7 @@
 #include "specfem/data_access.hpp"
 #include "specfem/element_coupling.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/point/interface_gravity.hpp"
 #include "specfem/setup.hpp"
 #include <Kokkos_Core.hpp>
 
@@ -15,10 +16,13 @@ namespace specfem::point {
  * @tparam DimensionTag Spatial dimension
  * @tparam InterfaceTag Interface type (elastic-acoustic, acoustic-elastic)
  * @tparam BoundaryTag Boundary condition type
+ * @tparam GravityTag Gravity approximation of the self element
  */
 template <specfem::element::dimension_tag DimensionTag,
           specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag =
+              specfem::element::gravity_tag::none>
 struct conforming_interface;
 
 /**
@@ -71,6 +75,11 @@ public:
   static constexpr auto boundary_tag = BoundaryTag;
 
   /**
+   * @brief Gravity approximation; 2D elements carry none.
+   */
+  static constexpr auto gravity_tag = specfem::element::gravity_tag::none;
+
+  /**
    * @brief Edge scaling factor for interface computations.
    */
   scalar_type<type_real> edge_factor;
@@ -107,11 +116,14 @@ public:
  *
  * @tparam InterfaceTag Type of interface (elastic-acoustic or acoustic-elastic)
  * @tparam BoundaryTag Boundary condition applied to the interface
+ * @tparam GravityTag Gravity approximation of the self element; selects the
+ *                    gravity data the point carries
  */
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag>
 struct conforming_interface<specfem::element::dimension_tag::dim3, InterfaceTag,
-                            BoundaryTag>
+                            BoundaryTag, GravityTag>
     : public specfem::data_access::Accessor<
           specfem::datatype::AccessorType::point,
           specfem::data_access::DataClassType::conforming_interface,
@@ -148,6 +160,18 @@ public:
   static constexpr auto boundary_tag = BoundaryTag;
 
   /**
+   * @brief Gravity approximation of the self element.
+   */
+  static constexpr auto gravity_tag = GravityTag;
+
+  /**
+   * @brief Gravity data type of the point; empty without gravity terms.
+   */
+  using gravity_type =
+      specfem::point::interface_gravity<dimension_tag, InterfaceTag,
+                                        GravityTag>;
+
+  /**
    * @brief Product of the two tangential GLL weights (no surface Jacobian).
    */
   scalar_type<type_real> face_factor;
@@ -158,10 +182,9 @@ public:
   vector_type<type_real, 3> face_normal;
 
   /**
-   * @brief Signed boundary density times gravity for the Cowling traction
-   * term (0 when gravity is off). Used only by elastic-acoustic interfaces.
+   * @brief Gravity data of the point (see @c gravity_type).
    */
-  type_real gravity_factor = 0;
+  gravity_type gravity;
 
   /**
    * @brief Constructs coupled interface point with geometric data.
@@ -180,14 +203,14 @@ public:
    *
    * @param face_factor_ Scaling factor for the interface face.
    * @param face_normal_ Normal vector at the interface face.
-   * @param gravity_factor_ Signed boundary gravity coupling factor.
+   * @param gravity_ Gravity data of the point.
    */
   KOKKOS_INLINE_FUNCTION
   conforming_interface(const scalar_type<type_real> &face_factor_,
                        const vector_type<type_real, 3> &face_normal_,
-                       const type_real gravity_factor_)
+                       const gravity_type &gravity_)
       : face_factor(face_factor_), face_normal(face_normal_),
-        gravity_factor(gravity_factor_) {}
+        gravity(gravity_) {}
 
   /**
    * @brief Default constructor.
