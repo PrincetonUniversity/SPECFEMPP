@@ -34,6 +34,12 @@ uv run snakemake --executor slurm -j 1
 
 ```
 
+## Output
+
+All generated files are written to `OUTPUT_FILES/`: the mesh database and
+`STATIONS`, the seismograms in `OUTPUT_FILES/seismograms`, and the figures in
+`OUTPUT_FILES/figures`.
+
 ## Cleaning up
 
 To clean up the example directory, you can run the following command in the

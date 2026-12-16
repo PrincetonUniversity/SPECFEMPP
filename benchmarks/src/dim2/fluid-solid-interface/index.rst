@@ -5,7 +5,17 @@ This example (see :repo-file:`benchmarks/src/dim2/fluid-solid-interface`)
 simulates the fluid-solid example with flat ocean bottom from `Komatitsch et.
 al. <https://doi.org/10.1190/1.1444758>`_. This example demonstrates the use of
 the ``xmeshfem2D`` mesher to generate interface between 2 conforming material
-systems and the setting up absorbing boundary conditions.
+systems with free (Neumann) boundaries on all edges.
+
+.. note::
+
+    All input files of this example can be copy and pasted from the code blocks
+    below, or you can download a zip file containing all the files needed to
+    run it.
+
+    .. download-folder:: .
+        :filename: fluid-solid-interface.zip
+        :text: the input files for this example
 
 Setting up the workspace
 ------------------------
@@ -44,6 +54,7 @@ artifacts.
 
     mkdir -p OUTPUT_FILES
     mkdir -p OUTPUT_FILES/seismograms
+    mkdir -p OUTPUT_FILES/figures
 
     touch specfem_config.yaml
     touch single_source.yaml
@@ -97,9 +108,12 @@ Parameter file
       :start-at: 2 1
       :end-at: 2 1
 
-- We define stacey absorbing boundary conditions on all the edges of the domain
-  using the ``STACEY_ABSORBING_CONDITIONS``, ``absorbbottom``, ``absorbright``,
-  ``absorbtop`` and ``absorbleft`` parameters.
+- We do not use absorbing boundary conditions: the
+  ``STACEY_ABSORBING_CONDITIONS``, ``absorbbottom``, ``absorbright``,
+  ``absorbtop`` and ``absorbleft`` parameters are all ``.false.``, so all the
+  edges of the domain are free (Neumann) boundaries. Setting them to
+  ``.true.`` would add Stacey absorbing boundary conditions on the
+  corresponding edges.
 
   .. literalinclude:: Par_file
       :language: bash
@@ -166,15 +180,22 @@ Visualizing the results
 -----------------------
 
 The simulation generates seismograms at the stations defined in the
-``specfem_config.yaml`` file. You can visualize the seismograms using the
-following python script.
+``specfem_config.yaml`` file and are written to ``OUTPUT_FILES/seismograms``. You
+can visualize the seismograms using the following python script, which writes
+the figures to ``OUTPUT_FILES/figures``.
 
 .. literalinclude:: plot.py
     :language: python
     :caption: plot.py
 
+Run it from the example directory with
 
-.. figure:: seismograms_X.svg
+.. code:: bash
+
+    python plot.py
+
+
+.. figure:: reference/seismograms_X.svg
    :alt: X-component seismograms
    :width: 800
    :align: center
@@ -182,7 +203,7 @@ following python script.
    X-component seismograms
 
 
-.. figure:: seismograms_Z.svg
+.. figure:: reference/seismograms_Z.svg
     :alt: Z-component seismograms
     :width: 800
     :align: center

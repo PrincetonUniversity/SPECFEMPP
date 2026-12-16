@@ -110,13 +110,13 @@ xmin                            = 0.d0           # abscissa of left side of the 
 xmax                            = 6400.d0        # abscissa of right side of the model
 nx                              = 144            # number of elements along X
 
-STACEY_ABSORBING_CONDITIONS       = .true.        # use Stacey absorbing boundary conditions
+STACEY_ABSORBING_CONDITIONS       = .false.        # use Stacey absorbing boundary conditions
 
 # absorbing boundary parameters (see absorbing_conditions above)
-absorbbottom                    = .true.
-absorbright                     = .true.
-absorbtop                       = .true.
-absorbleft                      = .true.
+absorbbottom                    = .false.
+absorbright                     = .false.
+absorbtop                       = .false.
+absorbleft                      = .false.
 
 # define the different regions of the model in the (nx,nz) spectral-element mesh
 nbregions                       = 2              # then set below the different regions and model number for each region

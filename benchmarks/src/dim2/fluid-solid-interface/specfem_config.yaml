@@ -34,10 +34,10 @@ parameters:
         writer:
           seismogram:
             format: ascii
-            directory: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/results"
+            directory: OUTPUT_FILES/seismograms
 
   receivers:
-    stations: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/STATIONS"
+    stations: OUTPUT_FILES/STATIONS
     angle: 0.0
     seismogram-type:
       - displacement
@@ -50,10 +50,10 @@ parameters:
 
   ## databases
   databases:
-    mesh-database: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/database.bin"
+    mesh-database: OUTPUT_FILES/database.bin
 
-  ## sources
-  sources: "@CURRENT_BENCHMARK_BUILD_DIR@/sources.yaml"
+  ## Sources
+  sources: single_source.yaml
 
   ## log-file configuration
-  log-file: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/output"
+  log-file: OUTPUT_FILES/output
