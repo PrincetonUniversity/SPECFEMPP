@@ -12,8 +12,8 @@
  * - `compute_wavefield()`: Wavefield from intrinsic fields
  * - `compute_source_contribution()`: Source terms
  * - `compute_frechet_derivatives()`: Sensitivity kernels
- * - `add_cowling_gravity_stress()`, `add_cowling_gravity_gradient()`,
- *   `cowling_fluid_gravity()`: 3D Globe Cowling gravity terms
+ * - `compute_gravity_stress()`, `compute_gravity_force()`: gravity stress
+ *   and body force (3D Globe Cowling approximation)
  * - `constitutive_tensor()`: Fourth-order constitutive tensor entries \f$
  * C_{akbl} \f$ from point properties
  * management

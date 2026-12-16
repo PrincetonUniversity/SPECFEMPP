@@ -38,8 +38,12 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
   using PointPropertyType = specfem::point::properties<Tags>;
 
   const auto &properties = assembly.properties;
-  constexpr bool gravity_enabled = specfem::tags::gravity_tag_of<Tags> ==
-                                   specfem::element::gravity_tag::cowling;
+  constexpr auto gravity_tag = specfem::tags::gravity_tag_of<Tags>;
+  constexpr bool gravity_enabled =
+      gravity_tag == specfem::element::gravity_tag::cowling;
+  // Empty placeholder unless this is the Cowling variant.
+  const auto &gravity =
+      specfem::assembly::kernel_gravity<gravity_tag>(assembly);
   const auto &active_field = [&]() {
     if (wavefield_type == specfem::enums::wavefield::displacement) {
       return displacement.get_data();
@@ -68,7 +72,6 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
           });
     } else {
       // The Cowling pressure needs the gradient and the physical properties.
-      const auto &gravity = assembly.gravity;
       specfem::algorithms::gradient(
           chunk_index, assembly.jacobian_matrix, lagrange_derivative,
           displacement.get_data(),
@@ -104,7 +107,6 @@ KOKKOS_FUNCTION void impl_compute_wavefield(
     return;
   }
 
-  const auto &gravity = assembly.gravity;
   specfem::algorithms::gradient(
       chunk_index, assembly.jacobian_matrix, lagrange_derivative, active_field,
       [&](const typename ChunkIndexType::iterator_type::index_type

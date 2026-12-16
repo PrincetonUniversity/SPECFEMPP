@@ -40,7 +40,8 @@ template <specfem::element::mpi_tag MpiTag>
 using KernelTags = specfem::tags::Tags<
     dim3_tag, elastic_tag, specfem::element::property_tag::isotropic,
     specfem::element::attenuation_tag::none,
-    specfem::element::boundary_tag::none, forward_tag, MpiTag>;
+    specfem::element::boundary_tag::none, specfem::element::gravity_tag::none,
+    forward_tag, MpiTag>;
 
 using HostField = Kokkos::View<type_real **, Kokkos::LayoutLeft,
                                Kokkos::DefaultHostExecutionSpace>;
@@ -88,7 +89,7 @@ int launch_on_level(const AssemblyType &assembly, const int scratch_level) {
 
   const auto elements = assembly.element_types.get_elements_on_device(
       Tags::medium_tag, Tags::property_tag, Tags::attenuation_tag,
-      Tags::boundary_tag, Tags::mpi_tag, specfem::element::gravity_tag::none);
+      Tags::boundary_tag, Tags::mpi_tag, Tags::gravity_tag);
   const int nelements = elements.extent(0);
   if (nelements == 0)
     return 0;

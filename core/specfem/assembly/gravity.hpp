@@ -1,6 +1,8 @@
 #pragma once
 
+#include "specfem/element.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/tags.hpp"
 
 namespace specfem::assembly {
 
@@ -42,6 +44,39 @@ const auto &kernel_gravity(const AssemblyType &assembly) {
     static constexpr gravity_impl::NoGravity none{};
     return none;
   }
+}
+
+/**
+ * @brief Launch the Cowling variant of a kernel that is dispatched without a
+ * gravity tag.
+ *
+ * The gravity tag is uniform within a medium. When @p Tags has no gravity
+ * tag, the medium has gravity terms and its elements carry
+ * `gravity_tag::cowling`, calls @p launch with @p Tags expanded by that tag.
+ *
+ * @tparam Tags Kernel tag bundle with dimension and medium.
+ * @tparam ElementTypes Element-types container type.
+ * @tparam Launch Callable with a `template <typename GravityTags>` call
+ * operator taking no arguments.
+ * @param element_types Element types holding the gravity tags.
+ * @param launch Launches the kernel for the expanded tag bundle.
+ * @return `true` if @p launch was called; the caller then skips its own
+ * launch.
+ */
+template <typename Tags, typename ElementTypes, typename Launch>
+bool launch_cowling_variant(const ElementTypes &element_types,
+                            const Launch &launch) {
+  if constexpr (!requires { Tags::gravity_tag; } &&
+                specfem::element::attributes<Tags::dimension_tag,
+                                             Tags::medium_tag>::has_gravity) {
+    if (element_types.get_number_of_elements(
+            Tags::medium_tag, specfem::element::gravity_tag::cowling) > 0) {
+      launch.template operator()<specfem::tags::expand<
+          Tags, specfem::element::gravity_tag::cowling>>();
+      return true;
+    }
+  }
+  return false;
 }
 
 } // namespace specfem::assembly
