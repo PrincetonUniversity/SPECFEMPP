@@ -56,3 +56,43 @@ TYPED_TEST(SourceTest, Type) {
     test_source<DimensionTag, SourceType>(parameters, solution);
   }
 }
+
+// The 2D Cosserat force source must use the same angle convention as the 2D
+// force source: its translational components are f times the force source
+// direction vector, and its rotational component is fc.
+class CosseratForceAngleConvention2DTest
+    : public ::testing::TestWithParam<type_real> {};
+
+TEST_P(CosseratForceAngleConvention2DTest, MatchesForceSource) {
+  const type_real angle = GetParam();
+  const type_real f = 2.5;
+  const type_real fc = 0.7;
+  const type_real tol = 1e-6;
+
+  specfem::sources::force<specfem::element::dimension_tag::dim2> force(
+      0.0, 0.0, angle,
+      std::make_unique<specfem::source_time_functions::Ricker>(10, 0.01, 1.0,
+                                                               0.0, 1.0, false),
+      specfem::simulation::field_type::forward);
+  force.set_medium_tag(specfem::element::medium_tag::elastic_psv_t);
+
+  specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>
+      cosserat(0.0, 0.0, f, fc, angle,
+               std::make_unique<specfem::source_time_functions::Ricker>(
+                   10, 0.01, 1.0, 0.0, 1.0, false),
+               specfem::simulation::field_type::forward);
+  cosserat.set_medium_tag(specfem::element::medium_tag::elastic_psv_t);
+
+  const auto force_vector = force.get_force_vector();
+  const auto cosserat_vector = cosserat.get_force_vector();
+
+  ASSERT_EQ(force_vector.extent(0), 3);
+  ASSERT_EQ(cosserat_vector.extent(0), 3);
+  EXPECT_NEAR(cosserat_vector(0), f * force_vector(0), tol);
+  EXPECT_NEAR(cosserat_vector(1), f * force_vector(1), tol);
+  EXPECT_NEAR(cosserat_vector(2), fc, tol);
+}
+
+INSTANTIATE_TEST_SUITE_P(Angles, CosseratForceAngleConvention2DTest,
+                         ::testing::Values(0.0, 30.0, 45.0, 90.0, 135.0, 180.0,
+                                           225.0, 270.0, 315.0));
