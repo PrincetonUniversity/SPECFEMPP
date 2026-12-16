@@ -8,7 +8,7 @@ students are familiarized with wave propagation through an elastic medium.
 The model that we are using is a 2D model with a solid-solid interface. The
 characteristics of the medium are shown in the figure below.
 
-.. figure:: model.png
+.. figure:: reference/model.png
     :width: 600
     :alt: solid-solid-interface
 
@@ -22,6 +22,16 @@ surface of the model.
 
 We will model wave propagation for both P-SV and SH polarized elastic waves in
 the above model.
+
+.. note::
+
+    All input files of this example can be copy and pasted from the code blocks
+    below, or you can download a zip file containing all the files needed to
+    run it.
+
+    .. download-folder:: .
+        :filename: solid-solid-interface.zip
+        :text: the input files for this example
 
 Setting up the workspace
 ------------------------
@@ -58,14 +68,15 @@ artifacts.
 .. code:: bash
 
     mkdir -p OUTPUT_FILES
-    mkdir -p OUTPUT_FILES/results_psv
-    mkdir -p OUTPUT_FILES/results_sh
+    mkdir -p OUTPUT_FILES/seismograms_psv
+    mkdir -p OUTPUT_FILES/seismograms_sh
+    mkdir -p OUTPUT_FILES/figures
 
     touch specfem_config_psv.yaml
     touch specfem_config_sh.yaml
     touch sources.yaml
     touch topography_file.dat
-    touch Par_File
+    touch Par_file
 
 
 Meshing the domain
@@ -176,7 +187,7 @@ To execute the mesher run
 
 .. code:: bash
 
-    xmeshfem2D -p Par_File
+    xmeshfem2D -p Par_file
 
 .. note::
 
@@ -223,14 +234,14 @@ place, we can run the solver using the following command
     specfem 2d -p specfem_config_psv.yaml
 
 
-A snapshot of the wavefield at timestep 1100 (:math:`t=9.9\mathrm{s}`) is shown
+A snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`) is shown
 below.
 
-.. figure:: wavefield001100_psv.png
+.. figure:: reference/wavefield001650_psv.png
     :width: 800
     :alt: wavefield
 
-    Snapshot of the wavefield at timestep 1100 (:math:`t=9.9\mathrm{s}`).
+    Snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`).
 
 .. note::
 
@@ -242,14 +253,15 @@ in the upper half of the model is almost :math:`6\mathrm{km}/\mathrm{s}`.
 
 The seismograms recorded at the receiver location are shown below.
 
-.. figure:: seismograms_psv.png
+.. figure:: reference/seismograms_psv.png
     :width: 800
     :alt: seismograms
 
     Seismograms recorded at the receiver location.
 
 
-And the plot can be reproduced using the following python script
+And the plot, written to ``OUTPUT_FILES/figures/seismograms_psv.png``, can be
+reproduced using the following python script
 
 .. literalinclude:: plot_psv.py
     :language: python
@@ -277,14 +289,14 @@ place, we can run the solver using the following command
     specfem 2d -p specfem_config_sh.yaml
 
 
-A snapshot of the wavefield at timestep 1100 (:math:`t=9.9\mathrm{s}`) is shown
+A snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`) is shown
 below.
 
-.. figure:: wavefield001100_sh.png
+.. figure:: reference/wavefield001650_sh.png
     :width: 800
     :alt: wavefield
 
-    Snapshot of the wavefield at timestep 1100 (:math:`t=9.9\mathrm{s}`).
+    Snapshot of the wavefield at timestep 1650 (:math:`t=9.9\mathrm{s}`).
 
 .. note::
 
@@ -296,27 +308,28 @@ which is intuitive since the SH-wave velocity in the upper half of the model is
 
 To see the SH interacting with the solid-solid interface, we need to run the
 simulation for a longer time. Here, another snapshot of the wavefield at
-timestep 2200 (:math:`t=19.8\mathrm{s}`) is shown below.
+timestep 3300 (:math:`t=19.8\mathrm{s}`) is shown below.
 
-.. figure:: wavefield002200_sh.png
+.. figure:: reference/wavefield003300_sh.png
     :width: 800
     :alt: wavefield
 
-    Snapshot of the wavefield at timestep 2200 (:math:`t=19.8\mathrm{s}`).
+    Snapshot of the wavefield at timestep 3300 (:math:`t=19.8\mathrm{s}`).
     The SH wave has now reached the solid-solid interface and is propagating
     through the model.
 
 
 The seismograms recorded at the receiver location are shown below.
 
-.. figure:: seismograms_sh.png
+.. figure:: reference/seismograms_sh.png
     :width: 800
     :alt: seismograms
 
     Seismograms recorded at the receiver location.
 
 
-And the plot can be reproduced using the following python script
+And the plot, written to ``OUTPUT_FILES/figures/seismograms_sh.png``, can be
+reproduced using the following python script
 
 .. literalinclude:: plot_sh.py
     :language: python

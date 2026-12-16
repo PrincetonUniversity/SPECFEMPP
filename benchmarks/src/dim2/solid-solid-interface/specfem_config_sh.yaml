@@ -16,7 +16,7 @@ parameters:
                           The orientation of the interface is horizontal with elastic domain on top.
 
   simulation-setup:
-    # Wave propagation type
+    ## Elastic Wave Propagation setup
     elastic-wave: "SH"
 
     ## quadrature setup
@@ -29,28 +29,27 @@ parameters:
         type-of-simulation: forward
         time-scheme:
           type: Newmark
-          dt: 9.0e-3
-          nstep: 5000
+          dt: 6.0e-3
+          nstep: 7500
 
     simulation-mode:
       forward:
         writer:
           seismogram:
             format: ascii
-            directory: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/results_sh"
+            directory: OUTPUT_FILES/seismograms_sh
 
           ## Uncomment to enable the storing of snapshots if VTK is enabled
           ## and installed
           # display:
           #   format: PNG
-          #   directory: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/results_sh"
+          #   directory: "OUTPUT_FILES/display_sh"
           #   field: velocity
-          #   component: y
           #   simulation-field: forward
-          #   time-interval: 500
+          #   time-interval: 150
 
   receivers:
-    stations: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/STATIONS"
+    stations: OUTPUT_FILES/STATIONS
     angle: 0.0
     seismogram-type:
       - displacement
@@ -63,10 +62,10 @@ parameters:
 
   ## databases
   databases:
-    mesh-database: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/database.bin"
+    mesh-database: OUTPUT_FILES/database.bin
 
   ## sources
-  sources: "@CURRENT_BENCHMARK_BUILD_DIR@/source.yaml"
+  sources: sources.yaml
 
   ## log-file configuration
-  log-file: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/output_sh"
+  log-file: OUTPUT_FILES/output_sh
