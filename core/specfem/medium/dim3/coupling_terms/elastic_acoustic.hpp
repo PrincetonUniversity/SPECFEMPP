@@ -68,6 +68,28 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
   }
 }
 
+/**
+ * @brief Cowling gravity traction on the solid side of a fluid-solid face.
+ *
+ * Adds the boundary term
+ * \f[ \int_\Gamma \gamma\, (\mathbf{u} \cdot \hat{n})\, \hat{n} \cdot
+ * \mathbf{w}\, d\Gamma, \f]
+ * evaluated as \f$ a_i \mathrel{+}= \omega\, \gamma\, (\mathbf{u} \cdot
+ * \hat{n})\, n_i \f$, to the traction from compute_coupling. It is the
+ * gravity part of the fluid pressure in SPECFEM3D_GLOBE's
+ * `compute_coupling_CMB_fluid` and `compute_coupling_ICB_fluid`.
+ *
+ * Here \f$ \mathbf{u} \f$ is the solid (self) displacement,
+ * \f$ \hat{n} \f$ the unit outward normal of the solid element,
+ * \f$ n \f$ that normal times the surface Jacobian (the stored face
+ * normal), \f$ \omega \f$ the face factor and \f$ \gamma \f$ the signed
+ * density times gravity of the face (@c gravity_factor of the Cowling
+ * `specfem::point::interface_gravity`).
+ *
+ * Cowling gravity runs with the forward field only
+ * (`specfem::assembly::dim3_impl::check_gravity_mode`), so there is no
+ * adjoint variant.
+ */
 template <typename CoupledInterfaceType, typename SelfDisplacementType,
           typename SelfFieldType>
 KOKKOS_INLINE_FUNCTION void compute_gravity_coupling(
@@ -80,25 +102,24 @@ KOKKOS_INLINE_FUNCTION void compute_gravity_coupling(
     const std::integral_constant<specfem::element_coupling::interface_tag,
                                  specfem::element_coupling::interface_tag::
                                      elastic_acoustic> /*interface_dispatch*/,
+    const std::integral_constant<
+        specfem::element::gravity_tag,
+        specfem::element::gravity_tag::cowling> /*gravity_dispatch*/,
     const CoupledInterfaceType &interface_data,
     const SelfDisplacementType &self_displacement, SelfFieldType &self_field) {
 
-  // Cowling boundary term rho * g * (u . n_hat) n; gravity_factor is 0 when
-  // gravity is off. face_normal carries the surface Jacobian, so normalize it
-  // for the projection only.
+  // face_normal carries the surface Jacobian, so normalize it for the
+  // projection only.
   const auto nx = interface_data.face_normal(0);
   const auto ny = interface_data.face_normal(1);
   const auto nz = interface_data.face_normal(2);
-  const auto normal_norm = Kokkos::sqrt(nx * nx + ny * ny + nz * nz);
   const auto u_dot_unit_n =
-      normal_norm > static_cast<type_real>(0.0)
-          ? (self_displacement(0) * nx + self_displacement(1) * ny +
-             self_displacement(2) * nz) /
-                normal_norm
-          : static_cast<type_real>(0.0);
+      (self_displacement(0) * nx + self_displacement(1) * ny +
+       self_displacement(2) * nz) /
+      Kokkos::sqrt(nx * nx + ny * ny + nz * nz);
 
-  const auto scalar =
-      interface_data.face_factor * interface_data.gravity_factor * u_dot_unit_n;
+  const auto scalar = interface_data.face_factor *
+                      interface_data.gravity.gravity_factor * u_dot_unit_n;
 
   self_field(0) += scalar * nx;
   self_field(1) += scalar * ny;

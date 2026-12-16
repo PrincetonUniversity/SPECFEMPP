@@ -106,3 +106,22 @@ specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::Gravity(
              mesh, profile };
   } };
 }
+
+type_real specfem::assembly::Gravity<specfem::element::dimension_tag::dim3>::
+    solid_boundary_factor(
+        const specfem::element::region_tag solid_region) const {
+  switch (solid_region) {
+  case specfem::element::region_tag::crust_mantle:
+    // The solid normal is opposite to GLOBE's n_top_oc; the two signs cancel
+    // in (u . n) n.
+    return rho_top_oc * minus_g_cmb;
+  case specfem::element::region_tag::inner_core:
+    // The solid normal equals GLOBE's n_bottom_oc, and GLOBE subtracts the
+    // ICB traction.
+    return -rho_bottom_oc * minus_g_icb;
+  default:
+    throw std::runtime_error(
+        "Gravity: the Cowling boundary factor is defined only for the "
+        "crust-mantle and inner-core sides of the core boundaries.");
+  }
+}

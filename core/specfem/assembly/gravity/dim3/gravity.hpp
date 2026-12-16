@@ -134,6 +134,22 @@ template <> struct Gravity<specfem::element::dimension_tag::dim3> {
         .template get<specfem::tags::Tags<dimension, MediumTag, GravityTag>>();
   }
 
+  /**
+   * @brief Cowling boundary factor on the solid side of a core boundary.
+   *
+   * Multiplies \f$ (\mathbf{u} \cdot \hat{\mathbf{n}})\, \hat{\mathbf{n}} \f$
+   * in the solid traction, with \f$ \hat{\mathbf{n}} \f$ the outward normal
+   * of the solid element, following SPECFEM3D_GLOBE:
+   * \f$ \rho_{top}\,(-g_{CMB}) \f$ for the crust-mantle side of the CMB and
+   * \f$ -\rho_{bottom}\,(-g_{ICB}) \f$ for the inner-core side of the ICB.
+   *
+   * @param solid_region Region of the solid element on the boundary.
+   * @return Signed outer-core density times gravity at that boundary.
+   * @throws std::runtime_error if @p solid_region is not a solid region.
+   */
+  type_real
+  solid_boundary_factor(const specfem::element::region_tag solid_region) const;
+
   /// @brief Element-wise gravity values per (medium, gravity) combination.
   specfem::tag_dispatch::TypedStorage<ContainerType, decltype(combinations)>
       containers;

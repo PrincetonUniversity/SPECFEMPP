@@ -104,7 +104,7 @@ struct FaceView {
       std::conditional_t<std::is_same<typename ExecutionSpace::memory_space,
                                       Kokkos::HostSpace>::value,
                          FaceView,
-                         FaceView<Kokkos::DefaultHostExecutionSpace, Layout> >;
+                         FaceView<Kokkos::DefaultHostExecutionSpace, Layout>>;
 
   /**
    * @brief Default constructor creating empty face view.
@@ -267,7 +267,9 @@ public:
    *
    * @param connection Connection type (weakly_conforming, nonconforming)
    * @param face Interface type (elastic_acoustic, acoustic_elastic)
-   * @param boundary Boundary condition type
+   * @param boundary Boundary tag of the self element
+   * @param flux_scheme Flux scheme of the interface
+   * @param gravity Gravity tag of the self element
    * @return Tuple of (self_faces, coupled_faces) for host processing
    */
   std::tuple<typename FaceViewType::host_mirror_type,
@@ -276,21 +278,25 @@ public:
       const specfem::element_connections::type connection,
       const specfem::element_coupling::interface_tag face,
       const specfem::element::boundary_tag boundary,
-      const specfem::element_coupling::flux_scheme_tag flux_scheme) const;
+      const specfem::element_coupling::flux_scheme_tag flux_scheme,
+      const specfem::element::gravity_tag gravity) const;
 
   /**
    * @brief Get face pairs for coupling computations in device memory.
    *
    * @param connection Connection type (weakly_conforming, nonconforming)
    * @param face Interface type (elastic_acoustic, acoustic_elastic)
-   * @param boundary Boundary condition type
+   * @param boundary Boundary tag of the self element
+   * @param flux_scheme Flux scheme of the interface
+   * @param gravity Gravity tag of the self element
    * @return Tuple of (self_faces, coupled_faces) for device processing
    */
   std::tuple<FaceViewType, FaceViewType> get_intersections_on_device(
       const specfem::element_connections::type connection,
       const specfem::element_coupling::interface_tag face,
       const specfem::element::boundary_tag boundary,
-      const specfem::element_coupling::flux_scheme_tag flux_scheme) const;
+      const specfem::element_coupling::flux_scheme_tag flux_scheme,
+      const specfem::element::gravity_tag gravity) const;
 
   /**
    * @brief Construct 3D face types from mesh and element information.
@@ -322,7 +328,8 @@ private:
            INTERFACE_SET(elastic_acoustic, acoustic_elastic) *
            BOUNDARY_SET(none, acoustic_free_surface, stacey,
                         composite_stacey_dirichlet) *
-           FLUX_SCHEME_SET(natural));
+           FLUX_SCHEME_SET(natural) *
+           GRAVITY_SET(none, cowling));
   // clang-format on
 
   specfem::tag_dispatch::Storage<FaceViewType, IntersectionCombinations>
@@ -354,7 +361,7 @@ specfem::assembly::element_intersections<
 face_view_from_collected_faces(
     const std::string &label,
     const std::vector<
-        specfem::mesh_entity::face<specfem::element::dimension_tag::dim3> >
+        specfem::mesh_entity::face<specfem::element::dimension_tag::dim3>>
         &collected_faces,
     const specfem::mesh_entity::element<specfem::element::dimension_tag::dim3>
         &element);
