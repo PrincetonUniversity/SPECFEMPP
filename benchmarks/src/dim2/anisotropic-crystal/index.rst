@@ -3,6 +3,16 @@ Anisotropic zinc crystal
 
 In this cookbook (see :repo-file:`benchmarks/src/dim2/anisotropic-crystal`), we simulate wave propagation through a 2-dimensional anisotropic zinc crystal.
 
+.. note::
+
+    All input files of this example can be copy and pasted from the code blocks
+    below, or you can download a zip file containing all the files needed to
+    run it.
+
+    .. download-folder:: .
+        :filename: anisotropic-crystal.zip
+        :text: the input files for this example
+
 Setting up the workspace
 ------------------------
 
@@ -38,12 +48,13 @@ artifacts.
 .. code:: bash
 
     mkdir -p OUTPUT_FILES
-    mkdir -p OUTPUT_FILES/results
+    mkdir -p OUTPUT_FILES/seismograms
+    mkdir -p OUTPUT_FILES/display
 
     touch specfem_config.yaml
     touch source.yaml
     touch topography_file.dat
-    touch Par_File
+    touch Par_file
 
 
 Meshing the domain
@@ -58,7 +69,7 @@ Parameter file
 .. literalinclude:: Par_file
     :caption: Par_file
     :language: bash
-    :emphasize-lines: 59-73
+    :emphasize-lines: 65-73
 
 
 Note the material string used to define an anisotropic velocity model.
@@ -111,7 +122,7 @@ To execute the mesher run
 
 .. code:: bash
 
-    xmeshfem2D -p Par_File
+    xmeshfem2D -p Par_file
 
 Note the path of the database file and a stations file generated after
 successfully running the mesher.
@@ -135,7 +146,7 @@ To run the solver, we first need to define a configuration file
 .. literalinclude:: specfem_config.yaml
     :language: yaml
     :caption: specfem_config.yaml
-    :emphasize-lines: 39-44
+    :emphasize-lines: 37-42
 
 The solver file is familiar to the previous examples. However, we have added a
 ``display`` section to generate a wavefield snapshot at every 100th time step.
@@ -156,21 +167,22 @@ Now we can run the solver using the following command.
 Visualizing the traces and wavefield
 ------------------------------------
 
-We can plot the traces stored in the ``OUTPUT_FILES/results`` directory using
-the following python code.
+We can plot the traces stored in the ``OUTPUT_FILES/seismograms`` directory using
+the following python code. The figure is written to
+``OUTPUT_FILES/figures/traces.png``.
 
 .. literalinclude:: plot.py
     :language: python
     :caption: plot.py
 
-.. figure:: traces.png
+.. figure:: reference/traces_cookbook.png
    :alt: Traces
    :width: 800
    :align: center
 
    Traces.
 
-.. figure:: wavefield1400.png
+.. figure:: reference/wavefield1400.png
    :alt: Wavefield
    :width: 800
    :align: center

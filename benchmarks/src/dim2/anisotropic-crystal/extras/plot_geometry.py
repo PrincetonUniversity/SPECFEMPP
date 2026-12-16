@@ -1,9 +1,11 @@
 # %%
 # Read the sources yaml file
+import os
+
 import matplotlib.pyplot as plt
 import yaml
 
-with open("sources.yaml") as f:
+with open("source.yaml") as f:
     sourcedict = yaml.safe_load(f)
 
 source = sourcedict["sources"][0]["force"]
@@ -38,4 +40,5 @@ ax.set_ylabel("z")
 ax.set_xlim(0, 0.33)
 ax.set_ylim(0, 0.33)
 ax.legend(fancybox=False, loc="lower left")
-plt.savefig("geometry.png", dpi=300)
+os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+plt.savefig("OUTPUT_FILES/figures/geometry.png", dpi=300)
