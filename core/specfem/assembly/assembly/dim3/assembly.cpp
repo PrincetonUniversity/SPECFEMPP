@@ -164,10 +164,6 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
                        this->jacobian_matrix };
   this->injection_surface = { mesh, this->mesh, this->jacobian_matrix,
                               this->element_types, this->boundaries };
-  this->conforming_interfaces = {
-    ngllz,     nglly, ngllx, this->element_intersections, this->jacobian_matrix,
-    this->mesh
-  };
   this->fields = { this->mesh, this->element_types, simulation };
 
   this->mpi_interfaces = { mesh.adjacency_graph,
@@ -212,6 +208,16 @@ specfem::assembly::assembly<specfem::element::dimension_tag::dim3>::assembly(
   } else if (!property_reader) {
     specfem::assembly::dim3_impl::apply_material_attenuation(mesh, *this);
   }
+
+  // Built after the gravity data: the CMB/ICB faces store Cowling terms.
+  this->conforming_interfaces = { ngllz,
+                                  nglly,
+                                  ngllx,
+                                  this->element_intersections,
+                                  this->jacobian_matrix,
+                                  this->mesh,
+                                  this->element_types,
+                                  this->gravity };
 
   this->info = { this->mesh, this->properties, this->element_types,
                  &this->jacobian_matrix };
