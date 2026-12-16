@@ -37,16 +37,17 @@ def get_traces(directory):
     return obspy.Stream(traces)
 
 
-def plot_traces(directory, output):
-    """Plot the Z component of the selected stations."""
+def plot_traces(directory, output_x, output_z):
+    """Plot the X and Z components of the selected stations."""
     stream = get_traces(directory)
-    stream.select(component="Z").plot(size=(800, 1000)).savefig(output)
+    stream.select(component="X").plot(size=(800, 1000)).savefig(output_x)
+    stream.select(component="Z").plot(size=(800, 1000)).savefig(output_z)
 
 
 if __name__ == "__main__":
-    import matplotlib.pyplot as plt
-
-    stream = get_traces("OUTPUT_FILES/seismograms")
-    stream.select(component="X").plot(size=(1000, 750))
-    stream.select(component="Z").plot(size=(1000, 750))
-    plt.show()
+    os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+    plot_traces(
+        "OUTPUT_FILES/seismograms",
+        "OUTPUT_FILES/figures/traces_X.png",
+        "OUTPUT_FILES/figures/traces_Z.png",
+    )

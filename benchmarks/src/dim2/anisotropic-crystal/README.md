@@ -23,10 +23,13 @@ the `bin_dir` entry of an optional `benchmark_config.yaml` next to the
 This will run the mesher, then the simulation and generate the output files in
 the `OUTPUT_FILES` directory. The output files are:
 
-- `OUTPUT_FILES/figures/traces.png`: a plot of 5 selected traces.
+- `OUTPUT_FILES/figures/traces_{X,Z}.png`: plots of 5 selected traces.
 - `OUTPUT_FILES/seismograms/AA.S00{01..50}.S2.FX{X,Z}.semd`: displacement
   seismograms for the 50 stations.
-- `OUTPUT_FILES/display/wavefield*.png`: wavefield snapshots every 100 steps.
+- `OUTPUT_FILES/display/wavefield*.png`: wavefield snapshots every 2 steps, only
+  if the `display` writer is uncommented in `specfem_config.yaml`.
+  `uv run snakemake -j 1 video` combines them into
+  `OUTPUT_FILES/figures/wavefield.mp4`.
 
 Run `uv run snakemake clean -j 1` to remove `OUTPUT_FILES`.
 

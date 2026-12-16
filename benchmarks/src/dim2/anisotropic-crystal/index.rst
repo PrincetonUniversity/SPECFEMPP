@@ -146,16 +146,17 @@ To run the solver, we first need to define a configuration file
 .. literalinclude:: specfem_config.yaml
     :language: yaml
     :caption: specfem_config.yaml
-    :emphasize-lines: 37-42
+    :emphasize-lines: 36-42
 
-The solver file is familiar to the previous examples. However, we have added a
-``display`` section to generate a wavefield snapshot at every 100th time step.
+The solver file is familiar to the previous examples. The ``display`` writer
+is commented out. Uncommenting it writes a wavefield snapshot at every 2nd time
+step (300 PNG files, about 500 MB) into ``OUTPUT_FILES/display``.
 
 .. literalinclude:: specfem_config.yaml
     :language: yaml
     :caption: specfem_config.yaml
-    :start-at: display:
-    :end-at: time-interval: 100
+    :start-at: # display:
+    :end-at: time-interval: 2
 
 Now we can run the solver using the following command.
 
@@ -168,23 +169,50 @@ Visualizing the traces and wavefield
 ------------------------------------
 
 We can plot the traces stored in the ``OUTPUT_FILES/seismograms`` directory using
-the following python code. The figure is written to
-``OUTPUT_FILES/figures/traces.png``.
+the following python code. The figures are written to
+``OUTPUT_FILES/figures/traces_X.png`` and
+``OUTPUT_FILES/figures/traces_Z.png``.
 
 .. literalinclude:: plot.py
     :language: python
     :caption: plot.py
 
-.. figure:: reference/traces_cookbook.png
-   :alt: Traces
+.. figure:: reference/traces_X.png
+   :alt: X component traces
    :width: 800
    :align: center
 
-   Traces.
+   X component traces.
 
-.. figure:: reference/wavefield1400.png
+.. figure:: reference/traces_Z.png
+   :alt: Z component traces
+   :width: 800
+   :align: center
+
+   Z component traces.
+
+.. figure:: reference/wavefield000560.png
    :alt: Wavefield
    :width: 800
    :align: center
 
-   Wavefield snapshot at 1400th time-step.
+   Wavefield snapshot at time step 560.
+
+With the display writer enabled, the snapshots can be combined into a video
+using ``ffmpeg``. The video is written to ``OUTPUT_FILES/figures/wavefield.mp4``.
+
+.. code-block:: bash
+
+    ffmpeg -y -framerate 24 -pattern_type glob \
+        -i 'OUTPUT_FILES/display/wavefield*.png' \
+        -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p \
+        OUTPUT_FILES/figures/wavefield.mp4
+
+In the repository benchmark, ``snakemake -j 1 video`` runs this step.
+
+.. video:: reference/wavefield.mp4
+   :width: 800
+   :alt: Wavefield propagation through the anisotropic crystal
+   :align: center
+
+   Wavefield propagation through the anisotropic crystal.

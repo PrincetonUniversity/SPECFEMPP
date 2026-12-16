@@ -22,7 +22,8 @@ STATIONS = ["S0010", "S0020", "S0030", "S0040", "S0050"]
 
 rule all:
     input:
-        traces="OUTPUT_FILES/figures/traces.png",
+        traces_x="OUTPUT_FILES/figures/traces_X.png",
+        traces_z="OUTPUT_FILES/figures/traces_Z.png",
     localrule: True
 
 
@@ -73,7 +74,8 @@ rule plot_seismogram:
         seismograms=rules.run_solver.output.seismograms,
         plot_script="plot.py",
     output:
-        traces="OUTPUT_FILES/figures/traces.png",
+        traces_x="OUTPUT_FILES/figures/traces_X.png",
+        traces_z="OUTPUT_FILES/figures/traces_Z.png",
     localrule: True
     run:
         import sys
@@ -88,7 +90,20 @@ rule plot_seismogram:
         from plot import plot_traces
 
         os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
-        plot_traces("OUTPUT_FILES/seismograms", output.traces)
+        plot_traces("OUTPUT_FILES/seismograms", output.traces_x, output.traces_z)
+
+
+# Needs the display writer enabled in specfem_config.yaml.
+rule video:
+    input:
+        rules.run_solver.output.log,
+    output:
+        "OUTPUT_FILES/figures/wavefield.mp4",
+    localrule: True
+    shell:
+        "ffmpeg -y -framerate 24 -pattern_type glob "
+        "-i 'OUTPUT_FILES/display/wavefield*.png' "
+        "-vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p {output}"
 
 
 rule clean:

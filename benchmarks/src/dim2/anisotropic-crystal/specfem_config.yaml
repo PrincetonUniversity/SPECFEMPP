@@ -1,5 +1,4 @@
-## Coupling interfaces have code flow that is dependent on orientation of the interface.
-## This test is to check the code flow for horizontal acoustic-elastic interface with acoustic domain on top.
+## Wave propagation through a homogeneous anisotropic zinc crystal.
 
 parameters:
 
@@ -24,8 +23,8 @@ parameters:
         type-of-simulation: forward
         time-scheme:
           type: Newmark
-          dt: 55.e-9
-          nstep: 1500
+          dt: 137.5e-9
+          nstep: 600
 
     simulation-mode:
       forward:
@@ -34,12 +33,13 @@ parameters:
             format: ascii
             directory: "OUTPUT_FILES/seismograms"
 
-          display:
-            format: PNG
-            directory: OUTPUT_FILES/display
-            field: displacement
-            simulation-field: forward
-            time-interval: 100
+          # Uncomment to write wavefield snapshots.
+          # display:
+          #   format: PNG
+          #   directory: OUTPUT_FILES/display
+          #   field: displacement
+          #   simulation-field: forward
+          #   time-interval: 2
 
   receivers:
     stations: "OUTPUT_FILES/STATIONS"
