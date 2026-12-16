@@ -42,11 +42,7 @@ void program_2d(
   specfem::Logger::info([&](std::ostringstream &oss) {
     oss << "Quadrature:\n"
         << "-----------\n"
-        << "GLL Quadratures:\n"
-        << "- GLL\n"
-        << "    alpha = 0\n"
-        << "    beta = 0\n"
-        << "    Number of GLL points = " << quadrature.gll.count() << "\n\n";
+        << quadrature.to_string();
   });
 
   const auto mesh = specfem::io::read_2d_mesh(
