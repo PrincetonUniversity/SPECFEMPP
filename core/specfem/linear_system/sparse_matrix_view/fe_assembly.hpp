@@ -26,11 +26,14 @@ namespace linear_system {
  *
  * @tparam DimensionTag Spatial dimension; must be `dim3`
  * @tparam MediumTag Medium whose degrees of freedom are numbered
+ * @tparam Ordering How the degrees of freedom are numbered
  */
 template <specfem::element::dimension_tag DimensionTag,
-          specfem::element::medium_tag MediumTag>
-using FEMapping = Mapping<DimensionTag, MediumTag,
-                          specfem::linear_system::global_ordinal_type>;
+          specfem::element::medium_tag MediumTag,
+          DofOrdering Ordering = DofOrdering::by_point>
+using FEMapping =
+    Mapping<DimensionTag, MediumTag,
+            specfem::linear_system::global_ordinal_type, Ordering>;
 
 /**
  * @brief The Tpetra objects of a finite-element linear system: the dof maps

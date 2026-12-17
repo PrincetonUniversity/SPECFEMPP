@@ -4,6 +4,7 @@
 #include "specfem/datatype/element_index_range.hpp"
 #include "specfem/element.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/experimental/layout/layout.hpp"
 #include "specfem/linear_system/sparse_matrix_view/dof_set.hpp"
 #include "specfem/tags.hpp"
 #include <Kokkos_Core.hpp>
@@ -13,6 +14,39 @@
 #include <vector>
 
 namespace specfem {
+namespace linear_system {
+
+/// How the degrees of freedom of one medium are numbered.
+enum class DofOrdering {
+  by_point,    ///< components of a point are adjacent: point * ncomp + comp
+  by_component ///< one block per component: comp * npoints + point
+};
+
+} // namespace linear_system
+
+namespace linear_system_impl {
+
+/**
+ * @brief Dense `(point, component)` layout whose offsets are the dof ids.
+ *
+ * @tparam Ordering `by_point` is layout right, `by_component` layout left
+ * @tparam NumberOfComponents Number of field components per point
+ * @param number_of_points Number of mesh points
+ * @return Layout with `offset(make_tuple(point, component))` the dof id
+ */
+template <specfem::linear_system::DofOrdering Ordering, int NumberOfComponents>
+[[nodiscard]] constexpr auto dof_layout(const std::size_t number_of_points) {
+  const auto shape = specfem::experimental::layout::make_tuple(
+      number_of_points, specfem::experimental::layout::c<NumberOfComponents>);
+  if constexpr (Ordering == specfem::linear_system::DofOrdering::by_point) {
+    return specfem::experimental::layout::layout_right(shape);
+  } else {
+    return specfem::experimental::layout::layout_left(shape);
+  }
+}
+
+} // namespace linear_system_impl
+
 namespace linear_system {
 
 /**
@@ -25,20 +59,23 @@ namespace linear_system {
  * @ref DofSet), and the mesh points an absorbing boundary acts at
  * (@ref is_damping_point).
  *
- * The global dof id is the `Kokkos::layout_left` offset of `(iglob, icomp)`
- * over the extents `(nglob, ncomponents)`, which is exactly how SPECFEM++
- * stores a field, so a solver vector maps 1:1 onto field memory. One instance
- * describes one medium. Names no linear-algebra library type; the maps and
- * sparsity graphs built from it live in @ref FEAssembly.
+ * The global dof id is an offset of a dense `(point, component)` hierarchical
+ * layout, chosen at compile time by @ref DofOrdering: `by_point`, the default,
+ * is layout right and keeps the components of a mesh point adjacent;
+ * `by_component` is layout left, the order in which a field is stored.
+ * One instance describes one medium. Names no linear-algebra library type;
+ * the maps and sparsity graphs built from it live in @ref FEAssembly.
  *
  * @tparam DimensionTag Spatial dimension; must be `dim3`
  * @tparam MediumTag Medium whose degrees of freedom are numbered
  * @tparam GlobalOrdinal Integer type of the global dof ids (see
  *                       specfem::linear_system::FEMapping for the Tpetra
  *                       binding)
+ * @tparam Ordering How the degrees of freedom are numbered
  */
 template <specfem::element::dimension_tag DimensionTag,
-          specfem::element::medium_tag MediumTag, typename GlobalOrdinal>
+          specfem::element::medium_tag MediumTag, typename GlobalOrdinal,
+          DofOrdering Ordering = DofOrdering::by_point>
   requires(DimensionTag == specfem::element::dimension_tag::dim3)
 class Mapping {
 public:
@@ -50,6 +87,9 @@ public:
 
   constexpr static auto dimension_tag = DimensionTag;
   constexpr static auto medium_tag = MediumTag;
+
+  /// How the degrees of freedom are numbered
+  constexpr static auto ordering = Ordering;
 
   /// Field components per mesh point of the medium (3 for 3D elastic)
   constexpr static int ncomponents =
@@ -79,7 +119,9 @@ public:
                 .template get<specfem::tags::Tags<DimensionTag, MediumTag>>()
                 .begin_index()),
         mapping_(forward_field(assembly).h_index_mapping),
-        component_layout_(extents_type(nglob_, ncomponents)),
+        dof_layout_(
+            specfem::linear_system_impl::dof_layout<Ordering, ncomponents>(
+                static_cast<std::size_t>(nglob_))),
         damping_mask_(build_damping_mask(assembly)) {}
 
   /**
@@ -91,7 +133,8 @@ public:
    */
   inline global_ordinal_type operator()(const int iglob,
                                         const int icomp) const {
-    return static_cast<global_ordinal_type>(component_layout_(iglob, icomp));
+    return static_cast<global_ordinal_type>(dof_layout_.offset(
+        specfem::experimental::layout::make_tuple(iglob, icomp)));
   }
 
   /**
@@ -209,7 +252,7 @@ public:
 
   /// Total number of degrees of freedom: `ncomp * nglob`
   inline global_ordinal_type num_global_dofs() const {
-    return static_cast<global_ordinal_type>(ncomponents) * nglob_;
+    return static_cast<global_ordinal_type>(dof_layout_.envelope_size());
   }
 
 private:
@@ -218,12 +261,6 @@ private:
   using index_view_type =
       Kokkos::View<int ****, Kokkos::LayoutLeft,
                    Kokkos::DefaultExecutionSpace>::host_mirror_type;
-
-  /// Extents of the dof grid: `(nglob, ncomponents)`
-  using extents_type = Kokkos::dextents<std::size_t, 2>;
-
-  /// Layout that turns `(iglob, icomp)` into a global dof id
-  using component_layout_type = Kokkos::layout_left::mapping<extents_type>;
 
   /// Forward simulation field of `assembly`
   static const auto &forward_field(const AssemblyType &assembly) {
@@ -294,7 +331,9 @@ private:
   int dof_base_; ///< All-media base offset of this medium's points
 
   index_view_type mapping_; ///< (ispec, iz, iy, ix) -> all-media point index
-  component_layout_type component_layout_; ///< (iglob, icomp) -> global dof id
+  /// (iglob, icomp) -> dof id
+  decltype(specfem::linear_system_impl::dof_layout<Ordering, ncomponents>(
+      std::size_t{})) dof_layout_;
 
   // Declared after everything build_damping_mask reads, so that the
   // member-initializer list fills it from complete state.
