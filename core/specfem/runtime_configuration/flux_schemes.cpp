@@ -1,6 +1,8 @@
 #include "flux_schemes.hpp"
 #include "specfem/element_coupling.hpp"
+#include "specfem/quadrature.hpp"
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <yaml-cpp/exceptions.h>
 
@@ -77,15 +79,18 @@ specfem::runtime_configuration::flux_schemes::get_flux_scheme(
   config.set_flux_scheme_tag(flux_scheme_tag);
   config.set_interfacial_meshing_type(interfacial_meshing_type);
 
-  if (interfacial_quadrature != nullptr) {
+  // Without an explicit rule, use GLL with the mesh node count.
+  // TODO: replace with GL-(N-1) for interfacial_meshing_type::intersections,
+  // (GLL-N) for host
+  const int count = (interfacial_quadrature != nullptr)
+                        ? interfacial_quadrature->get_ngll()
+                        : ngll;
+  try {
     config.set_interfacial_quadrature(
-        interfacial_quadrature->instantiate().gll);
-  } else {
-    // default interfacial quadrature rule (GLL-N)
-    // TODO: replace with GL-(N-1) for interfacial_meshing_type::intersections,
-    // (GLL-N) for host
-    config.set_interfacial_quadrature(
-        specfem::quadrature::gll::gll(0.0, 0.0, ngll));
+        specfem::quadrature::make_gll<type_real>(count));
+  } catch (const std::out_of_range &error) {
+    throw std::out_of_range(std::string("nonconforming-coupling quadrature: ") +
+                            error.what());
   }
 
   return config;

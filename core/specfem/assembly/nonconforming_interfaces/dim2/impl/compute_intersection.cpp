@@ -12,7 +12,7 @@
 
 inline std::pair<
     specfem::point::global_coordinates<specfem::element::dimension_tag::dim2>,
-    specfem::point::global_coordinates<specfem::element::dimension_tag::dim2> >
+    specfem::point::global_coordinates<specfem::element::dimension_tag::dim2>>
 edge_extents(const Kokkos::View<specfem::point::global_coordinates<
                                     specfem::element::dimension_tag::dim2> *,
                                 Kokkos::HostSpace> &element_coordinates,
@@ -37,7 +37,7 @@ edge_extents(const Kokkos::View<specfem::point::global_coordinates<
   }
 }
 
-std::vector<std::pair<type_real, type_real> >
+std::vector<std::pair<type_real, type_real>>
 specfem::assembly::nonconforming_interfaces_impl::compute_intersection(
     const Kokkos::View<specfem::point::global_coordinates<
                            specfem::element::dimension_tag::dim2> *,
@@ -47,11 +47,12 @@ specfem::assembly::nonconforming_interfaces_impl::compute_intersection(
                        Kokkos::HostSpace> &element2,
     const specfem::mesh_entity::dim2::type &edge1,
     const specfem::mesh_entity::dim2::type &edge2,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &mortar_quadrature) {
+    const Kokkos::View<const type_real *, Kokkos::HostSpace>
+        &mortar_quadrature) {
   constexpr type_real eps = 1e-5;
   const int nquad = mortar_quadrature.extent(0);
 
-  std::vector<std::pair<type_real, type_real> > intersections(nquad);
+  std::vector<std::pair<type_real, type_real>> intersections(nquad);
 
   // endpoints of edge on either element (local coord = lo:-1,  hi:1)
   const auto [p1_lo, p1_hi] = edge_extents(element1, edge1);

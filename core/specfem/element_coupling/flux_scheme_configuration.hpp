@@ -2,8 +2,9 @@
 
 #include "specfem/constants.hpp"
 #include "specfem/element_coupling.hpp"
-#include "specfem/quadrature/quadrature.hpp"
+#include "specfem/quadrature/quadrature_rules.hpp"
 
+#include <optional>
 #include <vector>
 
 namespace specfem::element_coupling {
@@ -26,8 +27,7 @@ private:
   // ====== acoustic-elastic ======
   specfem::element_coupling::flux_scheme_tag flux_scheme_tag;
   specfem::element_coupling::interfacial_meshing_type interfacial_meshing_type;
-  specfem::quadrature::quadrature interfacial_quadrature;
-  bool was_quadrature_set;
+  std::optional<specfem::quadrature::GllRule<type_real>> interfacial_quadrature;
   // ==== end acoustic-elastic ====
 
   std::vector<type_real> scheme_parameters;
@@ -35,7 +35,6 @@ private:
 public:
   flux_scheme_configuration()
       : flux_scheme_tag(specfem::element_coupling::flux_scheme_tag::natural),
-        was_quadrature_set(false),
         interfacial_meshing_type(
             specfem::
                 element_coupling:: // this may differ from defaults in
@@ -63,29 +62,32 @@ public:
   }
 
   /**
-   * @brief Get the quadrature object corresponding to interfacial integration.
+   * @brief Get the rule for interfacial integration.
    *
-   * @return specfem::quadrature::quadrature the quadrature object for the
-   * interface.
+   * @return The rule, or an empty optional when none was set. Nonconforming
+   * setup then uses the mesh rule. Copies share the rule's host views.
    */
-  specfem::quadrature::quadrature get_interfacial_quadrature() const {
+  const std::optional<specfem::quadrature::GllRule<type_real>> &
+  get_interfacial_quadrature() const {
     return interfacial_quadrature;
   }
 
   /**
-   * @brief Returns whether or not the interfacial_quadrature object was set. If
-   * False, quadrature Views may not be initialized.
+   * @brief Report whether an interfacial rule was set.
    */
-  bool was_interfacial_quadrature_set() const { return was_quadrature_set; }
+  bool was_interfacial_quadrature_set() const {
+    return interfacial_quadrature.has_value();
+  }
 
   /**
-   * @brief Sets the quadrature object corresponding to interfacial integration.
+   * @brief Set the rule for interfacial integration.
    *
+   * @param rule Host GLL rule. Its nodes, weights, and derivatives are shared,
+   * not copied.
    */
   void set_interfacial_quadrature(
-      specfem::quadrature::quadrature interfacial_quadrature) {
-    this->interfacial_quadrature = interfacial_quadrature;
-    was_quadrature_set = true;
+      const specfem::quadrature::GllRule<type_real> &rule) {
+    interfacial_quadrature = rule;
   }
 
   /**

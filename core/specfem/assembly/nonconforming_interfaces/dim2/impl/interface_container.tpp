@@ -10,6 +10,8 @@
 #include "specfem/enums.hpp"
 #include "specfem/jacobian.hpp"
 #include "specfem/macros.hpp"
+#include "specfem/program/abort.hpp"
+#include <string>
 
 template <specfem::element_coupling::interface_tag InterfaceTag,
           specfem::element::boundary_tag BoundaryTag,
@@ -25,32 +27,34 @@ specfem::assembly::nonconforming_interfaces_impl::interface_container<
         const specfem::element_coupling::flux_scheme_configuration
             &flux_scheme_config) {
 
-  Kokkos::View<type_real *, Kokkos::HostSpace> interface_knots;
-  Kokkos::View<type_real *, Kokkos::HostSpace> interface_weights;
-  Kokkos::View<type_real **, Kokkos::HostSpace> interface_deriv;
+  Kokkos::View<const type_real *, Kokkos::HostSpace> interface_knots;
+  Kokkos::View<const type_real *, Kokkos::HostSpace> interface_weights;
+  Kokkos::View<const type_real **, Kokkos::HostSpace> interface_deriv;
 
-  if (flux_scheme_config.was_interfacial_quadrature_set()) {
-    const auto &interfacial_quadrature_rule =
-        flux_scheme_config.get_interfacial_quadrature();
-    interface_knots = interfacial_quadrature_rule.get_hxi();
-    interface_weights = interfacial_quadrature_rule.get_hw();
-    interface_deriv = interfacial_quadrature_rule.get_hhprime();
+  if (const auto &rule = flux_scheme_config.get_interfacial_quadrature()) {
+    interface_knots = rule->nodes();
+    interface_weights = rule->weights();
+    interface_deriv = rule->derivatives();
   } else {
     // if flux_scheme_config does not give a quadrature rule (e.g. default arg),
     // copy mesh quadrature
-    interface_knots =
-        Kokkos::View<type_real *, Kokkos::HostSpace>("interface_knots", ngllx);
-    interface_weights = Kokkos::View<type_real *, Kokkos::HostSpace>(
-        "interface_weights", ngllx);
-    interface_deriv = Kokkos::View<type_real **, Kokkos::HostSpace>(
-        "interface_deriv", ngllx, ngllx);
-    for (int i = 0; i < mesh.h_xi.extent(0); i++) {
-      interface_knots(i) = mesh.h_xi(i);
-      interface_weights(i) = mesh.h_weights(i);
-      for (int j = 0; j < mesh.h_xi.extent(0); j++) {
-        interface_deriv(i, j) = mesh.h_hprime(i, j);
+    const int ngll = mesh.h_xi.extent(0);
+    const Kokkos::View<type_real *, Kokkos::HostSpace> knots("interface_knots",
+                                                             ngll);
+    const Kokkos::View<type_real *, Kokkos::HostSpace> weights(
+        "interface_weights", ngll);
+    const Kokkos::View<type_real **, Kokkos::HostSpace> deriv("interface_deriv",
+                                                              ngll, ngll);
+    for (int i = 0; i < ngll; i++) {
+      knots(i) = mesh.h_xi(i);
+      weights(i) = mesh.h_weights(i);
+      for (int j = 0; j < ngll; j++) {
+        deriv(i, j) = mesh.h_hprime(i, j);
       }
     }
+    interface_knots = knots;
+    interface_weights = weights;
+    interface_deriv = deriv;
   }
 
   // TODO(nquad_intersection::runtime_vs_template): I forsee a bug where this
@@ -130,9 +134,17 @@ specfem::assembly::nonconforming_interfaces_impl::interface_container<
         Kokkos::subview(h_transfer_function, i, Kokkos::ALL, Kokkos::ALL);
     auto transfer_subview_other =
         Kokkos::subview(h_transfer_function_other, i, Kokkos::ALL, Kokkos::ALL);
-    specfem::assembly::nonconforming_interfaces_impl::set_transfer_functions(
-        icoorg, jcoorg, iedge_type, jedge_type, interface_knots, mesh.h_xi,
-        transfer_subview, transfer_subview_other);
+    // Intersection geometry is local to this rank. Abort every rank rather
+    // than throw, which would leave other ranks waiting in a collective.
+    specfem::program::abort_on_exception(
+        "Nonconforming interface between elements " + std::to_string(ispec) +
+            " and " + std::to_string(jspec),
+        [&] {
+          specfem::assembly::nonconforming_interfaces_impl::
+              set_transfer_functions(icoorg, jcoorg, iedge_type, jedge_type,
+                                     interface_knots, mesh.h_xi,
+                                     transfer_subview, transfer_subview_other);
+        });
     // compute normal on edge
     const int npoints = element.number_of_points_on_orientation(iedge_type);
 

@@ -28,7 +28,7 @@ namespace specfem::assembly::nonconforming_interfaces_impl {
  *      (element1_local_coord, element2_local_coord) corresponding to the mortar
  *      knot mortar_quadrature(i).
  */
-std::vector<std::pair<type_real, type_real> > compute_intersection(
+std::vector<std::pair<type_real, type_real>> compute_intersection(
     const Kokkos::View<specfem::point::global_coordinates<
                            specfem::element::dimension_tag::dim2> *,
                        Kokkos::HostSpace> &element1,
@@ -37,7 +37,8 @@ std::vector<std::pair<type_real, type_real> > compute_intersection(
                        Kokkos::HostSpace> &element2,
     const specfem::mesh_entity::dim2::type &edge1,
     const specfem::mesh_entity::dim2::type &edge2,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &mortar_quadrature);
+    const Kokkos::View<const type_real *, Kokkos::HostSpace>
+        &mortar_quadrature);
 
 /**
  * @brief Populates the transfer function for a given intersection.
@@ -65,8 +66,9 @@ void set_transfer_functions(
                        Kokkos::HostSpace> &element2,
     const specfem::mesh_entity::dim2::type &edge1,
     const specfem::mesh_entity::dim2::type &edge2,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &mortar_quadrature,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &element_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace> &mortar_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace>
+        &element_quadrature,
     TransferView1 &transfer_function1, TransferView2 &transfer_function2);
 
 /**
@@ -100,8 +102,9 @@ void set_transfer_functions(
                        Kokkos::HostSpace> &element2,
     const specfem::mesh_entity::dim2::type &edge1,
     const specfem::mesh_entity::dim2::type &edge2,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &mortar_quadrature,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &element_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace> &mortar_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace>
+        &element_quadrature,
     TransferView1 &transfer_function1, TransferView2 &transfer_function1_prime,
     TransferView3 &transfer_function2, TransferView4 &transfer_function2_prime);
 

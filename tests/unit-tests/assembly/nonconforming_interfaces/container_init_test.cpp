@@ -5,8 +5,12 @@
 #include "specfem/io.hpp"
 #include "specfem/point.hpp"
 #include "specfem/point/global_coordinates.hpp"
+#include "specfem/quadrature.hpp"
+#include "specfem/runtime_configuration/flux_schemes.hpp"
+#include <cmath>
 #include <gtest/gtest.h>
 #include <memory>
+#include <vector>
 
 template <typename TransferView, typename CoordView>
 specfem::point::global_coordinates<specfem::element::dimension_tag::dim2>
@@ -311,7 +315,7 @@ void test_nonconforming_container_transfers(
         ac_coord += nc_interface_acoustic_elastic.h_transfer_function(
                         iedge, imortar, ipoint) *
                     assembly.mesh.h_xi(ipoint);
-        ac_coord += nc_interface_elastic_acoustic.h_transfer_function(
+        el_coord += nc_interface_elastic_acoustic.h_transfer_function(
                         iedge, imortar, ipoint) *
                     assembly.mesh.h_xi(ipoint);
       }
@@ -368,5 +372,110 @@ TEST(NonconformingInterfaces, ContainerInitialization) {
       specfem::simulation::type::forward, false, nullptr);
 
   // consider adding more assemblies to this test
+  test_nonconforming_container_transfers(assembly);
+}
+
+namespace specfem::container_init_test_impl {
+static specfem::assembly::assembly<specfem::element::dimension_tag::dim2>
+build_assembly(const char *nonconforming_coupling);
+static void expect_intersection_rule(
+    const specfem::assembly::assembly<specfem::element::dimension_tag::dim2>
+        &assembly,
+    int count);
+} // namespace specfem::container_init_test_impl
+
+// Build the 3-element mesh assembly with the flux configuration that
+// production derives from the `nonconforming-coupling` YAML node.
+specfem::assembly::assembly<specfem::element::dimension_tag::dim2>
+specfem::container_init_test_impl::build_assembly(
+    const char *nonconforming_coupling) {
+  const int mesh_ngll = 5;
+  const auto mesh = specfem::io::read_2d_mesh(
+      "data/dim2/3_elem_nonconforming/database.bin",
+      specfem::enums::elastic_wave::psv,
+      specfem::enums::electromagnetic_wave::te, specfem::attenuation::Setup{});
+  const specfem::quadrature::QuadratureRules<type_real> rules{
+    specfem::quadrature::make_gll<type_real>(mesh_ngll)
+  };
+  const auto flux_scheme_config = specfem::runtime_configuration::flux_schemes(
+                                      YAML::Load(nonconforming_coupling))
+                                      .get_flux_scheme(mesh_ngll);
+
+  std::vector<std::shared_ptr<
+      specfem::sources::source<specfem::element::dimension_tag::dim2>>>
+      sources;
+  std::vector<std::shared_ptr<
+      specfem::receivers::receiver<specfem::element::dimension_tag::dim2>>>
+      receivers;
+  return specfem::assembly::assembly<specfem::element::dimension_tag::dim2>(
+      mesh, rules, sources, receivers, {}, 1.0, 0.0, 1, 1, 1,
+      specfem::simulation::type::forward, false, nullptr, flux_scheme_config);
+}
+
+// The intersection points must be the GLL rule with `count` nodes, mapped
+// onto each intersection. For a straight intersection, the mapped point
+// positions are an affine image of the rule's nodes, and each integration
+// factor is the rule's weight times the constant half length. The factor is
+// computed with the rule's derivatives, so it also checks them.
+void specfem::container_init_test_impl::expect_intersection_rule(
+    const specfem::assembly::assembly<specfem::element::dimension_tag::dim2>
+        &assembly,
+    const int count) {
+  const auto rule = specfem::quadrature::make_gll<type_real>(count);
+  const auto &container =
+      assembly.nonconforming_interfaces.get_interface_container<
+          specfem::element_coupling::interface_tag::acoustic_elastic,
+          specfem::element::boundary_tag::none,
+          specfem::element_connections::type::nonconforming,
+          specfem::element_coupling::flux_scheme_tag::natural>();
+  const auto &transfer = container.h_transfer_function;
+  const auto &factor = container.h_intersection_factor;
+  const auto &mesh_nodes = assembly.mesh.h_xi;
+  const int nedges = transfer.extent(0);
+  const int ngll = transfer.extent(2);
+  const type_real tolerance = 1e-4;
+
+  ASSERT_GT(nedges, 0);
+  ASSERT_EQ(transfer.extent(1), count);
+  ASSERT_EQ(factor.extent(1), count);
+
+  for (int iedge = 0; iedge < nedges; ++iedge) {
+    SCOPED_TRACE("intersection " + std::to_string(iedge));
+    std::vector<type_real> edge_coordinate(count, 0);
+    for (int iquad = 0; iquad < count; ++iquad) {
+      for (int ipoint = 0; ipoint < ngll; ++ipoint) {
+        edge_coordinate[iquad] +=
+            transfer(iedge, iquad, ipoint) * mesh_nodes(ipoint);
+      }
+    }
+    const type_real span = edge_coordinate[count - 1] - edge_coordinate[0];
+    ASSERT_GT(std::abs(span), tolerance);
+    const type_real half_length = factor(iedge, 0) / rule.weights()(0);
+    ASSERT_GT(half_length, 0);
+    for (int iquad = 0; iquad < count; ++iquad) {
+      EXPECT_NEAR((edge_coordinate[iquad] - edge_coordinate[0]) / span,
+                  (rule.nodes()(iquad) + 1) / 2, tolerance)
+          << "point " << iquad;
+      EXPECT_NEAR(factor(iedge, iquad) / rule.weights()(iquad) / half_length, 1,
+                  tolerance)
+          << "point " << iquad;
+    }
+  }
+}
+
+// The container accepts a coupling rule whose count differs from the mesh
+// node count. The dim2 program rejects that configuration because its coupling
+// kernels are compiled for the mesh node count.
+TEST(NonconformingInterfaces, ExplicitRuleReachesIntersections) {
+  const auto assembly = specfem::container_init_test_impl::build_assembly(
+      "{quadrature: {alpha: 0, beta: 0, ngll: 7}}");
+  specfem::container_init_test_impl::expect_intersection_rule(assembly, 7);
+  test_nonconforming_container_transfers(assembly);
+}
+
+TEST(NonconformingInterfaces, DefaultRuleUsesMeshNodeCount) {
+  const auto assembly = specfem::container_init_test_impl::build_assembly(
+      "{interfacial-mesh: intersections}");
+  specfem::container_init_test_impl::expect_intersection_rule(assembly, 5);
   test_nonconforming_container_transfers(assembly);
 }

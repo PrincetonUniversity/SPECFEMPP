@@ -1,12 +1,13 @@
 #pragma once
 
 #include "Kokkos_Core_fwd.hpp"
-#include "specfem/algorithms/locate_point/locate_point_impl.hpp"
 #include "compute_intersection.hpp"
+#include "specfem/algorithms/locate_point/locate_point_impl.hpp"
 #include "specfem/element.hpp"
-#include "specfem/mesh_entity.hpp"
 #include "specfem/jacobian/dim2/jacobian.hpp"
+#include "specfem/mesh_entity.hpp"
 #include "specfem/point/global_coordinates.hpp"
+#include "specfem/quadrature/basis.hpp"
 #include "specfem/setup.hpp"
 #include <sstream>
 #include <stdexcept>
@@ -14,16 +15,17 @@
 template <typename TransferView1, typename TransferView2,
           typename TransferView3, typename TransferView4>
 void specfem::assembly::nonconforming_interfaces_impl::set_transfer_functions(
-    const Kokkos::View<
-        specfem::point::global_coordinates<specfem::element::dimension_tag::dim2> *,
-        Kokkos::HostSpace> &element1,
-    const Kokkos::View<
-        specfem::point::global_coordinates<specfem::element::dimension_tag::dim2> *,
-        Kokkos::HostSpace> &element2,
+    const Kokkos::View<specfem::point::global_coordinates<
+                           specfem::element::dimension_tag::dim2> *,
+                       Kokkos::HostSpace> &element1,
+    const Kokkos::View<specfem::point::global_coordinates<
+                           specfem::element::dimension_tag::dim2> *,
+                       Kokkos::HostSpace> &element2,
     const specfem::mesh_entity::dim2::type &edge1,
     const specfem::mesh_entity::dim2::type &edge2,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &mortar_quadrature,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &element_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace> &mortar_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace>
+        &element_quadrature,
     TransferView1 &transfer_function1, TransferView2 &transfer_function1_prime,
     TransferView3 &transfer_function2,
     TransferView4 &transfer_function2_prime) {
@@ -79,21 +81,19 @@ void specfem::assembly::nonconforming_interfaces_impl::set_transfer_functions(
 
   for (int iquad = 0; iquad < nquad_mortar; iquad++) {
     {
-      const auto [hxi, hpxi] =
-          specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-              intersections[iquad].first, ngll, element_quadrature);
+      const auto basis = specfem::quadrature::evaluate_basis(
+          element_quadrature, intersections[iquad].first);
       for (int igll = 0; igll < ngll; igll++) {
-        transfer_function1(iquad, igll) = hxi(igll);
-        transfer_function1_prime(iquad, igll) = hpxi(igll);
+        transfer_function1(iquad, igll) = basis.values(igll);
+        transfer_function1_prime(iquad, igll) = basis.derivatives(igll);
       }
     }
     {
-      const auto [hxi, hpxi] =
-          specfem::quadrature::gll::Lagrange::compute_lagrange_interpolants(
-              intersections[iquad].second, ngll, element_quadrature);
+      const auto basis = specfem::quadrature::evaluate_basis(
+          element_quadrature, intersections[iquad].second);
       for (int igll = 0; igll < ngll; igll++) {
-        transfer_function2(iquad, igll) = hxi(igll);
-        transfer_function2_prime(iquad, igll) = hpxi(igll);
+        transfer_function2(iquad, igll) = basis.values(igll);
+        transfer_function2_prime(iquad, igll) = basis.derivatives(igll);
       }
     }
   }
@@ -101,16 +101,17 @@ void specfem::assembly::nonconforming_interfaces_impl::set_transfer_functions(
 
 template <typename TransferView1, typename TransferView2>
 void specfem::assembly::nonconforming_interfaces_impl::set_transfer_functions(
-    const Kokkos::View<
-        specfem::point::global_coordinates<specfem::element::dimension_tag::dim2> *,
-        Kokkos::HostSpace> &element1,
-    const Kokkos::View<
-        specfem::point::global_coordinates<specfem::element::dimension_tag::dim2> *,
-        Kokkos::HostSpace> &element2,
+    const Kokkos::View<specfem::point::global_coordinates<
+                           specfem::element::dimension_tag::dim2> *,
+                       Kokkos::HostSpace> &element1,
+    const Kokkos::View<specfem::point::global_coordinates<
+                           specfem::element::dimension_tag::dim2> *,
+                       Kokkos::HostSpace> &element2,
     const specfem::mesh_entity::dim2::type &edge1,
     const specfem::mesh_entity::dim2::type &edge2,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &mortar_quadrature,
-    const Kokkos::View<type_real *, Kokkos::HostSpace> &element_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace> &mortar_quadrature,
+    const Kokkos::View<const type_real *, Kokkos::HostSpace>
+        &element_quadrature,
     TransferView1 &transfer_function1, TransferView2 &transfer_function2) {
   const auto nquad_mortar = mortar_quadrature.extent(0);
   const auto ngll = element_quadrature.extent(0);

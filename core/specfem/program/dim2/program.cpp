@@ -12,6 +12,8 @@
 #include "specfem/source.hpp"
 #include "specfem/timescheme.hpp"
 #include <algorithm>
+#include <stdexcept>
+#include <string>
 
 namespace specfem::program {
 
@@ -48,6 +50,18 @@ void program_2d(
         << "    beta = 0\n"
         << "    Number of GLL points = " << quadrature.gll.count() << "\n\n";
   });
+
+  const auto flux_scheme_config = setup.get_flux_scheme_configuration();
+  // The dim2 coupling kernels are compiled with the mesh node count as the
+  // number of intersection points and ignore the stored extent.
+  if (const auto &rule = flux_scheme_config.get_interfacial_quadrature();
+      rule && rule->count() != quadrature.gll.count()) {
+    throw std::runtime_error(
+        "Nonconforming coupling quadrature has " +
+        std::to_string(rule->count()) + " points, but the mesh has " +
+        std::to_string(quadrature.gll.count()) +
+        ". Dim2 coupling kernels support only the mesh node count.");
+  }
 
   const auto mesh = specfem::io::read_2d_mesh(
       database_filename, setup.get_elastic_wave_type(),
@@ -100,8 +114,7 @@ void program_2d(
       mesh, quadrature, sources, receivers, setup.get_seismogram_types(),
       setup.get_t0(), dt, nsteps, max_seismogram_time_step,
       nstep_between_samples, simulation_type, setup.allocate_boundary_values(),
-      setup.instantiate_property_reader(),
-      setup.get_flux_scheme_configuration());
+      setup.instantiate_property_reader(), flux_scheme_config);
 
   // assembly.print() always called (not wrapped in lambda function)
   // because it requires collective communication

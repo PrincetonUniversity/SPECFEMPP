@@ -377,20 +377,13 @@ specfem_add_test(nonconforming_tests
             gtest_main
 )
 
-# NO_CTEST: built but not run, which is the state this target has always been in --
-# it was missing from the old hand-maintained SERIAL_TEST_TARGETS list. It cannot be
-# registered as-is: it links assembly/runner.cpp for main(), which also instantiates
-# the Assembly3DTest suite whose TEST_P bodies live in assembly/dim3/ and are linked
-# only into assembly_tests. That leaves the suite instantiated with no tests, which
-# GoogleTest reports as a failing test. Fixing that needs its own runner -- out of
-# scope here; drop NO_CTEST once it has one.
 specfem_add_test(nonconforming_assembly_tests
-  NO_CTEST
-  SOURCES   assembly/runner.cpp
+  SOURCES   assembly/nonconforming_interfaces/runner.cpp
             assembly/nonconforming_interfaces/container_init_test.cpp
   LIBRARIES specfem::io
             specfem::mesh
             specfem::assembly
+            specfem::runtime_configuration
             specfem::quadrature
             specfem_environment
             yaml-cpp
@@ -1059,6 +1052,14 @@ specfem_add_test(damping_assembler_tests
 specfem_add_test(mesh_quadrature_configuration_tests
   SOURCES   runtime_configuration/runner.cpp
             runtime_configuration/quadrature_tests.cpp
+  LIBRARIES specfem::runtime_configuration
+            specfem_environment
+            gtest_main
+)
+
+specfem_add_test(flux_scheme_configuration_tests
+  SOURCES   runtime_configuration/runner.cpp
+            runtime_configuration/flux_schemes_tests.cpp
   LIBRARIES specfem::runtime_configuration
             specfem_environment
             gtest_main
