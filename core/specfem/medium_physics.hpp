@@ -12,6 +12,8 @@
  * - `compute_wavefield()`: Wavefield from intrinsic fields
  * - `compute_source_contribution()`: Source terms
  * - `compute_frechet_derivatives()`: Sensitivity kernels
+ * - `compute_gravity_stress()`, `compute_gravity_force()`: gravity stress
+ *   and body force (3D Globe Cowling approximation)
  * - `constitutive_tensor()`: Fourth-order constitutive tensor entries \f$
  * C_{akbl} \f$ from point properties
  * management
@@ -24,6 +26,7 @@ namespace specfem::medium_physics {}
 #include "medium_physics/compute_coupling.hpp"
 #include "medium_physics/compute_damping_force.hpp"
 #include "medium_physics/compute_frechet_derivatives.hpp"
+#include "medium_physics/compute_gravity.hpp"
 #include "medium_physics/compute_source_contribution.hpp"
 #include "medium_physics/compute_strain.hpp"
 #include "medium_physics/compute_stress.hpp"

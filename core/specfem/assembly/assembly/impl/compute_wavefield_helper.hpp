@@ -80,6 +80,16 @@ public:
   };
 
   void operator()(const specfem::enums::wavefield wavefield_type) {
+    // Gravity changes the acoustic displacement and pressure output.
+    if (specfem::assembly::launch_cowling_variant<Tags>(
+            assembly.element_types, [&]<typename GravityTags>() {
+              ComputeWavefieldHelper<GravityTags, NGLL> helper(
+                  assembly, wavefield_on_entire_grid);
+              helper(wavefield_type);
+            })) {
+      return;
+    }
+
     const auto buffer = assembly.fields.buffer;
 
     // Get the element grid (ngllx, nglly, ngllz)
@@ -94,7 +104,8 @@ public:
       return;
     }
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
     constexpr int nthreads = 32;
     constexpr int lane_size = 1;
     constexpr int chunk_size =
@@ -175,8 +186,8 @@ public:
           }();
 
           // Call the compute_wavefield function
-          using PointTags = specfem::tags::Tags<dimension_tag, medium_tag,
-                                                property_tag, using_simd>;
+          using PointTags =
+              specfem::tags::wavefield_point_tags<Tags, using_simd>;
           specfem::medium_physics::compute_wavefield<PointTags>(
               chunk_index, assembly, lagrange_derivative, displacement,
               velocity, acceleration, wavefield_type, wavefield);

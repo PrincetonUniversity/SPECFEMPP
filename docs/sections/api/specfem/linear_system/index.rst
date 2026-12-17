@@ -21,6 +21,10 @@ because :math:`K` is the operator at zero velocity, where the Stacey dashpot
 contributes nothing; callers opting in must assemble the damping matrix
 separately.
 
+Both boundary scopes require gravity to be disabled because the assembled
+stiffness omits gravity terms. Constructing the element stiffness kernel
+directly enforces the same restriction.
+
 When SPECFEM++ is built with Trilinos (``SPECFEM_ENABLE_TRILINOS=ON``), the
 module additionally provides ``DofMap`` -- the per-medium mapping from
 SPECFEM++ ``(iglob, icomp)`` degrees of freedom to solver global ids, with

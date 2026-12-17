@@ -19,11 +19,13 @@ namespace specfem::compute::impl {
  * @brief Compute stiffness interaction for a single element-tag combination.
  *
  * Dispatches the appropriate stiffness kernel (gather or scatter) for all
- * elements matching the compile-time tag combination in Tags.
+ * elements matching the compile-time tag combination in Tags. Gravity is an
+ * element tag, so a combination whose gravity tag no element carries has an
+ * empty element range and is skipped.
  *
  * @tparam NGLL Number of GLL points per element edge
  * @tparam Tags Compile-time tags (dimension, medium, property, attenuation,
- *              boundary, wavefield, mpi, and gravity)
+ *              boundary, gravity, wavefield, and mpi)
  * @param assembly The assembly object containing the mesh
  * @param istep Current time step
  * @return Number of elements processed
@@ -39,10 +41,11 @@ int compute_stiffness_interaction_core(
   constexpr auto attenuation_tag = Tags::attenuation_tag;
   constexpr auto dimension_tag = Tags::dimension_tag;
   constexpr auto mpi_tag = Tags::mpi_tag;
+  constexpr auto gravity_tag = Tags::gravity_tag;
 
   const auto elements = assembly.element_types.get_elements_on_device(
       medium_tag, property_tag, attenuation_tag, boundary_tag, mpi_tag,
-      Tags::gravity_tag);
+      gravity_tag);
 
   const int nelements = elements.extent(0);
 

@@ -110,8 +110,9 @@ public:
   /**
    * @brief Bind the kernel to an assembly.
    *
-   * Throws `std::runtime_error` if the mesh grid does not match `NGLL`. No
-   * workspace is allocated: the graph lives in team scratch.
+   * Throws `std::runtime_error` if the mesh grid does not match `NGLL` or if
+   * gravity is enabled: the element stiffness omits gravity terms. No workspace
+   * is allocated: the graph lives in team scratch.
    *
    * @param assembly Assembled mesh, jacobian matrix, and material properties;
    *        borrowed, must outlive the kernel

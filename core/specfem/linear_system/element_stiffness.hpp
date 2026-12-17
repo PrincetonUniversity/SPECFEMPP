@@ -56,15 +56,15 @@ enum class StiffnessScope { natural_boundaries, with_stacey };
  * @brief Verify that every element of `Tags::medium_tag` is within the scope
  * supported by the element stiffness kernel.
  *
- * Throws `std::runtime_error` naming the offending element and tag unless all
- * elements of the medium match `Tags::property_tag`, have
- * `attenuation_tag::none`, a boundary tag admitted by `scope` (see
- * @ref StiffnessScope), and the mesh uses NGLL = 5 (the only 3D
- * instantiation).
+ * Both boundary scopes require NGLL = 5 (the only 3D instantiation) and
+ * gravity disabled: the element stiffness omits gravity terms. Violating
+ * either requirement throws `std::runtime_error`.
  *
- * The check is per-medium: a mixed mesh passes as long as the elements of
- * `Tags::medium_tag` conform. Restrictions on the mesh as a whole (e.g.
- * single-medium, deferring fluid-solid coupling) belong to the caller.
+ * Tag checks apply only to elements of `Tags::medium_tag`. Each must match
+ * `Tags::property_tag`, have `attenuation_tag::none`, and have a boundary tag
+ * admitted by `scope` (see @ref StiffnessScope). A mismatch throws
+ * `std::runtime_error` naming the offending element and tag. Requiring a
+ * single-medium mesh is the caller's responsibility.
  *
  * @tparam Tags Compile-time tags (dimension, medium, property, attenuation);
  *              dimension must be `dim3`
@@ -89,7 +89,8 @@ void validate_stiffness_scope(
  * per element, no workspace. \f$ K_e \f$ is the element operator
  * (gradient \f$\rightarrow\f$ stress \f$\rightarrow\f$ divergence) at
  * velocity \f$ \equiv 0 \f$ (pure \f$ K \f$), without mass-matrix division
- * and without boundary terms.
+ * and without boundary terms. Gravity must be disabled because this operator
+ * omits gravity terms.
  *
  * Requires SPECFEM++ built with `SPECFEM_ENABLE_TENSOROPS`; otherwise the
  * call throws `std::runtime_error` (the code base still compiles).
@@ -169,8 +170,8 @@ using ElementStiffnessKernel =
  * runs here rather than per batch (e.g. in
  * `StiffnessAssembler::fill_matrix`).
  *
- * Throws `std::runtime_error` for grids other than NGLL = 5 (the only 3D
- * instantiation), and when SPECFEM++ is built without
+ * Throws `std::runtime_error` if gravity is enabled, if the grid is not
+ * NGLL = 5 (the only 3D instantiation), or if SPECFEM++ is built without
  * `SPECFEM_ENABLE_TENSOROPS`.
  *
  * @tparam Tags Compile-time tags (dimension, medium, property, attenuation);

@@ -25,6 +25,14 @@ void specfem::compute::impl::compute_seismograms(
   constexpr auto wavefield_simulation_field = Tags::wavefield_tag;
   constexpr int ngll = NGLL;
 
+  // Gravity changes the acoustic displacement and pressure output.
+  if (specfem::assembly::launch_cowling_variant<Tags>(
+          assembly.element_types, [&]<typename GravityTags>() {
+            compute_seismograms<NGLL, GravityTags>(assembly, isig_step);
+          })) {
+    return;
+  }
+
   const auto [elements, receiver_indices] =
       assembly.receivers.get_indices_on_device(medium_tag, property_tag);
 
@@ -152,8 +160,7 @@ void specfem::compute::impl::compute_seismograms(
           team.team_barrier();
 
           using PointTags =
-              specfem::tags::Tags<dimension_tag, medium_tag, property_tag,
-                                  using_simd>;
+              specfem::tags::wavefield_point_tags<Tags, using_simd>;
           specfem::medium_physics::compute_wavefield<PointTags>(
               chunk_index, assembly, lagrange_derivative, displacement, velocity,
               acceleration, wavefield_type, wavefield);
