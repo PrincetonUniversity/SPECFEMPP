@@ -74,7 +74,8 @@ struct VectorPointViewType
     constexpr int N = VectorPointViewType::components;
     value_type result{ 0.0 };
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
 #pragma unroll
 #endif
     for (int i = 0; i < N; ++i) {
@@ -92,7 +93,8 @@ struct VectorPointViewType
   operator*=(const value_type &other) {
     constexpr int N = VectorPointViewType::components;
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
 #pragma unroll
 #endif
     for (int i = 0; i < N; ++i) {
@@ -168,13 +170,15 @@ struct TensorPointViewType
   operator*(const TensorPointViewType<T, Dimensions, K, UseSIMD> &other) const {
     TensorPointViewType<T, Components, K, UseSIMD> result;
 
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
 #pragma unroll
 #endif
     for (int i = 0; i < Components; ++i) {
       for (int k = 0; k < K; ++k) {
         value_type sum{ 0.0 };
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
 #pragma unroll
 #endif
         for (int j = 0; j < Dimensions; ++j) {
@@ -188,7 +192,8 @@ struct TensorPointViewType
 
   KOKKOS_FORCEINLINE_FUNCTION constexpr auto &
   operator*=(const value_type &scalar) {
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
 #pragma unroll
 #endif
     for (int i = 0; i < Components; ++i)
@@ -206,7 +211,8 @@ struct TensorPointViewType
 
   KOKKOS_FORCEINLINE_FUNCTION constexpr auto &
   operator/=(const value_type &scalar) {
-#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
+#if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) ||               \
+    defined(KOKKOS_ENABLE_SYCL)
 #pragma unroll
 #endif
     for (int i = 0; i < Components; ++i)
@@ -222,6 +228,62 @@ struct TensorPointViewType
     return result;
   }
 };
+
+/**
+ * @brief Trace of a square point tensor.
+ *
+ * @tparam T Scalar type
+ * @tparam N Number of rows and columns
+ * @tparam UseSIMD Whether the tensor holds SIMD values
+ * @param tensor Square tensor \f$ A \f$
+ * @return \f$ \sum_i A_{ii} \f$
+ */
+template <typename T, int N, bool UseSIMD>
+KOKKOS_INLINE_FUNCTION
+    typename TensorPointViewType<T, N, N, UseSIMD>::value_type
+    trace(const TensorPointViewType<T, N, N, UseSIMD> &tensor) {
+  auto result = tensor(0, 0);
+  for (int i = 1; i < N; ++i) {
+    result += tensor(i, i);
+  }
+  return result;
+}
+
+/**
+ * @brief Double contraction of the symmetric parts of two square point
+ * tensors.
+ *
+ * With \f$ A^s = \frac{1}{2}(A + A^T) \f$, returns
+ * \f$ A^s : B^s = \sum_{ij} A^s_{ij} B^s_{ij} \f$. For two displacement
+ * gradients this is the strain contraction
+ * \f$ \varepsilon^A : \varepsilon^B \f$. Each off-diagonal pair is visited
+ * once.
+ *
+ * @tparam T Scalar type
+ * @tparam N Number of rows and columns
+ * @tparam UseSIMD Whether the tensors hold SIMD values
+ * @param first Square tensor \f$ A \f$
+ * @param second Square tensor \f$ B \f$
+ * @return \f$ A^s : B^s \f$
+ */
+template <typename T, int N, bool UseSIMD>
+KOKKOS_INLINE_FUNCTION
+    typename TensorPointViewType<T, N, N, UseSIMD>::value_type
+    symmetric_contraction(const TensorPointViewType<T, N, N, UseSIMD> &first,
+                          const TensorPointViewType<T, N, N, UseSIMD> &second) {
+  auto result = first(0, 0) * second(0, 0);
+  for (int i = 1; i < N; ++i) {
+    result += first(i, i) * second(i, i);
+  }
+  for (int i = 0; i < N; ++i) {
+    for (int j = i + 1; j < N; ++j) {
+      // 2 A^s_ij B^s_ij = (A_ij + A_ji) (B_ij + B_ji) / 2
+      result += static_cast<T>(0.5) * (first(i, j) + first(j, i)) *
+                (second(i, j) + second(j, i));
+    }
+  }
+  return result;
+}
 
 // Point views are bit-copied by Kokkos (as `View` elements and as reduction
 // scalars), so they must stay relocatable in both the scalar and the SIMD

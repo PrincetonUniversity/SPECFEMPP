@@ -11,6 +11,23 @@
 
 namespace specfem::medium_physics::impl {
 
+/**
+ * @brief Fluid pressure on the solid.
+ *
+ * Forward and backward fields (acceleration of the potential): the solid
+ * boundary term
+ * \f[ \int_\Gamma \ddot{\chi}\, \hat{n} \cdot \mathbf{w}\, d\Gamma, \f]
+ * evaluated as \f$ a_i = \omega\, \hat{n}_i\, \ddot{\chi} \f$
+ * (Komatitsch and Tromp 2002; Luo et al. 2013, eqs. A-4, A-5).
+ *
+ * Adjoint field of a kernel run (potential): the term
+ * \f[ -\int_\Gamma \chi^\dagger\, \hat{n} \cdot \mathbf{w}\, d\Gamma, \f]
+ * evaluated as \f$ a_i = -\omega\, \hat{n}_i\, \chi^\dagger \f$ (Luo,
+ * Tromp, Denel and Calandra 2013, Geophysics 78(4), eq. A-23).
+ *
+ * Here \f$ \hat{n} \f$ is the outward normal of the solid (self) element
+ * and \f$ \omega \f$ the face factor.
+ */
 template <typename CoupledInterfaceType, typename CoupledFieldType,
           typename SelfFieldType>
 KOKKOS_INLINE_FUNCTION void compute_coupling(
@@ -26,19 +43,34 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
     const CoupledInterfaceType &interface_data,
     const CoupledFieldType &coupled_field, SelfFieldType &self_field) {
 
+  static_assert(
+      specfem::data_access::is_displacement<CoupledFieldType>::value ||
+          specfem::data_access::is_acceleration<CoupledFieldType>::value,
+      "CoupledFieldType must be a displacement or an acceleration type");
   static_assert(specfem::data_access::is_acceleration<SelfFieldType>::value,
                 "SelfFieldType must be an acceleration type");
-  static_assert(specfem::data_access::is_acceleration<CoupledFieldType>::value,
-                "CoupledFieldType must be an acceleration type");
 
-  self_field(0) = interface_data.face_factor * interface_data.face_normal(0) *
-                  coupled_field(0);
-  self_field(1) = interface_data.face_factor * interface_data.face_normal(1) *
-                  coupled_field(0);
-  self_field(2) = interface_data.face_factor * interface_data.face_normal(2) *
-                  coupled_field(0);
+  if constexpr (specfem::data_access::is_displacement<
+                    CoupledFieldType>::value) {
+    self_field(0) = -interface_data.face_factor *
+                    interface_data.face_normal(0) * coupled_field(0);
+    self_field(1) = -interface_data.face_factor *
+                    interface_data.face_normal(1) * coupled_field(0);
+    self_field(2) = -interface_data.face_factor *
+                    interface_data.face_normal(2) * coupled_field(0);
+  } else {
+    self_field(0) = interface_data.face_factor * interface_data.face_normal(0) *
+                    coupled_field(0);
+    self_field(1) = interface_data.face_factor * interface_data.face_normal(1) *
+                    coupled_field(0);
+    self_field(2) = interface_data.face_factor * interface_data.face_normal(2) *
+                    coupled_field(0);
+  }
 }
 
+/**
+ * @brief Fluid pressure on the solid, interpolated to the self point.
+ */
 template <typename IndexType, typename CoupledInterfaceType,
           typename CoupledFieldType, typename IntersectionFieldViewType>
 KOKKOS_INLINE_FUNCTION void compute_coupling(
@@ -55,8 +87,10 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
     const CoupledFieldType &coupled_field,
     IntersectionFieldViewType &intersection_field) {
 
-  static_assert(specfem::data_access::is_acceleration<CoupledFieldType>::value,
-                "CoupledFieldType must be a acceleration type");
+  static_assert(
+      specfem::data_access::is_displacement<CoupledFieldType>::value ||
+          specfem::data_access::is_acceleration<CoupledFieldType>::value,
+      "CoupledFieldType must be a displacement or an acceleration type");
 
   specfem::datatype::VectorPointViewType<
       type_real, CoupledFieldType::components, CoupledFieldType::using_simd>
@@ -64,11 +98,28 @@ KOKKOS_INLINE_FUNCTION void compute_coupling(
 
   specfem::algorithms::transfer_interpolate(point_index, interface_data,
                                             coupled_field, self_mapped_field);
-  intersection_field(0) = interface_data.face_factor *
-                          interface_data.face_normal(0) * self_mapped_field(0);
-  intersection_field(1) = interface_data.face_factor *
-                          interface_data.face_normal(1) * self_mapped_field(0);
-  intersection_field(2) = interface_data.face_factor *
-                          interface_data.face_normal(2) * self_mapped_field(0);
+  if constexpr (specfem::data_access::is_displacement<
+                    CoupledFieldType>::value) {
+    intersection_field(0) = -interface_data.face_factor *
+                            interface_data.face_normal(0) *
+                            self_mapped_field(0);
+    intersection_field(1) = -interface_data.face_factor *
+                            interface_data.face_normal(1) *
+                            self_mapped_field(0);
+    intersection_field(2) = -interface_data.face_factor *
+                            interface_data.face_normal(2) *
+                            self_mapped_field(0);
+  } else {
+    intersection_field(0) = interface_data.face_factor *
+                            interface_data.face_normal(0) *
+                            self_mapped_field(0);
+    intersection_field(1) = interface_data.face_factor *
+                            interface_data.face_normal(1) *
+                            self_mapped_field(0);
+    intersection_field(2) = interface_data.face_factor *
+                            interface_data.face_normal(2) *
+                            self_mapped_field(0);
+  }
 }
+
 } // namespace specfem::medium_physics::impl

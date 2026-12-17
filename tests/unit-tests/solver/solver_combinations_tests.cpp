@@ -70,18 +70,22 @@ TEST(SolverCombinations, MediumGroups_AdjointOrderAndContents) {
   constexpr auto adjoint = specfem::simulation::field_type::adjoint;
   EXPECT_EQ(specfem::test::solver_combinations_impl::visited_groups<adjoint>(),
             (std::vector<std::vector<specfem::element::medium_tag>>{
+                { specfem::element::medium_tag::poroelastic },
+                { specfem::element::medium_tag::elastic,
+                  specfem::element::medium_tag::elastic_psv,
+                  specfem::element::medium_tag::elastic_sh },
+                { specfem::element::medium_tag::acoustic } }));
+}
+
+TEST(SolverCombinations, MediumGroups_BackwardOrderAndContents) {
+  constexpr auto backward = specfem::simulation::field_type::backward;
+  EXPECT_EQ(specfem::test::solver_combinations_impl::visited_groups<backward>(),
+            (std::vector<std::vector<specfem::element::medium_tag>>{
                 { specfem::element::medium_tag::acoustic },
                 { specfem::element::medium_tag::elastic,
                   specfem::element::medium_tag::elastic_psv,
                   specfem::element::medium_tag::elastic_sh },
                 { specfem::element::medium_tag::poroelastic } }));
-}
-
-TEST(SolverCombinations, MediumGroups_BackwardMatchesAdjoint) {
-  constexpr auto adjoint = specfem::simulation::field_type::adjoint;
-  constexpr auto backward = specfem::simulation::field_type::backward;
-  EXPECT_EQ(specfem::test::solver_combinations_impl::visited_groups<backward>(),
-            specfem::test::solver_combinations_impl::visited_groups<adjoint>());
 }
 
 TEST(SolverCombinations, MediumGroups_NoMediumInTwoGroups) {
@@ -122,10 +126,10 @@ TEST(SolverCombinations, ForEachMedium_Dim2Adjoint) {
                 specfem::element::dimension_tag::dim2,
                 specfem::simulation::field_type::adjoint>()),
             (std::vector<specfem::element::medium_tag>{
-                specfem::element::medium_tag::acoustic,
+                specfem::element::medium_tag::poroelastic,
                 specfem::element::medium_tag::elastic_psv,
                 specfem::element::medium_tag::elastic_sh,
-                specfem::element::medium_tag::poroelastic }));
+                specfem::element::medium_tag::acoustic }));
 }
 
 TEST(SolverCombinations, ForEachMedium_Dim3Adjoint) {
@@ -133,21 +137,26 @@ TEST(SolverCombinations, ForEachMedium_Dim3Adjoint) {
                 specfem::element::dimension_tag::dim3,
                 specfem::simulation::field_type::adjoint>()),
             (std::vector<specfem::element::medium_tag>{
-                specfem::element::medium_tag::acoustic,
-                specfem::element::medium_tag::elastic }));
+                specfem::element::medium_tag::elastic,
+                specfem::element::medium_tag::acoustic }));
 }
 
-TEST(SolverCombinations, ForEachMedium_BackwardMatchesAdjoint) {
+TEST(SolverCombinations, ForEachMedium_Dim2Backward) {
   EXPECT_EQ((specfem::test::solver_combinations_impl::visited_media<
                 specfem::element::dimension_tag::dim2,
                 specfem::simulation::field_type::backward>()),
-            (specfem::test::solver_combinations_impl::visited_media<
-                specfem::element::dimension_tag::dim2,
-                specfem::simulation::field_type::adjoint>()));
+            (std::vector<specfem::element::medium_tag>{
+                specfem::element::medium_tag::acoustic,
+                specfem::element::medium_tag::elastic_psv,
+                specfem::element::medium_tag::elastic_sh,
+                specfem::element::medium_tag::poroelastic }));
+}
+
+TEST(SolverCombinations, ForEachMedium_Dim3Backward) {
   EXPECT_EQ((specfem::test::solver_combinations_impl::visited_media<
                 specfem::element::dimension_tag::dim3,
                 specfem::simulation::field_type::backward>()),
-            (specfem::test::solver_combinations_impl::visited_media<
-                specfem::element::dimension_tag::dim3,
-                specfem::simulation::field_type::adjoint>()));
+            (std::vector<specfem::element::medium_tag>{
+                specfem::element::medium_tag::acoustic,
+                specfem::element::medium_tag::elastic }));
 }

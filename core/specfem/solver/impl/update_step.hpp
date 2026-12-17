@@ -103,12 +103,19 @@ int apply_corrector_phase(specfem::time_scheme::time_scheme &time_scheme,
  * all media.
  *
  * Media are updated group by group in the order of
- * `specfem::solver::medium_groups`. The backward reconstruction uses the
- * forward order too: the acoustic update reads only displacements, which the
- * predictor has already restored, while the elastic coupling term reads the
- * acoustic acceleration, which the predictor zeroes. Only this order
- * reproduces the forward accelerations, so the reconstruction inverts the
- * forward step.
+ * `specfem::solver::medium_groups`.
+ *
+ * The adjoint wavefield updates the solid media before the fluid, the reverse
+ * of the forward step. The adjoint coupling terms read the adjoint potential
+ * on the solid side, which the predictor has already finalised, and the solid
+ * adjoint acceleration on the fluid side, which the predictor zeroes and only
+ * the solid update restores.
+ *
+ * The backward reconstruction uses the forward order: the acoustic update
+ * reads only displacements, which the predictor has already restored, while
+ * the elastic coupling term reads the acoustic acceleration, which the
+ * predictor zeroes. Only this order reproduces the forward accelerations, so
+ * the reconstruction inverts the forward step.
  *
  * @tparam NGLL Number of GLL points per element edge
  * @tparam FieldType Wavefield being stepped

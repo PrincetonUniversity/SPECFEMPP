@@ -6,6 +6,7 @@ ADJ_SEISMOGRAM_BIN = "@CMAKE_BINARY_DIR@/bin/xadj_seismogram"
 rule all:
     input:
         kernels="@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/Kernels.png",
+        kernels_old_formulation="@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/Kernels_OLD_FORMULATION.png",
 
 
 rule generate_mesh:
@@ -98,14 +99,16 @@ rule plot_kernels:
         plot_script="@CURRENT_BENCHMARK_BUILD_DIR@/plot.py",
     output:
         plot="@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/Kernels.png",
+        plot_old_formulation="@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/Kernels_OLD_FORMULATION.png",
     run:
-        from plot import plot_kernels
+        from plot import plot_kernels, plot_old_formulation
 
         # Set matplotlib gui off
         import matplotlib
         matplotlib.use("Agg")
 
         plot_kernels(input.kernels, output.plot)
+        plot_old_formulation(input.kernels, output.plot_old_formulation)
 
 
 rule clean:

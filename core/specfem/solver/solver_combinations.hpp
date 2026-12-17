@@ -12,8 +12,9 @@ namespace specfem::solver {
  * @brief Media stepped for one wavefield, grouped in update order.
  *
  * A group is updated and corrected before the next one starts, because the
- * elastic coupling term reads the acoustic acceleration and the poroelastic
- * one the elastic acceleration.
+ * coupling terms of a group read the acceleration of the group before it. The
+ * forward and backward wavefields go from fluid to solid, the adjoint
+ * wavefield from solid to fluid (see solver/impl/update_step.hpp).
  *
  * @tparam FieldType Wavefield being stepped
  */
@@ -26,15 +27,15 @@ inline constexpr auto medium_groups = std::make_tuple(
 // The combined solvers do not support elastic_psv_t and elastic_spin.
 template <>
 inline constexpr auto medium_groups<specfem::simulation::field_type::adjoint> =
+    std::make_tuple(MEDIUM_SET(poroelastic),
+                    MEDIUM_SET(elastic, elastic_psv, elastic_sh),
+                    MEDIUM_SET(acoustic));
+
+template <>
+inline constexpr auto medium_groups<specfem::simulation::field_type::backward> =
     std::make_tuple(MEDIUM_SET(acoustic),
                     MEDIUM_SET(elastic, elastic_psv, elastic_sh),
                     MEDIUM_SET(poroelastic));
-
-// The backward reconstruction uses the forward order: only that order
-// reproduces the forward accelerations (see solver/impl/update_step.hpp).
-template <>
-inline constexpr auto medium_groups<specfem::simulation::field_type::backward> =
-    medium_groups<specfem::simulation::field_type::adjoint>;
 
 /**
  * @brief Call a function on each medium group of a wavefield, in update order.

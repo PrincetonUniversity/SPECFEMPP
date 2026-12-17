@@ -1,0 +1,53 @@
+parameters:
+
+  header:
+    title: fluid-solid-bathymetry-kernel (combined)
+    description: |
+      Sources : Moment-tensor line (234) and a pressure adjoint source at the hydrophone
+      Output : Sensitivity kernels, pressure from the reconstructed field
+
+  simulation-setup:
+    quadrature:
+      quadrature-type: GLL4
+
+    solver:
+      time-marching:
+        time-scheme:
+          type: Newmark
+          dt: @TIME_STEP@
+          nstep: @NUMBER_OF_STEPS@
+
+    simulation-mode:
+      combined:
+        reader:
+          wavefield:
+            format: npy
+            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/ForwardWavefield
+        writer:
+          seismogram:
+            format: ascii
+            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/results_backward
+          kernels:
+            format: npy
+            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/kernels
+
+  receivers:
+    stations: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/STATIONS
+    angle: 0.0
+    seismogram-type:
+      - pressure
+    nstep_between_samples: 1
+
+  run-setup:
+    number-of-processors: 1
+    number-of-runs: 1
+
+  databases:
+    mesh-database: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/database.bin
+
+  sources:
+    YAML:
+      - @CURRENT_BENCHMARK_BUILD_DIR@/line_source.yaml
+      - @CURRENT_BENCHMARK_BUILD_DIR@/adjoint_source.yaml
+
+  log-file: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/output_adjoint"

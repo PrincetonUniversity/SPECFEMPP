@@ -13,11 +13,7 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::write>::write(
     throw std::runtime_error(oss.str());
   }
 
-  // Count total elements
-  size_t nels = 1;
-  for (int i = 0; i < dims.size(); ++i) {
-    nels *= dims[i];
-  }
+  const size_t nels = specfem::io_backends::impl::value_count(dims);
 
   stream.seekp(global_header_offset, std::ios::beg);
 
@@ -45,6 +41,19 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::write>::write(
     payload_size = nels * sizeof(value_type);
   }
   size_t nbytes = payload_size + npy_header.size();
+
+  // The zip headers store sizes and offsets in 32 bits (no zip64 support).
+  constexpr size_t local_header_fixed_size = 30;
+  const size_t archive_end =
+      global_header_offset + local_header_fixed_size + path.size() + nbytes;
+  if (archive_end > std::numeric_limits<uint32_t>::max()) {
+    std::ostringstream oss;
+    oss << "ERROR : Writing dataset " << path << " (" << nbytes
+        << " bytes) would grow " << file_path
+        << " beyond the 4 GiB limit of the NPZ backend. Use the HDF5 or "
+           "ADIOS2 backend for larger outputs.";
+    throw std::runtime_error(oss.str());
+  }
 
   // get the CRC of the data to be added
   uint32_t crc = crc32(0L, (uint8_t *)&npy_header[0], npy_header.size());
@@ -106,6 +115,11 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::write>::write(
   stream.write(payload, payload_size);
   stream.write(&global_header[0], global_header.size());
   stream.write(&footer[0], footer.size());
+  if (!stream) {
+    std::ostringstream oss;
+    oss << "ERROR : Could not write dataset " << path << " to " << file_path;
+    throw std::runtime_error(oss.str());
+  }
 }
 
 template <typename value_type>
@@ -118,12 +132,9 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::read>::read(
     throw std::runtime_error(oss.str());
   }
 
-  // Count total elements
-  int total_elements = 1;
+  const size_t total_values =
+      specfem::io_backends::impl::value_count(dims);
   int rank = dims.size();
-  for (int i = 0; i < rank; ++i) {
-    total_elements *= dims[i];
-  }
 
   // whether cursor has reached the bottom of the file
   bool reached_bottom = false;
@@ -178,10 +189,10 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::read>::read(
         }
         specfem::io_backends::impl::NPY::check_fortran_order(
             header, fortran_order, file_path + "/" + path);
-        std::vector<char> records(total_elements * header.item_size);
+        std::vector<char> records(total_values * header.item_size);
         stream.read(records.data(), records.size());
         specfem::io_backends::impl::NPY::unpack_string_records(
-            records, total_elements, header.item_size, data);
+            records, total_values, header.item_size, data);
         break;
       }
 
@@ -204,8 +215,14 @@ void specfem::io_backends::impl::NPZ::File<specfem::io::read>::read(
       specfem::io_backends::impl::NPY::check_fortran_order(
           header, fortran_order, file_path + "/" + path);
 
-      stream.read(reinterpret_cast<char *>(data),
-                  total_elements * sizeof(value_type));
+      const size_t total_bytes = total_values * sizeof(value_type);
+      stream.read(reinterpret_cast<char *>(data), total_bytes);
+      if (stream.gcount() != static_cast<std::streamsize>(total_bytes)) {
+        std::ostringstream oss;
+        oss << "ERROR : Unexpected end of dataset " << path << " in "
+            << file_path;
+        throw std::runtime_error(oss.str());
+      }
       break;
     } else {
       // skip past the data

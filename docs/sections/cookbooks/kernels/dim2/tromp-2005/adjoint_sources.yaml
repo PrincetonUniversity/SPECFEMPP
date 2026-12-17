@@ -7,7 +7,7 @@ sources:
         angle: 270.0
         vx: 0.0
         vz: 0.0
-        Ricker:
+        dGaussian:
             factor: 0.75e+10
             tshift: 0.0
             f0: 0.42
