@@ -34,11 +34,14 @@ struct conforming_interface;
  *
  * @tparam InterfaceTag Type of interface (elastic-acoustic or acoustic-elastic)
  * @tparam BoundaryTag Boundary condition applied to the interface
+ * @tparam GravityTag Gravity approximation of the self element; only @c none
+ *                    exists in 2D
  */
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag>
 struct conforming_interface<specfem::element::dimension_tag::dim2, InterfaceTag,
-                            BoundaryTag>
+                            BoundaryTag, GravityTag>
     : public specfem::data_access::Accessor<
           specfem::datatype::AccessorType::point,
           specfem::data_access::DataClassType::conforming_interface,
@@ -75,9 +78,16 @@ public:
   static constexpr auto boundary_tag = BoundaryTag;
 
   /**
-   * @brief Gravity approximation; 2D elements carry none.
+   * @brief Gravity approximation of the self element.
    */
-  static constexpr auto gravity_tag = specfem::element::gravity_tag::none;
+  static constexpr auto gravity_tag = GravityTag;
+
+  /**
+   * @brief Gravity data type of the point; empty in 2D.
+   */
+  using gravity_type =
+      specfem::point::interface_gravity<dimension_tag, InterfaceTag,
+                                        GravityTag>;
 
   /**
    * @brief Edge scaling factor for interface computations.
@@ -88,6 +98,11 @@ public:
    * @brief Edge normal vector (2D).
    */
   vector_type<type_real, 2> edge_normal;
+
+  /**
+   * @brief Gravity data of the point (see @c gravity_type).
+   */
+  gravity_type gravity;
 
   /**
    * @brief Constructs coupled interface point with geometric data.

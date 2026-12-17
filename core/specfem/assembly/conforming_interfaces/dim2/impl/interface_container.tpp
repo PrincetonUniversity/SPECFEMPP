@@ -11,10 +11,11 @@
 #include "specfem/macros.hpp"
 
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag>
 specfem::assembly::conforming_interfaces_impl::interface_container<
     specfem::element::dimension_tag::dim2, InterfaceTag, BoundaryTag,
-    specfem::element_connections::type::weakly_conforming>::
+    specfem::element_connections::type::weakly_conforming, GravityTag>::
     interface_container(
         const int ngllz, const int ngllx,
         const specfem::assembly::element_intersections<
@@ -38,7 +39,7 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
   const auto [self_edges, coupled_edges] =
       element_intersections.get_intersections_on_host(
           specfem::element_connections::type::weakly_conforming, InterfaceTag,
-          BoundaryTag, FluxSchemeTag);
+          BoundaryTag, FluxSchemeTag, GravityTag);
 
   const int N = self_edges.N;
   const int npoints = self_edges.n_points;

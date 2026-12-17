@@ -9,7 +9,7 @@
 2D Specialization
 -----------------
 
-.. doxygenstruct:: specfem::point::conforming_interface< specfem::element::dimension_tag::dim2, InterfaceTag, BoundaryTag >
+.. doxygenstruct:: specfem::point::conforming_interface< specfem::element::dimension_tag::dim2, InterfaceTag, BoundaryTag, GravityTag >
     :members:
 
 3D Specialization
