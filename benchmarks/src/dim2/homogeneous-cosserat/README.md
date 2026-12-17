@@ -16,8 +16,8 @@ directory of the `Snakefile`. The executables are taken from the `PATH`, or from
 the `bin_dir` entry of an optional `benchmark_config.yaml` next to the
 `Snakefile`.
 
-The mesher generates the stations from `Par_file` into `OUTPUT_FILES/STATIONS`
-(the committed `STATIONS` file is a copy for reference). The output files are:
+The mesher generates the stations from `Par_file` into `OUTPUT_FILES/STATIONS`.
+The output files are:
 
 - `OUTPUT_FILES/figures/unified_traces.png`: displacement, rotation, curl and
   intrinsic rotation seismograms of the 8 stations.
