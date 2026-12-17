@@ -14,8 +14,11 @@ specfem::assembly::conforming_interfaces<
             specfem::element::dimension_tag::dim3> &element_intersections,
         const specfem::assembly::jacobian_matrix<dimension_tag>
             &jacobian_matrix,
-        const specfem::assembly::mesh<dimension_tag> &mesh)
+        const specfem::assembly::mesh<dimension_tag> &mesh,
+        const specfem::assembly::element_types<dimension_tag> &element_types,
+        const specfem::assembly::Gravity<dimension_tag> &gravity)
     : interface_container([&]<typename TagsType>() {
         return InterfaceContainerTemplateType<TagsType>(
-            ngllz, nglly, ngllx, element_intersections, jacobian_matrix, mesh);
+            ngllz, nglly, ngllx, element_intersections, jacobian_matrix, mesh,
+            element_types, gravity);
       }){};

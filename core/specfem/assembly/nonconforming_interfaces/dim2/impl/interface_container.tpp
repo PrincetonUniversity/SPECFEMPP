@@ -75,7 +75,7 @@ specfem::assembly::nonconforming_interfaces_impl::interface_container<
   const auto [self_edges, coupled_edges] =
       element_intersections.get_intersections_on_host(
           specfem::element_connections::type::nonconforming, InterfaceTag,
-          BoundaryTag, FluxSchemeTag);
+          BoundaryTag, FluxSchemeTag, specfem::element::gravity_tag::none);
 
   const auto N = self_edges.N;
 

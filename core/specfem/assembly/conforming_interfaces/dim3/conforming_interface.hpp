@@ -3,6 +3,8 @@
 #include "impl/interface_container.hpp"
 #include "specfem/assembly/conforming_interfaces.hpp"
 #include "specfem/assembly/element_intersections.hpp"
+#include "specfem/assembly/element_types.hpp"
+#include "specfem/assembly/gravity.hpp"
 #include "specfem/assembly/jacobian_matrix.hpp"
 #include "specfem/assembly/mesh.hpp"
 #include "specfem/data_access.hpp"
@@ -54,21 +56,23 @@ public:
 private:
   template <specfem::element_coupling::interface_tag InterfaceTag,
             specfem::element::boundary_tag BoundaryTag,
-            specfem::element_connections::type ConnectionTag>
+            specfem::element_connections::type ConnectionTag,
+            specfem::element::gravity_tag GravityTag>
   using InterfaceContainerType =
       specfem::assembly::conforming_interfaces_impl::interface_container<
-          dimension_tag, InterfaceTag, BoundaryTag, ConnectionTag>;
+          dimension_tag, InterfaceTag, BoundaryTag, ConnectionTag, GravityTag>;
 
   template <typename TagsType>
   using InterfaceContainerTemplateType =
       InterfaceContainerType<TagsType::interface_tag, TagsType::boundary_tag,
-                             TagsType::connection_tag>;
+                             TagsType::connection_tag, TagsType::gravity_tag>;
 
   static constexpr auto combinations =
       DIMENSION_SET(dim3) * CONNECTION_SET(weakly_conforming) *
       INTERFACE_SET(elastic_acoustic, acoustic_elastic) *
       BOUNDARY_SET(none, acoustic_free_surface, stacey,
-                   composite_stacey_dirichlet);
+                   composite_stacey_dirichlet) *
+      GRAVITY_SET(none, cowling);
 
   specfem::tag_dispatch::TypedStorage<InterfaceContainerTemplateType,
                                       decltype(combinations)>
@@ -92,6 +96,10 @@ public:
    *                        between reference and physical coordinates.
    * @param mesh Reference to the 3D mesh container that provides element
    *             connectivity, material properties, and geometric information.
+   * @param element_types Gravity and region tags of the elements.
+   * @param gravity Gravity data with the CMB/ICB boundary scalars. Read by
+   *                the containers of the faces whose solid self element
+   *                carries Cowling gravity.
    *
    * @pre element_intersections must be properly initialized for the given mesh
    * @pre jacobian_matrix must be computed for all elements in the mesh
@@ -108,7 +116,9 @@ public:
       const specfem::assembly::element_intersections<dimension_tag>
           &element_intersections,
       const specfem::assembly::jacobian_matrix<dimension_tag> &jacobian_matrix,
-      const specfem::assembly::mesh<dimension_tag> &mesh);
+      const specfem::assembly::mesh<dimension_tag> &mesh,
+      const specfem::assembly::element_types<dimension_tag> &element_types,
+      const specfem::assembly::Gravity<dimension_tag> &gravity);
 
   conforming_interfaces() = default;
 
@@ -123,24 +133,30 @@ public:
    *
    * @tparam InterfaceTag Interface coupling type
    * @tparam BoundaryTag Boundary condition type
+   * @tparam ConnectionTag Connection type between the elements
+   * @tparam GravityTag Gravity approximation of the self elements
    * @return const reference to the requested interface container
    *
    * @example
    * ```cpp
    * const auto& container = interfaces.get_interface_container<
    *     specfem::element_coupling::interface_tag::elastic_acoustic,
-   *     specfem::element::boundary_tag::stacey>();
+   *     specfem::element::boundary_tag::stacey,
+   *     specfem::element_connections::type::weakly_conforming,
+   *     specfem::element::gravity_tag::none>();
    * ```
    */
   template <specfem::element_coupling::interface_tag InterfaceTag,
             specfem::element::boundary_tag BoundaryTag,
-            specfem::element_connections::type ConnectionTag>
+            specfem::element_connections::type ConnectionTag,
+            specfem::element::gravity_tag GravityTag>
   KOKKOS_INLINE_FUNCTION const
-      InterfaceContainerType<InterfaceTag, BoundaryTag, ConnectionTag> &
+      InterfaceContainerType<InterfaceTag, BoundaryTag, ConnectionTag,
+                             GravityTag> &
       get_interface_container() const {
-    using TagsType =
-        specfem::tags::Tags<specfem::element::dimension_tag::dim3,
-                            ConnectionTag, InterfaceTag, BoundaryTag>;
+    using TagsType = specfem::tags::Tags<specfem::element::dimension_tag::dim3,
+                                         ConnectionTag, InterfaceTag,
+                                         BoundaryTag, GravityTag>;
     return interface_container.template get<TagsType>();
   }
 };

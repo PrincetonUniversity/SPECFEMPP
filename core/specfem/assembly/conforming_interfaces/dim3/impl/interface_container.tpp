@@ -13,17 +13,20 @@
 #include "specfem/point.hpp"
 
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag>
 specfem::assembly::conforming_interfaces_impl::interface_container<
     specfem::element::dimension_tag::dim3, InterfaceTag, BoundaryTag,
-    specfem::element_connections::type::weakly_conforming>::
+    specfem::element_connections::type::weakly_conforming, GravityTag>::
     interface_container(
         const int ngllz, const int nglly, const int ngllx,
         const specfem::assembly::element_intersections<
             specfem::element::dimension_tag::dim3> &element_intersections,
         const specfem::assembly::jacobian_matrix<dimension_tag>
             &jacobian_matrix,
-        const specfem::assembly::mesh<dimension_tag> &mesh) {
+        const specfem::assembly::mesh<dimension_tag> &mesh,
+        const specfem::assembly::element_types<dimension_tag> &element_types,
+        const specfem::assembly::Gravity<dimension_tag> &gravity) {
 
   if (ngllz <= 0 || nglly <= 0 || ngllx <= 0) {
     KOKKOS_ABORT_WITH_LOCATION("Invalid GLL grid size");
@@ -32,7 +35,8 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
   const auto [self_faces, coupled_faces] =
       element_intersections.get_intersections_on_host(
           specfem::element_connections::type::weakly_conforming, InterfaceTag,
-          BoundaryTag, specfem::element_coupling::flux_scheme_tag::natural);
+          BoundaryTag, specfem::element_coupling::flux_scheme_tag::natural,
+          GravityTag);
 
   const int N = self_faces.N;
   const int npoints = self_faces.n_points;
@@ -91,4 +95,6 @@ specfem::assembly::conforming_interfaces_impl::interface_container<
 
   Kokkos::deep_copy(face_factor, h_face_factor);
   Kokkos::deep_copy(face_normal, h_face_normal);
+
+  this->gravity_data = { self_faces, element_types, gravity };
 }

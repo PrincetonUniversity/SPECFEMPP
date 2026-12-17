@@ -91,7 +91,8 @@ struct Fixture {
     return element_intersections.get_intersections_on_host(
         specfem::element_connections::type::weakly_conforming, interface,
         specfem::element::boundary_tag::none,
-        specfem::element_coupling::flux_scheme_tag::natural);
+        specfem::element_coupling::flux_scheme_tag::natural,
+        specfem::element::gravity_tag::none);
   }
 };
 
@@ -487,7 +488,8 @@ void check_interface(const specfem::element::region_tag solid_region,
   const int ngll = mesh.element_grid.ngll;
   const specfem::assembly::jacobian_matrix<dimension> jacobian(mesh);
   const specfem::assembly::conforming_interfaces<dimension> interfaces(
-      ngll, ngll, ngll, fixture.element_intersections, jacobian, mesh);
+      ngll, ngll, ngll, fixture.element_intersections, jacobian, mesh,
+      fixture.element_types, specfem::assembly::Gravity<dimension>{});
   const auto fluid =
       check_surface<specfem::element_coupling::interface_tag::acoustic_elastic>(
           fixture, interfaces, solid_region);

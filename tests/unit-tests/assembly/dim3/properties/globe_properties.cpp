@@ -372,6 +372,61 @@ struct HostGravity {
   }
 };
 
+using Interfaces = specfem::assembly::conforming_interfaces<dimension>;
+using CowlingInterfacePoint = specfem::point::conforming_interface<
+    dimension, specfem::element_coupling::interface_tag::elastic_acoustic,
+    specfem::element::boundary_tag::none, GravityTag::cowling>;
+
+/**
+ * @brief Self element of every @p interface face whose self element carries
+ * @p gravity, in face order.
+ */
+std::vector<int> interface_elements(
+    const Assembly &assembly, const GravityTag gravity,
+    const specfem::element_coupling::interface_tag interface =
+        specfem::element_coupling::interface_tag::elastic_acoustic) {
+  const auto [self_faces, coupled_faces] =
+      assembly.element_intersections.get_intersections_on_host(
+          specfem::element_connections::type::weakly_conforming, interface,
+          specfem::element::boundary_tag::none,
+          specfem::element_coupling::flux_scheme_tag::natural, gravity);
+  (void)coupled_faces;
+  std::vector<int> elements(self_faces.N);
+  for (int i = 0; i < self_faces.N; ++i) {
+    elements[i] = self_faces.element_index(i);
+  }
+  return elements;
+}
+
+/** @brief Cowling boundary factor of face @p iface, loaded on the host. */
+type_real host_gravity_factor(const Interfaces &interfaces, const int iface) {
+  CowlingInterfacePoint point;
+  specfem::assembly::load_on_host(
+      specfem::point::face_index<dimension>(
+          0, iface, 0, 0, 0, 0, 0, specfem::mesh_entity::dim3::type::bottom),
+      interfaces, point);
+  return point.gravity.gravity_factor;
+}
+
+/** @brief Cowling boundary factor of the first @p nfaces faces, loaded on the
+ * device. */
+std::vector<type_real> device_gravity_factors(const Interfaces &interfaces,
+                                              const int nfaces) {
+  Kokkos::View<type_real *> factors("gravity_factors", nfaces);
+  Kokkos::parallel_for(
+      "load_interface_gravity_factors", nfaces, KOKKOS_LAMBDA(const int i) {
+        CowlingInterfacePoint point;
+        specfem::assembly::load_on_device(
+            specfem::point::face_index<dimension>(
+                0, i, 0, 0, 0, 0, 0, specfem::mesh_entity::dim3::type::bottom),
+            interfaces, point);
+        factors(i) = point.gravity.gravity_factor;
+      });
+  const auto host =
+      Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), factors);
+  return std::vector<type_real>(host.data(), host.data() + nfaces);
+}
+
 } // namespace specfem::assembly::globe_properties_test_impl
 
 using specfem::assembly::globe_properties_test_impl::GlobeProperties;
@@ -1099,6 +1154,94 @@ TEST(GlobeGravity, AssemblyReleasesSphericalCache) {
   EXPECT_NEAR(assembly.gravity.minus_g_icb, -4.400, 0.02);
   EXPECT_NEAR(assembly.gravity.rho_top_oc, 9903.49, 1.0);
   EXPECT_NEAR(assembly.gravity.rho_bottom_oc, 12166.34, 1.0);
+}
+
+TEST(GlobeGravity, SolidBoundaryFactorFollowsGlobeSigns) {
+  using specfem::assembly::globe_properties_test_impl::Gravity;
+  using specfem::assembly::globe_properties_test_impl::Region;
+  Gravity gravity;
+  gravity.minus_g_cmb = -10.0;
+  gravity.minus_g_icb = -4.0;
+  gravity.rho_top_oc = 9900.0;
+  gravity.rho_bottom_oc = 12100.0;
+  EXPECT_EQ(gravity.solid_boundary_factor(Region::crust_mantle),
+            gravity.rho_top_oc * gravity.minus_g_cmb);
+  EXPECT_EQ(gravity.solid_boundary_factor(Region::inner_core),
+            -gravity.rho_bottom_oc * gravity.minus_g_icb);
+  EXPECT_THROW(gravity.solid_boundary_factor(Region::outer_core),
+               std::runtime_error);
+}
+
+TEST(GlobeGravity, CowlingFacesCarryBoundaryFactorsOnHostAndDevice) {
+  namespace test = specfem::assembly::globe_properties_test_impl;
+  constexpr auto dim = test::Assembly::dimension_tag;
+  auto mesh = specfem::io::read_globe_mesh(
+      "data/dim3_globe/GlobalSmallMesh/DATABASES_MPI/"
+      "proc000000_specfempp_database.bin",
+      specfem::attenuation::Setup{});
+  mesh.globe.model_config.gravity = true;
+  const specfem::quadrature::quadratures quadrature(
+      specfem::quadrature::gll::gll{});
+  std::vector<std::shared_ptr<specfem::sources::source<dim>>> sources;
+  const test::Assembly assembly(mesh, quadrature, sources, {}, {}, 0.0, 0.1, 1,
+                                1, 1, specfem::simulation::type::forward, false,
+                                nullptr);
+
+  // Every fluid-solid face is grouped under the Cowling tag of its self
+  // element, on both the solid and the fluid sides.
+  constexpr auto fluid_side =
+      specfem::element_coupling::interface_tag::acoustic_elastic;
+  EXPECT_TRUE(
+      test::interface_elements(assembly, test::GravityTag::none).empty());
+  EXPECT_TRUE(
+      test::interface_elements(assembly, test::GravityTag::none, fluid_side)
+          .empty());
+  const auto elements =
+      test::interface_elements(assembly, test::GravityTag::cowling);
+  const auto fluid_elements =
+      test::interface_elements(assembly, test::GravityTag::cowling, fluid_side);
+  const int nfaces = static_cast<int>(elements.size());
+  ASSERT_GT(nfaces, 0);
+  EXPECT_EQ(static_cast<int>(fluid_elements.size()), nfaces);
+  const auto device_factors =
+      test::device_gravity_factors(assembly.conforming_interfaces, nfaces);
+
+  int cmb_faces = 0;
+  int icb_faces = 0;
+  for (int i = 0; i < nfaces; ++i) {
+    const auto region = assembly.element_types.get_region_tag(elements[i]);
+    ASSERT_NE(region, test::Region::outer_core);
+    (region == test::Region::crust_mantle ? cmb_faces : icb_faces) += 1;
+    const type_real factor =
+        test::host_gravity_factor(assembly.conforming_interfaces, i);
+    EXPECT_NE(factor, 0.0);
+    EXPECT_EQ(factor, assembly.gravity.solid_boundary_factor(region));
+    EXPECT_EQ(device_factors[i], factor);
+  }
+  EXPECT_GT(cmb_faces, 0);
+  EXPECT_GT(icb_faces, 0);
+}
+
+TEST(GlobeGravity, FacesWithoutGravityTagAreNotCowlingFaces) {
+  namespace test = specfem::assembly::globe_properties_test_impl;
+  test::ReaderAssemblySetup setup;
+  setup.mesh.globe.model_config.gravity = false;
+  const auto assembly = setup.construct();
+
+  // The elements carry gravity_tag::none, so no face is grouped under the
+  // Cowling tag and none carries a boundary factor.
+  constexpr auto fluid_side =
+      specfem::element_coupling::interface_tag::acoustic_elastic;
+  EXPECT_TRUE(
+      test::interface_elements(assembly, test::GravityTag::cowling).empty());
+  EXPECT_TRUE(
+      test::interface_elements(assembly, test::GravityTag::cowling, fluid_side)
+          .empty());
+  EXPECT_FALSE(
+      test::interface_elements(assembly, test::GravityTag::none).empty());
+  EXPECT_FALSE(
+      test::interface_elements(assembly, test::GravityTag::none, fluid_side)
+          .empty());
 }
 
 TEST(GlobeGravity, RejectsDensityJumpInsideOuterCore) {
