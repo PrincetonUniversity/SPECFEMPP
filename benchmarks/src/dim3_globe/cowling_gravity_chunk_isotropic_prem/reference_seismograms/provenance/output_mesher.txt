@@ -1,0 +1,588 @@
+
+ ****************************
+ *** Specfem3D MPI Mesher ***
+ ****************************
+
+ Version: v8.1.0-323-g9c312cb2
+
+
+ Planet: Earth
+
+
+ There are            1  MPI processes
+ Processes are numbered from 0 to            0
+
+ There are           32  elements along xi in each chunk
+ There are           32  elements along eta in each chunk
+
+ There are            1  slices along xi in each chunk
+ There are            1  slices along eta in each chunk
+ There is a total of            1  slices in each chunk
+ There are            1  chunks in the global mesh
+ There is a total of            1  slices in the global mesh
+
+ NGLLX =            5
+ NGLLY =            5
+ NGLLZ =            5
+
+ Shape functions defined by NGNOD =           27  control nodes
+ Surface shape functions defined by NGNOD2D =            9  control nodes
+
+ model: 1D_isotropic_prem
+   no oceans
+   no ellipticity
+   no surface topography
+   incorporating self-gravitation (Cowling approximation)
+   no rotation
+   no attenuation
+
+   no 3-D lateral variations in the mantle
+   no heterogeneities in the mantle
+   no crustal variations
+   using unmodified 1D crustal model with two layers
+   no transverse isotropy
+   no inner-core anisotropy
+   no general mantle anisotropy
+
+
+ Reference radius of the globe used is    6371.0000000000000       km
+
+ Central cube is at a radius of    950.00000000000000       km
+ creating global slice addressing
+
+
+ additional mesh optimizations
+
+ moho:
+   no element stretching for 3-D moho surface
+
+ internal topography 410/660:
+   no element stretching for 3-D internal surfaces
+
+
+ Radial Meshing parameters:
+   NCHUNKS                =            1
+
+   CENTER LAT/LON:            -12.4137497     /  -65.8018036
+   GAMMA_ROTATION_AZIMUTH:     0.00000000
+
+   CHUNK WIDTH XI/ETA:         90.0000000     /   90.0000000
+   NEX XI/ETA:                        32 /          32
+
+   NER_CRUST:                          2
+   NER_80_MOHO:                        1
+   NER_220_80:                         2
+   NER_400_220:                        2
+   NER_600_400:                        2
+   NER_670_600:                        1
+   NER_771_670:                        1
+   NER_TOPDDOUBLEPRIME_771:           15
+   NER_CMB_TOPDDOUBLEPRIME:            1
+   NER_OUTER_CORE:                    16
+   NER_TOP_CENTRAL_CUBE_ICB:           2
+   SUPPRESS_CRUSTAL_MESH:    F
+
+   R_CENTRAL_CUBE =    950.000000      km
+
+ Mesh resolution:
+   DT =   0.10000000000000001
+   Minimum period =    138.993652      (s)
+
+
+
+ *******************************************
+ creating mesh in region            1
+ this region is the crust and mantle
+ *******************************************
+
+
+ first pass
+
+   ...allocating arrays
+
+   ...setting up layers
+
+   ...creating mesh elements
+   current clock time is: 14h 52min 15sec
+
+   creating layer            1 out of           11
+     number of regular elements  =            0
+     number of doubling elements =         1792
+      9.1%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            2 out of           11
+     number of regular elements  =          512
+     18.2%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            3 out of           11
+     number of regular elements  =           64
+     27.3%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            4 out of           11
+     number of regular elements  =          384
+     number of doubling elements =          512
+     36.4%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            5 out of           11
+     number of regular elements  =         1792
+     45.5%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            6 out of           11
+     number of regular elements  =          256
+     54.5%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            7 out of           11
+     number of regular elements  =          256
+     63.6%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            8 out of           11
+     number of regular elements  =          512
+     72.7%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            9 out of           11
+     number of regular elements  =          512
+     81.8%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer           10 out of           11
+     number of regular elements  =         1024
+     90.9%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer           11 out of           11
+     number of regular elements  =         1024
+    100.0%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   layers done
+
+   number of elements (per slice)        =         8640
+   total number of elements (all slices) =         8640
+
+
+   ...creating global addressing
+     total number of points            :      1080000
+     array memory required per process :    24.7192383     MB
+     getting global points             : npointot =      1080000  nspec =         8640
+     creating indirect addressing
+     ibool ok
+
+   ...creating MPI buffers
+
+ second pass
+
+   ...allocating arrays
+
+   ...setting up layers
+
+   ...creating mesh elements
+   current clock time is: 14h 52min 15sec
+
+   creating layer            1 out of           11
+     number of regular elements  =            0
+     number of doubling elements =         1792
+      9.1%    elapsed time:     0.1 s - estimated total time:     0.3 s
+   creating layer            2 out of           11
+     number of regular elements  =          512
+     18.2%    elapsed time:     0.1 s - estimated total time:     0.3 s
+   creating layer            3 out of           11
+     number of regular elements  =           64
+     27.3%    elapsed time:     0.1 s - estimated total time:     0.3 s
+   creating layer            4 out of           11
+     number of regular elements  =          384
+     number of doubling elements =          512
+     36.4%    elapsed time:     0.1 s - estimated total time:     0.3 s
+   creating layer            5 out of           11
+     number of regular elements  =         1792
+     45.5%    elapsed time:     0.2 s - estimated total time:     0.3 s
+   creating layer            6 out of           11
+     number of regular elements  =          256
+     54.5%    elapsed time:     0.2 s - estimated total time:     0.3 s
+   creating layer            7 out of           11
+     number of regular elements  =          256
+     63.6%    elapsed time:     0.2 s - estimated total time:     0.3 s
+   creating layer            8 out of           11
+     number of regular elements  =          512
+     72.7%    elapsed time:     0.2 s - estimated total time:     0.3 s
+   creating layer            9 out of           11
+     number of regular elements  =          512
+     81.8%    elapsed time:     0.2 s - estimated total time:     0.3 s
+   creating layer           10 out of           11
+     number of regular elements  =         1024
+     90.9%    elapsed time:     0.3 s - estimated total time:     0.3 s
+   creating layer           11 out of           11
+     number of regular elements  =         1024
+    100.0%    elapsed time:     0.3 s - estimated total time:     0.3 s
+   layers done
+
+   number of elements (per slice)        =         8640
+   total number of elements (all slices) =         8640
+
+
+   ...fills global mesh points
+
+   ...checking mesh resolution and time step
+
+ ----------------------------------
+   Verification of mesh parameters:
+ ----------------------------------
+   Region is crust/mantle
+
+   Min Vs =    3.19999981      (km/s)
+   Max Vp =    13.7166214      (km/s)
+
+   Max element edge size =    890.984314      (km)
+   Min element edge size =    9.39957237      (km)
+   Max/min ratio =    94.7898788
+
+   Max Jacobian eigenvalue ratio =   0.432912588
+   Min Jacobian eigenvalue ratio =    2.06236169E-02
+
+   Minimum period resolved =    26.3071098      (s)
+   Minimum period resolved (empirical) =    138.993652      (s)
+   Maximum suggested time step =   0.129999995      (s)
+
+   for DT :   0.100000001      (s)
+   Max stability for wave velocities =   0.418963283
+ ----------------------------------
+
+
+   ...precomputing Jacobian
+
+   ...creating chunk buffers
+
+ ----- creating chunk buffers -----
+
+ There are            1  slices along xi in each chunk
+ There are            1  slices along eta in each chunk
+ There is a total of            1  slices in each chunk
+ There are            1  chunks
+ There is a total of            1  slices in all the chunks
+
+ There is a total of            1  messages to assemble faces between chunks
+
+
+ only one chunk, no need to create chunk buffers
+
+
+   ...preparing MPI interfaces
+
+ crust/mantle region:
+   no MPI buffers needed
+
+ crust mantle MPI:
+   maximum interfaces:           0
+   MPI addressing maximum interfaces:           0
+   MPI addressing : all interfaces okay
+
+   total MPI interface points :            0
+   unique MPI interface points:            0
+   maximum valence            :            0
+   total unique MPI interface points:           0
+
+
+   ...element inner/outer separation
+
+   for overlapping of communications with calculations:
+   percentage of edge elements in crust/mantle    0.00000000     %
+   percentage of volume elements in crust/mantle    100.000000     %
+
+
+   ...element mesh permutation
+
+   ...creating mass matrix
+
+   ...saving binary files
+
+ calculated region volume:   0.584356070
+                 top area:    2.09439516
+              bottom area:   0.624885082
+
+ *******************************************
+ creating mesh in region            2
+ this region is the outer core
+ *******************************************
+
+
+ first pass
+
+   ...allocating arrays
+
+   ...setting up layers
+
+   ...creating mesh elements
+   current clock time is: 14h 52min 16sec
+
+   creating layer            1 out of            2
+     number of regular elements  =          112
+     number of doubling elements =          128
+     50.0%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            2 out of            2
+     number of regular elements  =          448
+    100.0%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   layers done
+
+   number of elements (per slice)        =          688
+   total number of elements (all slices) =          688
+
+
+   ...creating global addressing
+     total number of points            :        86000
+     array memory required per process :    1.96838379     MB
+     getting global points             : npointot =        86000  nspec =          688
+     creating indirect addressing
+     ibool ok
+
+   ...creating MPI buffers
+
+ second pass
+
+   ...allocating arrays
+
+   ...setting up layers
+
+   ...creating mesh elements
+   current clock time is: 14h 52min 16sec
+
+   creating layer            1 out of            2
+     number of regular elements  =          112
+     number of doubling elements =          128
+     50.0%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   creating layer            2 out of            2
+     number of regular elements  =          448
+    100.0%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   layers done
+
+   number of elements (per slice)        =          688
+   total number of elements (all slices) =          688
+
+
+   ...fills global mesh points
+
+   ...checking mesh resolution and time step
+
+ ----------------------------------
+   Verification of mesh parameters:
+ ----------------------------------
+   Region is outer core
+
+   Min Vp =    8.06479359      (km/s)
+   Max Vp =    10.3557148      (km/s)
+
+   Max element edge size =    910.558228      (km)
+   Min element edge size =    70.5779800      (km)
+   Max/min ratio =    12.9014492
+
+   Max Jacobian eigenvalue ratio =   0.445264816
+   Min Jacobian eigenvalue ratio =    5.24089076E-02
+
+   Minimum period resolved =    21.8784695      (s)
+   Minimum period resolved (empirical) =    138.993652      (s)
+   Maximum suggested time step =   0.689999998      (s)
+
+   for DT :   0.100000001      (s)
+   Max stability for wave velocities =    7.92674571E-02
+ ----------------------------------
+
+
+   ...precomputing Jacobian
+
+   ...creating chunk buffers
+
+ ----- creating chunk buffers -----
+
+ There are            1  slices along xi in each chunk
+ There are            1  slices along eta in each chunk
+ There is a total of            1  slices in each chunk
+ There are            1  chunks
+ There is a total of            1  slices in all the chunks
+
+ There is a total of            1  messages to assemble faces between chunks
+
+
+ only one chunk, no need to create chunk buffers
+
+
+   ...preparing MPI interfaces
+
+ outer core region:
+   no MPI buffers needed
+
+ outer core MPI:
+   maximum interfaces:           0
+   MPI addressing maximum interfaces:           0
+   MPI addressing : all interfaces okay
+
+   total MPI interface points :            0
+   unique MPI interface points:            0
+   maximum valence            :            0
+   total assembled MPI interface points:           0
+
+
+   ...element inner/outer separation
+
+   for overlapping of communications with calculations:
+   percentage of edge elements in outer core    0.00000000     %
+   percentage of volume elements in outer core    100.000000     %
+
+
+   ...element mesh permutation
+
+   ...creating mass matrix
+
+   ...saving binary files
+
+ calculated region volume:   0.108855844
+                 top area:   0.624885082
+              bottom area:    7.69843087E-02
+
+ *******************************************
+ creating mesh in region            3
+ this region is the inner core
+ *******************************************
+
+
+ first pass
+
+   ...allocating arrays
+
+   ...setting up layers
+
+   ...creating mesh elements
+   current clock time is: 14h 52min 16sec
+
+   creating layer            1 out of            1
+     number of regular elements  =           32
+    100.0%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   layers done
+
+   number of elements (per slice)        =           32
+   total number of elements (all slices) =           32
+
+
+   ...creating global addressing
+     total number of points            :         4000
+     array memory required per process :    9.15527344E-02 MB
+     getting global points             : npointot =         4000  nspec =           32
+     creating indirect addressing
+     ibool ok
+
+   ...creating MPI buffers
+
+ second pass
+
+   ...allocating arrays
+
+   ...setting up layers
+
+   ...creating mesh elements
+   current clock time is: 14h 52min 16sec
+
+   creating layer            1 out of            1
+     number of regular elements  =           32
+    100.0%    elapsed time:     0.0 s - estimated total time:     0.0 s
+   layers done
+
+   number of elements (per slice)        =           32
+   total number of elements (all slices) =           32
+
+
+   ...fills global mesh points
+
+   ...checking mesh resolution and time step
+
+ ----------------------------------
+   Verification of mesh parameters:
+ ----------------------------------
+   Region is inner core
+
+   Min Vs =    3.50431156      (km/s)
+   Max Vp =    11.1206980      (km/s)
+
+   Max element edge size =    476.605713      (km)
+   Min element edge size =    135.749939      (km)
+   Max/min ratio =    3.51090932
+
+   Max Jacobian eigenvalue ratio =   0.366226822
+   Min Jacobian eigenvalue ratio =   0.246200353
+
+   Minimum period resolved =    48.4225006      (s)
+   Minimum period resolved (empirical) =    138.993652      (s)
+   Maximum suggested time step =    1.14999998      (s)
+
+   for DT :   0.100000001      (s)
+   Max stability for wave velocities =    4.74424958E-02
+ ----------------------------------
+
+
+   ...precomputing Jacobian
+
+   ...creating chunk buffers
+
+ ----- creating chunk buffers -----
+
+ There are            1  slices along xi in each chunk
+ There are            1  slices along eta in each chunk
+ There is a total of            1  slices in each chunk
+ There are            1  chunks
+ There is a total of            1  slices in all the chunks
+
+ There is a total of            1  messages to assemble faces between chunks
+
+
+ only one chunk, no need to create chunk buffers
+
+
+   ...preparing MPI interfaces
+
+ inner core region:
+   no MPI buffers needed
+
+ inner core MPI:
+   maximum interfaces:           0
+   MPI addressing maximum interfaces:           0
+   MPI addressing : all interfaces okay
+
+   total MPI interface points :            0
+   unique MPI interface points:            0
+   maximum valence            :            0
+   total assembled MPI interface points:           0
+
+
+   ...element inner/outer separation
+
+   for overlapping of communications with calculations:
+   percentage of edge elements in inner core    0.00000000     %
+   percentage of volume elements in inner core    100.000000     %
+
+
+   ...element mesh permutation
+
+   ...creating mass matrix
+
+   ...saving binary files
+
+ calculated region volume:    2.60540145E-03
+                 top area:    7.69843087E-02
+              bottom area:    4.65653092E-02
+
+ all mesh regions created - done
+
+ *******************************************
+
+ finalizing simulation:
+
+ calculated volume:   0.69581728638718732
+
+ Repartition of elements in regions:
+ ----------------------------------
+
+ number of elements in each slice      :         9360
+ total number of elements in all slices:         9360
+
+  - crust and mantle       :    92.3076935      %
+  - outer core             :    7.35042715      %
+  - inner core             :   0.341880351      %
+
+ for some mesh statistics, see comments in file OUTPUT_FILES/values_from_mesher.h
+
+ Load balancing = 100 % by definition
+
+
+ the time step of the solver will be DT =   0.100000001
+
+ using single precision for the calculations
+
+ smallest and largest possible floating-point numbers are:    1.17549435E-38   3.40282347E+38
+
+
+ Elapsed time for mesh generation and buffer creation in seconds =   0.837835014
+ Elapsed time for mesh generation and buffer creation in hh:mm:ss =    0 h 00 m 00 s
+
+ End of mesh generation

@@ -1,0 +1,3402 @@
+
+ ******************************
+ **** Specfem3D MPI Solver ****
+ ******************************
+
+ Version: v8.1.0-323-g9c312cb2
+
+
+ Planet: Earth
+
+
+ There are            1  MPI processes
+ Processes are numbered from 0 to            0
+
+ There are           32  elements along xi in each chunk
+ There are           32  elements along eta in each chunk
+
+ There are            1  slices along xi in each chunk
+ There are            1  slices along eta in each chunk
+ There is a total of            1  slices in each chunk
+ There are            1  chunks
+ There is a total of            1  slices in all the chunks
+
+ NDIM =            3
+
+ NGLLX =            5
+ NGLLY =            5
+ NGLLZ =            5
+
+ using single precision for the calculations
+
+ smallest and largest possible floating-point numbers are:    1.17549435E-38   3.40282347E+38
+
+ model: 1D_isotropic_prem
+   no oceans
+   no ellipticity
+   no surface topography
+   incorporating self-gravitation (Cowling approximation)
+   no rotation
+   no attenuation
+
+   no 3-D lateral variations in the mantle
+   no heterogeneities in the mantle
+   no crustal variations
+   using unmodified 1D crustal model with two layers
+   no transverse isotropy
+   no inner-core anisotropy
+   no general mantle anisotropy
+
+
+ creating global slice addressing
+
+ mesh databases:
+   reading in crust/mantle databases...
+   reading in outer core databases...
+   reading in inner core databases...
+   reading in coupling surface databases...
+   reading in MPI databases...
+   for overlapping of communications with calculations:
+
+   percentage of edge elements in crust/mantle    0.00000000     %
+   percentage of volume elements in crust/mantle    100.000000     %
+
+   percentage of edge elements in outer core    0.00000000     %
+   percentage of volume elements in outer core    100.000000     %
+
+   percentage of edge elements in inner core    0.00000000     %
+   percentage of volume elements in inner core    100.000000     %
+
+
+ Elapsed time for reading mesh in seconds =    5.07409982E-02
+
+ adjacency:
+   total number of elements in this slice =         8640
+
+   maximum number of elements per shared node      =           16
+   node-to-element array memory required per slice =    35.1570435     (MB)
+
+   maximum neighbors found per element =           37 (should be 37 for globe meshes)
+   total number of neighbors           =       205900
+
+   Elapsed time for detection of neighbors in seconds =    6.79200003E-03
+
+ kd-tree:
+   total data points:       233280
+   theoretical   number of nodes:       466552
+                tree memory size:    14.2380371     MB
+   actual        number of nodes:       466559
+                tree memory size:    14.2382507     MB
+   maximum depth   :           25
+   creation timing :    3.55510041E-02 (s)
+
+
+ sources:           1
+
+ ********************
+  locating sources
+ ********************
+
+
+ source #            1
+
+   source located in slice            0
+                  in element         2032
+
+   at xi,eta,gamma coordinates =   0.499992579      0.498640269      0.428621173
+   at (x,y,z)                  =   0.369621903     -0.881448209     -0.235123068
+
+   using moment tensor source
+
+   source time function:
+     using (quasi) Heaviside source time function
+
+     half duration:    40.000000000000000       seconds
+     time shift:    0.0000000000000000       seconds
+
+   magnitude of the source:
+        scalar moment M0 =    2.6299730036637251E+028  dyne-cm
+     moment magnitude Mw =    8.2466343844251053
+
+
+   original (requested) position of the source:
+
+         latitude:   -13.820000000000000
+        longitude:   -67.250000000000000
+            depth:    100.00000000000000       km
+
+   position of the source that will be used:
+
+         latitude:   -13.820000000000006
+        longitude:   -67.250000000000000
+            depth:    100.00000000000027       km
+
+   Error in location of the source:    8.10340402E-13  km
+
+ maximum error in location of the sources:    8.10340402E-13  km
+
+
+ Elapsed time for detection of sources in seconds =    2.80000007E-04
+
+ End of source detection - done
+
+
+ receivers:
+
+ Total number of receivers =           22
+
+
+ ********************
+  locating receivers
+ ********************
+
+ reading receiver information...
+
+ Stations sorted by epicentral distance:
+ Station #    18:                  IU.SAML    epicentral distance:      6.293810 degrees
+ Station #    13:                   IU.LVC    epicentral distance:      8.932787 degrees
+ Station #     9:                   II.NNA    epicentral distance:      9.526859 degrees
+ Station #    16:                  IU.PTGA    epicentral distance:     14.942717 degrees
+ Station #    12:                   IU.LCO    epicentral distance:     15.524032 degrees
+ Station #    14:                  IU.OTAV    epicentral distance:     17.907150 degrees
+ Station #     4:                    G.PEL    epicentral distance:     19.575867 degrees
+ Station #    11:                  IU.BOCO    epicentral distance:     19.602533 degrees
+ Station #     5:                    G.SPB    epicentral distance:     21.126543 degrees
+ Station #    19:                   IU.SDV    epicentral distance:     22.950958 degrees
+ Station #     3:                    G.KOG    epicentral distance:     23.867119 degrees
+ Station #    22:                  IU.TRQA    epicentral distance:     24.684250 degrees
+ Station #    15:                  IU.PAYG    epicentral distance:     26.315470 degrees
+ Station #     2:                    G.HDC    epicentral distance:     29.108059 degrees
+ Station #     1:                    G.FDF    epicentral distance:     29.187424 degrees
+ Station #     8:                   II.JTS    epicentral distance:     29.828764 degrees
+ Station #    17:                  IU.RCBR    epicentral distance:     31.868456 degrees
+ Station #    20:                   IU.SJG    epicentral distance:     31.947521 degrees
+ Station #     7:                   II.EFI    epicentral distance:     38.570648 degrees
+ Station #    21:                  IU.TEIG    epicentral distance:     39.832893 degrees
+ Station #    10:                   II.RPN    epicentral distance:     41.382244 degrees
+ Station #     6:                    G.UNM    epicentral distance:     45.683212 degrees
+
+ Station #           1 : G.FDF
+        original latitude:    14.7349997
+       original longitude:   -61.1430016
+      epicentral distance:    29.1874237
+   closest estimate found:    2.34592532E-12  km away
+   in slice            0  in element         8186
+   at xi,eta,gamma coordinates =   0.599983692      0.339022964       1.00009000
+   at (x,y,z)                  =   0.466752917     -0.847023249      0.254348755
+   at lat/lon                  =    14.7349997      -61.1430016
+
+ Station #           2 : G.HDC
+        original latitude:    10.0000000
+       original longitude:   -84.1119995
+      epicentral distance:    29.1080589
+   closest estimate found:    1.97702816E-13  km away
+   in slice            0  in element         7929
+   at xi,eta,gamma coordinates =  -0.836335242     -0.690382659      0.999950588
+   at (x,y,z)                  =   0.101025723     -0.979612231      0.173648179
+   at lat/lon                  =    10.0000000      -84.1119995
+
+ Station #           3 : G.KOG
+        original latitude:    5.20699978
+       original longitude:   -52.7319984
+      epicentral distance:    23.8671188
+   closest estimate found:    7.29091971E-13  km away
+   in slice            0  in element         8279
+   at xi,eta,gamma coordinates =   0.701221108     -0.371809810       1.00001872
+   at (x,y,z)                  =   0.603045166     -0.792527735       9.07542482E-02
+   at lat/lon                  =    5.20699978      -52.7319984
+
+ Station #           4 : G.PEL
+        original latitude:   -33.1459999
+       original longitude:   -70.6750031
+      epicentral distance:    19.5758667
+   closest estimate found:    2.34592532E-12  km away
+   in slice            0  in element         8073
+   at xi,eta,gamma coordinates =  -0.102476805      0.189487427       1.00002313
+   at (x,y,z)                  =   0.277077854     -0.790104866     -0.546774328
+   at lat/lon                  =   -33.1459999      -70.6750031
+
+ Station #           5 : G.SPB
+        original latitude:   -23.5919991
+       original longitude:   -47.4319992
+      epicentral distance:    21.1265430
+   closest estimate found:    1.45818394E-12  km away
+   in slice            0  in element         8332
+   at xi,eta,gamma coordinates =  -0.798859954      0.255605906      0.999895632
+   at (x,y,z)                  =   0.619924903     -0.674919426     -0.400221080
+   at lat/lon                  =   -23.5919991      -47.4319992
+
+ Station #           6 : G.UNM
+        original latitude:    19.3290005
+       original longitude:   -99.1780014
+      epicentral distance:    45.6832123
+   closest estimate found:    2.26453882E-12  km away
+   in slice            0  in element         7709
+   at xi,eta,gamma coordinates =   0.957362235       2.96725724E-02  0.999912679
+   at (x,y,z)                  =  -0.150511578     -0.931552768      0.330992043
+   at lat/lon                  =    19.3290005      -99.1780014
+
+ Station #           7 : II.EFI
+        original latitude:   -51.6753006
+       original longitude:   -58.0637016
+      epicentral distance:    38.5706482
+   closest estimate found:    1.22511951E-12  km away
+   in slice            0  in element         8194
+   at xi,eta,gamma coordinates =  -0.592005551      0.899564743      0.999847531
+   at (x,y,z)                  =   0.328027219     -0.526254296     -0.784509122
+   at lat/lon                  =   -51.6753006      -58.0637016
+
+ Station #           8 : II.JTS
+        original latitude:    10.2908001
+       original longitude:   -84.9524994
+      epicentral distance:    29.8287640
+   closest estimate found:    1.42839430E-12  km away
+   in slice            0  in element         7897
+   at xi,eta,gamma coordinates =   0.514937401     -0.435821384      0.999595702
+   at (x,y,z)                  =    8.65662917E-02 -0.980098188      0.178644225
+   at lat/lon                  =    10.2908001      -84.9524994
+
+ Station #           9 : II.NNA
+        original latitude:   -11.9875002
+       original longitude:   -76.8422012
+      epicentral distance:    9.52685928
+   closest estimate found:    2.50076489E-13  km away
+   in slice            0  in element         8017
+   at xi,eta,gamma coordinates =  -0.677750945     -0.852874219      0.999995291
+   at (x,y,z)                  =   0.222669721     -0.952512264     -0.207698286
+   at lat/lon                  =   -11.9875002      -76.8422012
+
+ Station #          10 : II.RPN
+        original latitude:   -27.1266994
+       original longitude:   -109.334396
+      epicentral distance:    41.3822441
+   closest estimate found:    7.90811264E-13  km away
+   in slice            0  in element         7656
+   at xi,eta,gamma coordinates =   0.490064204      0.762871265      0.999203742
+   at (x,y,z)                  =  -0.294662207     -0.839806497     -0.455959707
+   at lat/lon                  =   -27.1266994      -109.334396
+
+ Station #          11 : IU.BOCO
+        original latitude:    4.58690023
+       original longitude:   -74.0431976
+      epicentral distance:    19.6025333
+   closest estimate found:    1.03487553E-12  km away
+   in slice            0  in element         8023
+   at xi,eta,gamma coordinates =   0.893786311     -0.876779377      0.999961734
+   at (x,y,z)                  =   0.274031997     -0.958389819       7.99710229E-02
+   at lat/lon                  =    4.58690023      -74.0431976
+
+ Station #          12 : IU.LCO
+        original latitude:   -29.0109997
+       original longitude:   -70.7004013
+      epicentral distance:    15.5240316
+   closest estimate found:    5.00152979E-13  km away
+   in slice            0  in element         8075
+   at xi,eta,gamma coordinates =  -0.178854793     -0.865805507       1.00002241
+   at (x,y,z)                  =   0.289037883     -0.825381041     -0.484977514
+   at lat/lon                  =   -29.0109997      -70.7004013
+
+ Station #          13 : IU.LVC
+        original latitude:   -22.6126995
+       original longitude:   -68.9111023
+      epicentral distance:    8.93278694
+   closest estimate found:    1.73258066E-12  km away
+   in slice            0  in element         8077
+   at xi,eta,gamma coordinates =   0.926172018     -0.273928016      0.999998271
+   at (x,y,z)                  =   0.332155198     -0.861297131     -0.384499937
+   at lat/lon                  =   -22.6126995      -68.9111023
+
+ Station #          14 : IU.OTAV
+        original latitude:   0.237599999
+       original longitude:   -78.4507980
+      epicentral distance:    17.9071503
+   closest estimate found:    7.29091971E-13  km away
+   in slice            0  in element         7989
+   at xi,eta,gamma coordinates =  -0.211347207       7.18252908E-04   1.00002348
+   at (x,y,z)                  =   0.200207606     -0.979744732       4.14689025E-03
+   at lat/lon                  =   0.237599999      -78.4507980
+
+ Station #          15 : IU.PAYG
+        original latitude:  -0.674199998
+       original longitude:   -90.2861023
+      epicentral distance:    26.3154697
+   closest estimate found:    7.07344665E-13  km away
+   in slice            0  in element         7861
+   at xi,eta,gamma coordinates =  -0.733142018     -0.699261487      0.999928236
+   at (x,y,z)                  =   -4.99302056E-03 -0.999918282      -1.17667383E-02
+   at lat/lon                  =  -0.674199998      -90.2861023
+
+ Station #          16 : IU.PTGA
+        original latitude:  -0.730799973
+       original longitude:   -59.9665985
+      epicentral distance:    14.9427166
+   closest estimate found:    0.00000000      km away
+   in slice            0  in element         8213
+   at xi,eta,gamma coordinates =  -0.763798416     -0.694865942      0.999997079
+   at (x,y,z)                  =   0.500464022     -0.865663350      -1.27545204E-02
+   at lat/lon                  =  -0.730799973      -59.9665985
+
+ Station #          17 : IU.RCBR
+        original latitude:   -5.82740021
+       original longitude:   -35.9014015
+      epicentral distance:    31.8684559
+   closest estimate found:    1.01581547E-12  km away
+   in slice            0  in element         8467
+   at xi,eta,gamma coordinates =   0.228609934     -0.947225511      0.999986172
+   at (x,y,z)                  =   0.805841327     -0.583361804     -0.101532057
+   at lat/lon                  =   -5.82740021      -35.9014015
+
+ Station #          18 : IU.SAML
+        original latitude:   -8.94880009
+       original longitude:   -63.1832008
+      epicentral distance:    6.29381037
+   closest estimate found:    1.38109251E-12  km away
+   in slice            0  in element         8146
+   at xi,eta,gamma coordinates =   0.842804551     -0.542617738      0.999997914
+   at (x,y,z)                  =   0.445647866     -0.881590426     -0.155551791
+   at lat/lon                  =   -8.94880009      -63.1832008
+
+ Station #          19 : IU.SDV
+        original latitude:    8.88389969
+       original longitude:   -70.6340027
+      epicentral distance:    22.9509583
+   closest estimate found:    1.66821819E-12  km away
+   in slice            0  in element         8088
+   at xi,eta,gamma coordinates =  -0.643270671      0.167184800       1.00005388
+   at (x,y,z)                  =   0.327623218     -0.932101667      0.154432759
+   at lat/lon                  =    8.88389969      -70.6340027
+
+ Station #          20 : IU.SJG
+        original latitude:    18.1091003
+       original longitude:   -66.1500015
+      epicentral distance:    31.9475212
+   closest estimate found:    3.10336739E-12  km away
+   in slice            0  in element         8123
+   at xi,eta,gamma coordinates =   0.726805508      0.705395401       1.00001490
+   at (x,y,z)                  =   0.384314984     -0.869303346      0.310827404
+   at lat/lon                  =    18.1091003      -66.1500015
+
+ Station #          21 : IU.TEIG
+        original latitude:    20.2262993
+       original longitude:   -88.2762985
+      epicentral distance:    39.8328934
+   closest estimate found:    7.92045954E-13  km away
+   in slice            0  in element         7869
+   at xi,eta,gamma coordinates =  -0.712236464     -0.713749230       1.00005805
+   at (x,y,z)                  =    2.82248203E-02 -0.937909842      0.345728964
+   at lat/lon                  =    20.2262993      -88.2762985
+
+ Station #          22 : IU.TRQA
+        original latitude:   -38.0568008
+       original longitude:   -61.9786987
+      epicentral distance:    24.6842499
+   closest estimate found:    7.90811264E-13  km away
+   in slice            0  in element         8167
+   at xi,eta,gamma coordinates =  -0.625419855      0.720906317      0.999954343
+   at (x,y,z)                  =   0.369920343     -0.695095479     -0.616442382
+   at lat/lon                  =   -38.0568008      -61.9786987
+
+ maximum error in location of all the receivers:    3.10336739E-12  km
+
+ Elapsed time for receiver detection in seconds =    8.64000001E-04
+
+ End of receiver detection - done
+
+
+ found a total of           22  receivers in all slices
+ this total is okay
+
+ source arrays:
+   number of sources is            1
+   size of source array                 =    1.43051147E-03 MB
+                                        =    1.39698386E-06 GB
+
+ seismograms:
+   seismograms written by main process only
+   Total number of simulation steps (NSTEP)                       =        18000
+   writing out seismograms at every NTSTEP_BETWEEN_OUTPUT_SEISMOS =        18000
+   number of subsampling steps for seismograms                    =           10
+   Total number of samples for seismograms                        =         1800
+
+   maximum number of local receivers is           22  in slice            0
+   size of maximum seismogram array       =   0.453186035     MB
+                                          =    4.42564487E-04 GB
+
+
+ Total number of samples for seismograms =        18000
+
+
+ Reference radius of the globe used is    6371.0000000000000       km
+
+
+ no oceans
+
+ no ellipticity
+
+ no surface topography
+
+ incorporating self-gravitation (Cowling approximation)
+
+ no rotation
+
+ no attenuation
+
+
+
+ preparing mass matrices
+ preparing constants
+ preparing gravity arrays
+ preparing elastic element arrays
+   crust/mantle transverse isotropic and isotropic elements
+   tiso elements =            0
+   iso elements  =         8640
+   inner core isotropic elements
+ preparing wavefields
+   allocating wavefields
+   initializing wavefields
+ preparing number of runs
+   number of runs    :            1
+   number of this run:            1
+   time stepping     : begin/end =            1 /       18000
+ preparing optimized arrays
+   without force vectorization
+   using Deville products
+   fusing arrays:
+     size of fused arrays =    40.1687622     MB
+                          =    3.92273068E-02 GB
+   fused arrays done
+   bandwidth test (STREAM TRIAD):
+      memory accesses =    19.7758369     MB
+      timing  min/max =    3.14000004E-04 s /    3.68999987E-04 s
+      timing      avg =    3.34400014E-04 s
+      bandwidth       =    57.7522163     GB/s
+
+
+ Elapsed time for preparing timerun in seconds =    6.33379966E-02
+
+
+ time loop:
+
+               scheme:         Newmark
+            time step:   0.100000001      s
+ number of time steps:        18000
+   current time steps:            1  to        18000
+ total simulated time:    28.9983330      minutes
+ start time          :  -60.0000000      seconds
+
+ All processes are synchronized before time loop
+
+ Starting time iteration loop...
+
+ Time step #            5
+ Time:  -0.993333340      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    9.33485353E-07
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    7.93500021E-02
+ Elapsed time in hh:mm:ss =      0 h 00 m 00 s
+ Mean elapsed time per time step in seconds =    1.58699993E-02
+ Time steps done =            5  out of        18000
+ Time steps remaining =        17995
+ Estimated remaining time in seconds =    285.580658
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 45 s
+ Estimated total run time in seconds =    285.660004
+ Estimated total run time in hh:mm:ss =      0 h 04 m 45 s
+ We have done    2.77777780E-02 % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:57
+ ************************************************************
+ **** BEWARE: the above time estimates are not very reliable
+ **** because fewer than 100 iterations have been performed
+ ************************************************************
+
+ Time step #          100
+ Time:  -0.834999979      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    5.38751134E-04
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    2.14811301
+ Elapsed time in hh:mm:ss =      0 h 00 m 02 s
+ Mean elapsed time per time step in seconds =    2.14811303E-02
+ Time steps done =          100  out of        18000
+ Time steps remaining =        17900
+ Estimated remaining time in seconds =    384.512238
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 24 s
+ Estimated total run time in seconds =    386.660339
+ Estimated total run time in hh:mm:ss =      0 h 06 m 26 s
+ We have done   0.555555582     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:58
+
+ Time step #          200
+ Time:  -0.668333352      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    2.96473969E-03
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    4.35658979
+ Elapsed time in hh:mm:ss =      0 h 00 m 04 s
+ Mean elapsed time per time step in seconds =    2.17829496E-02
+ Time steps done =          200  out of        18000
+ Time steps remaining =        17800
+ Estimated remaining time in seconds =    387.736511
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 27 s
+ Estimated total run time in seconds =    392.093109
+ Estimated total run time in hh:mm:ss =      0 h 06 m 32 s
+ We have done    1.11111116     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:58
+
+ Time step #          300
+ Time:  -0.501666665      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    1.26604931E-02
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    6.64591503
+ Elapsed time in hh:mm:ss =      0 h 00 m 06 s
+ Mean elapsed time per time step in seconds =    2.21530497E-02
+ Time steps done =          300  out of        18000
+ Time steps remaining =        17700
+ Estimated remaining time in seconds =    392.108978
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 32 s
+ Estimated total run time in seconds =    398.754913
+ Estimated total run time in hh:mm:ss =      0 h 06 m 38 s
+ We have done    1.66666663     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #          400
+ Time:  -0.335000008      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    4.02106047E-02
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    8.93813896
+ Elapsed time in hh:mm:ss =      0 h 00 m 08 s
+ Mean elapsed time per time step in seconds =    2.23453473E-02
+ Time steps done =          400  out of        18000
+ Time steps remaining =        17600
+ Estimated remaining time in seconds =    393.278107
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 33 s
+ Estimated total run time in seconds =    402.216248
+ Estimated total run time in hh:mm:ss =      0 h 06 m 42 s
+ We have done    2.22222233     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #          500
+ Time:  -0.168333337      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =    9.93413106E-02
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    11.2142887
+ Elapsed time in hh:mm:ss =      0 h 00 m 11 s
+ Mean elapsed time per time step in seconds =    2.24285778E-02
+ Time steps done =          500  out of        18000
+ Time steps remaining =        17500
+ Estimated remaining time in seconds =    392.500122
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 32 s
+ Estimated total run time in seconds =    403.714417
+ Estimated total run time in hh:mm:ss =      0 h 06 m 43 s
+ We have done    2.77777767     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #          600
+ Time:   -1.66666671E-03  minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.196326658
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    13.4882669
+ Elapsed time in hh:mm:ss =      0 h 00 m 13 s
+ Mean elapsed time per time step in seconds =    2.24804450E-02
+ Time steps done =          600  out of        18000
+ Time steps remaining =        17400
+ Estimated remaining time in seconds =    391.159729
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 31 s
+ Estimated total run time in seconds =    404.648010
+ Estimated total run time in hh:mm:ss =      0 h 06 m 44 s
+ We have done    3.33333325     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #          700
+ Time:   0.165000007      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.311217874
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    0.00000000
+ Elapsed time in seconds =    15.7677603
+ Elapsed time in hh:mm:ss =      0 h 00 m 15 s
+ Mean elapsed time per time step in seconds =    2.25253720E-02
+ Time steps done =          700  out of        18000
+ Time steps remaining =        17300
+ Estimated remaining time in seconds =    389.688934
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 29 s
+ Estimated total run time in seconds =    405.456696
+ Estimated total run time in hh:mm:ss =      0 h 06 m 45 s
+ We have done    3.88888884     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:58
+
+ Time step #          800
+ Time:   0.331666678      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.413985580
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.31581926E-42
+ Elapsed time in seconds =    18.1344604
+ Elapsed time in hh:mm:ss =      0 h 00 m 18 s
+ Mean elapsed time per time step in seconds =    2.26680767E-02
+ Time steps done =          800  out of        18000
+ Time steps remaining =        17200
+ Estimated remaining time in seconds =    389.890900
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 29 s
+ Estimated total run time in seconds =    408.025360
+ Estimated total run time in hh:mm:ss =      0 h 06 m 48 s
+ We have done    4.44444466     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:58
+
+ Time step #          900
+ Time:   0.498333335      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485710174
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.04060984E-39
+ Elapsed time in seconds =    20.4863033
+ Elapsed time in hh:mm:ss =      0 h 00 m 20 s
+ Mean elapsed time per time step in seconds =    2.27625594E-02
+ Time steps done =          900  out of        18000
+ Time steps remaining =        17100
+ Estimated remaining time in seconds =    389.239746
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 29 s
+ Estimated total run time in seconds =    409.726074
+ Estimated total run time in hh:mm:ss =      0 h 06 m 49 s
+ We have done    5.00000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:58
+
+ Time step #         1000
+ Time:   0.665000021      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.523322284
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.82723098E-37
+ Elapsed time in seconds =    22.9769917
+ Elapsed time in hh:mm:ss =      0 h 00 m 22 s
+ Mean elapsed time per time step in seconds =    2.29769927E-02
+ Time steps done =         1000  out of        18000
+ Time steps remaining =        17000
+ Estimated remaining time in seconds =    390.608856
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 30 s
+ Estimated total run time in seconds =    413.585846
+ Estimated total run time in hh:mm:ss =      0 h 06 m 53 s
+ We have done    5.55555534     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         1100
+ Time:   0.831666648      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.530995607
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.06426262E-35
+ Elapsed time in seconds =    25.4966431
+ Elapsed time in hh:mm:ss =      0 h 00 m 25 s
+ Mean elapsed time per time step in seconds =    2.31787656E-02
+ Time steps done =         1100  out of        18000
+ Time steps remaining =        16900
+ Estimated remaining time in seconds =    391.721161
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 31 s
+ Estimated total run time in seconds =    417.217804
+ Estimated total run time in hh:mm:ss =      0 h 06 m 57 s
+ We have done    6.11111116     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         1200
+ Time:   0.998333335      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.518387675
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.73932942E-33
+ Elapsed time in seconds =    28.4691124
+ Elapsed time in hh:mm:ss =      0 h 00 m 28 s
+ Mean elapsed time per time step in seconds =    2.37242598E-02
+ Time steps done =         1200  out of        18000
+ Time steps remaining =        16800
+ Estimated remaining time in seconds =    398.567566
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 38 s
+ Estimated total run time in seconds =    427.036682
+ Estimated total run time in hh:mm:ss =      0 h 07 m 07 s
+ We have done    6.66666651     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         1300
+ Time:    1.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.500097096
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.94034550E-31
+ Elapsed time in seconds =    31.5642662
+ Elapsed time in hh:mm:ss =      0 h 00 m 31 s
+ Mean elapsed time per time step in seconds =    2.42802054E-02
+ Time steps done =         1300  out of        18000
+ Time steps remaining =        16700
+ Estimated remaining time in seconds =    405.479431
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 45 s
+ Estimated total run time in seconds =    437.043671
+ Estimated total run time in hh:mm:ss =      0 h 07 m 17 s
+ We have done    7.22222233     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         1400
+ Time:    1.33166671      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.487750083
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    5.91053756E-30
+ Elapsed time in seconds =    34.4717712
+ Elapsed time in hh:mm:ss =      0 h 00 m 34 s
+ Mean elapsed time per time step in seconds =    2.46226937E-02
+ Time steps done =         1400  out of        18000
+ Time steps remaining =        16600
+ Estimated remaining time in seconds =    408.736725
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 48 s
+ Estimated total run time in seconds =    443.208496
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    7.77777767     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         1500
+ Time:    1.49833333      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483428955
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.54685301E-28
+ Elapsed time in seconds =    37.4099770
+ Elapsed time in hh:mm:ss =      0 h 00 m 37 s
+ Mean elapsed time per time step in seconds =    2.49399841E-02
+ Time steps done =         1500  out of        18000
+ Time steps remaining =        16500
+ Estimated remaining time in seconds =    411.509735
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 51 s
+ Estimated total run time in seconds =    448.919739
+ Estimated total run time in hh:mm:ss =      0 h 07 m 28 s
+ We have done    8.33333302     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         1600
+ Time:    1.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483150244
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.52249723E-26
+ Elapsed time in seconds =    40.4923401
+ Elapsed time in hh:mm:ss =      0 h 00 m 40 s
+ Mean elapsed time per time step in seconds =    2.53077131E-02
+ Time steps done =         1600  out of        18000
+ Time steps remaining =        16400
+ Estimated remaining time in seconds =    415.046478
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 55 s
+ Estimated total run time in seconds =    455.538818
+ Estimated total run time in hh:mm:ss =      0 h 07 m 35 s
+ We have done    8.88888931     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         1700
+ Time:    1.83166671      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483322233
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.52731927E-25
+ Elapsed time in seconds =    43.2925797
+ Elapsed time in hh:mm:ss =      0 h 00 m 43 s
+ Mean elapsed time per time step in seconds =    2.54662242E-02
+ Time steps done =         1700  out of        18000
+ Time steps remaining =        16300
+ Estimated remaining time in seconds =    415.099457
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 55 s
+ Estimated total run time in seconds =    458.392029
+ Estimated total run time in hh:mm:ss =      0 h 07 m 38 s
+ We have done    9.44444466     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         1800
+ Time:    1.99833333      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483337522
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.95521684E-24
+ Elapsed time in seconds =    45.9687576
+ Elapsed time in hh:mm:ss =      0 h 00 m 45 s
+ Mean elapsed time per time step in seconds =    2.55381986E-02
+ Time steps done =         1800  out of        18000
+ Time steps remaining =        16200
+ Estimated remaining time in seconds =    413.718811
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 53 s
+ Estimated total run time in seconds =    459.687561
+ Estimated total run time in hh:mm:ss =      0 h 07 m 39 s
+ We have done    10.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         1900
+ Time:    2.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483980328
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.03941733E-22
+ Elapsed time in seconds =    48.7567406
+ Elapsed time in hh:mm:ss =      0 h 00 m 48 s
+ Mean elapsed time per time step in seconds =    2.56614424E-02
+ Time steps done =         1900  out of        18000
+ Time steps remaining =        16100
+ Estimated remaining time in seconds =    413.149231
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 53 s
+ Estimated total run time in seconds =    461.905945
+ Estimated total run time in hh:mm:ss =      0 h 07 m 41 s
+ We have done    10.5555553     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2000
+ Time:    2.33166671      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485657215
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.39204844E-21
+ Elapsed time in seconds =    51.5071068
+ Elapsed time in hh:mm:ss =      0 h 00 m 51 s
+ Mean elapsed time per time step in seconds =    2.57535540E-02
+ Time steps done =         2000  out of        18000
+ Time steps remaining =        16000
+ Estimated remaining time in seconds =    412.056854
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 52 s
+ Estimated total run time in seconds =    463.563965
+ Estimated total run time in hh:mm:ss =      0 h 07 m 43 s
+ We have done    11.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2100
+ Time:    2.49833322      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.487872988
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.02377799E-20
+ Elapsed time in seconds =    54.4065285
+ Elapsed time in hh:mm:ss =      0 h 00 m 54 s
+ Mean elapsed time per time step in seconds =    2.59078704E-02
+ Time steps done =         2100  out of        18000
+ Time steps remaining =        15900
+ Estimated remaining time in seconds =    411.935150
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 51 s
+ Estimated total run time in seconds =    466.341675
+ Estimated total run time in hh:mm:ss =      0 h 07 m 46 s
+ We have done    11.6666670     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2200
+ Time:    2.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.489555478
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    3.12179488E-19
+ Elapsed time in seconds =    57.4873886
+ Elapsed time in hh:mm:ss =      0 h 00 m 57 s
+ Mean elapsed time per time step in seconds =    2.61306316E-02
+ Time steps done =         2200  out of        18000
+ Time steps remaining =        15800
+ Estimated remaining time in seconds =    412.863983
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 52 s
+ Estimated total run time in seconds =    470.351379
+ Estimated total run time in hh:mm:ss =      0 h 07 m 50 s
+ We have done    12.2222223     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2300
+ Time:    2.83166671      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.489895374
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    4.52773232E-18
+ Elapsed time in seconds =    60.6730690
+ Elapsed time in hh:mm:ss =      0 h 01 m 00 s
+ Mean elapsed time per time step in seconds =    2.63795946E-02
+ Time steps done =         2300  out of        18000
+ Time steps remaining =        15700
+ Estimated remaining time in seconds =    414.159637
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 54 s
+ Estimated total run time in seconds =    474.832703
+ Estimated total run time in hh:mm:ss =      0 h 07 m 54 s
+ We have done    12.7777777     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2400
+ Time:    2.99833322      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.488831192
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    5.22625450E-17
+ Elapsed time in seconds =    63.6706886
+ Elapsed time in hh:mm:ss =      0 h 01 m 03 s
+ Mean elapsed time per time step in seconds =    2.65294537E-02
+ Time steps done =         2400  out of        18000
+ Time steps remaining =        15600
+ Estimated remaining time in seconds =    413.859467
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 53 s
+ Estimated total run time in seconds =    477.530151
+ Estimated total run time in hh:mm:ss =      0 h 07 m 57 s
+ We have done    13.3333330     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2500
+ Time:    3.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486985326
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.48361717E-15
+ Elapsed time in seconds =    66.8423233
+ Elapsed time in hh:mm:ss =      0 h 01 m 06 s
+ Mean elapsed time per time step in seconds =    2.67369300E-02
+ Time steps done =         2500  out of        18000
+ Time steps remaining =        15500
+ Estimated remaining time in seconds =    414.422424
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 54 s
+ Estimated total run time in seconds =    481.264740
+ Estimated total run time in hh:mm:ss =      0 h 08 m 01 s
+ We have done    13.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2600
+ Time:    3.33166671      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485073924
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.60881004E-15
+ Elapsed time in seconds =    70.0386963
+ Elapsed time in hh:mm:ss =      0 h 01 m 10 s
+ Mean elapsed time per time step in seconds =    2.69379597E-02
+ Time steps done =         2600  out of        18000
+ Time steps remaining =        15400
+ Estimated remaining time in seconds =    414.844574
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 54 s
+ Estimated total run time in seconds =    484.883270
+ Estimated total run time in hh:mm:ss =      0 h 08 m 04 s
+ We have done    14.4444447     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2700
+ Time:    3.49833322      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483828127
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    3.77356769E-14
+ Elapsed time in seconds =    73.0683136
+ Elapsed time in hh:mm:ss =      0 h 01 m 13 s
+ Mean elapsed time per time step in seconds =    2.70623378E-02
+ Time steps done =         2700  out of        18000
+ Time steps remaining =        15300
+ Estimated remaining time in seconds =    414.053772
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 54 s
+ Estimated total run time in seconds =    487.122070
+ Estimated total run time in hh:mm:ss =      0 h 08 m 07 s
+ We have done    15.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2800
+ Time:    3.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483784944
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.23104435E-13
+ Elapsed time in seconds =    75.8995209
+ Elapsed time in hh:mm:ss =      0 h 01 m 15 s
+ Mean elapsed time per time step in seconds =    2.71069705E-02
+ Time steps done =         2800  out of        18000
+ Time steps remaining =        15200
+ Estimated remaining time in seconds =    412.025970
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 52 s
+ Estimated total run time in seconds =    487.925476
+ Estimated total run time in hh:mm:ss =      0 h 08 m 07 s
+ We have done    15.5555553     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         2900
+ Time:    3.83166671      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484881669
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    3.05082809E-13
+ Elapsed time in seconds =    78.3824615
+ Elapsed time in hh:mm:ss =      0 h 01 m 18 s
+ Mean elapsed time per time step in seconds =    2.70284358E-02
+ Time steps done =         2900  out of        18000
+ Time steps remaining =        15100
+ Estimated remaining time in seconds =    408.129395
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 48 s
+ Estimated total run time in seconds =    486.511841
+ Estimated total run time in hh:mm:ss =      0 h 08 m 06 s
+ We have done    16.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         3000
+ Time:    3.99833322      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486288548
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    5.87245693E-13
+ Elapsed time in seconds =    80.8516541
+ Elapsed time in hh:mm:ss =      0 h 01 m 20 s
+ Mean elapsed time per time step in seconds =    2.69505512E-02
+ Time steps done =         3000  out of        18000
+ Time steps remaining =        15000
+ Estimated remaining time in seconds =    404.258270
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 44 s
+ Estimated total run time in seconds =    485.109924
+ Estimated total run time in hh:mm:ss =      0 h 08 m 05 s
+ We have done    16.6666660     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         3100
+ Time:    4.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.487109751
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.93916971E-13
+ Elapsed time in seconds =    83.3071442
+ Elapsed time in hh:mm:ss =      0 h 01 m 23 s
+ Mean elapsed time per time step in seconds =    2.68732738E-02
+ Time steps done =         3100  out of        18000
+ Time steps remaining =        14900
+ Estimated remaining time in seconds =    400.411774
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 40 s
+ Estimated total run time in seconds =    483.718933
+ Estimated total run time in hh:mm:ss =      0 h 08 m 03 s
+ We have done    17.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         3200
+ Time:    4.33166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.487032264
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.36804533E-12
+ Elapsed time in seconds =    85.7149887
+ Elapsed time in hh:mm:ss =      0 h 01 m 25 s
+ Mean elapsed time per time step in seconds =    2.67859325E-02
+ Time steps done =         3200  out of        18000
+ Time steps remaining =        14800
+ Estimated remaining time in seconds =    396.431793
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 36 s
+ Estimated total run time in seconds =    482.146790
+ Estimated total run time in hh:mm:ss =      0 h 08 m 02 s
+ We have done    17.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         3300
+ Time:    4.49833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486376137
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.66441264E-12
+ Elapsed time in seconds =    88.1571274
+ Elapsed time in hh:mm:ss =      0 h 01 m 28 s
+ Mean elapsed time per time step in seconds =    2.67142802E-02
+ Time steps done =         3300  out of        18000
+ Time steps remaining =        14700
+ Estimated remaining time in seconds =    392.699921
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 32 s
+ Estimated total run time in seconds =    480.857056
+ Estimated total run time in hh:mm:ss =      0 h 08 m 00 s
+ We have done    18.3333340     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         3400
+ Time:    4.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485755354
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.88159362E-12
+ Elapsed time in seconds =    90.6029968
+ Elapsed time in hh:mm:ss =      0 h 01 m 30 s
+ Mean elapsed time per time step in seconds =    2.66479403E-02
+ Time steps done =         3400  out of        18000
+ Time steps remaining =        14600
+ Estimated remaining time in seconds =    389.059906
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 29 s
+ Estimated total run time in seconds =    479.662903
+ Estimated total run time in hh:mm:ss =      0 h 07 m 59 s
+ We have done    18.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         3500
+ Time:    4.83166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485552967
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.00838955E-12
+ Elapsed time in seconds =    92.9341965
+ Elapsed time in hh:mm:ss =      0 h 01 m 32 s
+ Mean elapsed time per time step in seconds =    2.65526269E-02
+ Time steps done =         3500  out of        18000
+ Time steps remaining =        14500
+ Estimated remaining time in seconds =    385.013092
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 25 s
+ Estimated total run time in seconds =    477.947296
+ Estimated total run time in hh:mm:ss =      0 h 07 m 57 s
+ We have done    19.4444447     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         3600
+ Time:    4.99833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485625982
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.05727883E-12
+ Elapsed time in seconds =    95.1686630
+ Elapsed time in hh:mm:ss =      0 h 01 m 35 s
+ Mean elapsed time per time step in seconds =    2.64357384E-02
+ Time steps done =         3600  out of        18000
+ Time steps remaining =        14400
+ Estimated remaining time in seconds =    380.674652
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 20 s
+ Estimated total run time in seconds =    475.843292
+ Estimated total run time in hh:mm:ss =      0 h 07 m 55 s
+ We have done    20.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         3700
+ Time:    5.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485591412
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.21021530E-12
+ Elapsed time in seconds =    97.3903732
+ Elapsed time in hh:mm:ss =      0 h 01 m 37 s
+ Mean elapsed time per time step in seconds =    2.63217222E-02
+ Time steps done =         3700  out of        18000
+ Time steps remaining =        14300
+ Estimated remaining time in seconds =    376.400604
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 16 s
+ Estimated total run time in seconds =    473.790985
+ Estimated total run time in hh:mm:ss =      0 h 07 m 53 s
+ We have done    20.5555553     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         3800
+ Time:    5.33166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485343724
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.42495954E-12
+ Elapsed time in seconds =    99.6122589
+ Elapsed time in hh:mm:ss =      0 h 01 m 39 s
+ Mean elapsed time per time step in seconds =    2.62137540E-02
+ Time steps done =         3800  out of        18000
+ Time steps remaining =        14200
+ Estimated remaining time in seconds =    372.235291
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 12 s
+ Estimated total run time in seconds =    471.847565
+ Estimated total run time in hh:mm:ss =      0 h 07 m 51 s
+ We have done    21.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         3900
+ Time:    5.49833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485022932
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.67475256E-12
+ Elapsed time in seconds =    101.810394
+ Elapsed time in hh:mm:ss =      0 h 01 m 41 s
+ Mean elapsed time per time step in seconds =    2.61052288E-02
+ Time steps done =         3900  out of        18000
+ Time steps remaining =        14100
+ Estimated remaining time in seconds =    368.083740
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 08 s
+ Estimated total run time in seconds =    469.894135
+ Estimated total run time in hh:mm:ss =      0 h 07 m 49 s
+ We have done    21.6666660     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         4000
+ Time:    5.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484830022
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    2.96902368E-12
+ Elapsed time in seconds =    103.985817
+ Elapsed time in hh:mm:ss =      0 h 01 m 43 s
+ Mean elapsed time per time step in seconds =    2.59964541E-02
+ Time steps done =         4000  out of        18000
+ Time steps remaining =        14000
+ Estimated remaining time in seconds =    363.950348
+ Estimated remaining time in hh:mm:ss =      0 h 06 m 03 s
+ Estimated total run time in seconds =    467.936188
+ Estimated total run time in hh:mm:ss =      0 h 07 m 47 s
+ We have done    22.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4100
+ Time:    5.83166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484843969
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    3.27112252E-12
+ Elapsed time in seconds =    106.043999
+ Elapsed time in hh:mm:ss =      0 h 01 m 46 s
+ Mean elapsed time per time step in seconds =    2.58643907E-02
+ Time steps done =         4100  out of        18000
+ Time steps remaining =        13900
+ Estimated remaining time in seconds =    359.515015
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 59 s
+ Estimated total run time in seconds =    465.559021
+ Estimated total run time in hh:mm:ss =      0 h 07 m 45 s
+ We have done    22.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4200
+ Time:    5.99833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485010743
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    3.58631072E-12
+ Elapsed time in seconds =    108.085548
+ Elapsed time in hh:mm:ss =      0 h 01 m 48 s
+ Mean elapsed time per time step in seconds =    2.57346556E-02
+ Time steps done =         4200  out of        18000
+ Time steps remaining =        13800
+ Estimated remaining time in seconds =    355.138245
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 55 s
+ Estimated total run time in seconds =    463.223785
+ Estimated total run time in hh:mm:ss =      0 h 07 m 43 s
+ We have done    23.3333340     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4300
+ Time:    6.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485195309
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    3.93583863E-12
+ Elapsed time in seconds =    110.145523
+ Elapsed time in hh:mm:ss =      0 h 01 m 50 s
+ Mean elapsed time per time step in seconds =    2.56152377E-02
+ Time steps done =         4300  out of        18000
+ Time steps remaining =        13700
+ Estimated remaining time in seconds =    350.928741
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 50 s
+ Estimated total run time in seconds =    461.074280
+ Estimated total run time in hh:mm:ss =      0 h 07 m 41 s
+ We have done    23.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4400
+ Time:    6.33166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485398591
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    4.35253656E-12
+ Elapsed time in seconds =    112.350380
+ Elapsed time in hh:mm:ss =      0 h 01 m 52 s
+ Mean elapsed time per time step in seconds =    2.55341772E-02
+ Time steps done =         4400  out of        18000
+ Time steps remaining =        13600
+ Estimated remaining time in seconds =    347.264801
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 47 s
+ Estimated total run time in seconds =    459.615204
+ Estimated total run time in hh:mm:ss =      0 h 07 m 39 s
+ We have done    24.4444447     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4500
+ Time:    6.49833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485660762
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    4.79521501E-12
+ Elapsed time in seconds =    114.626678
+ Elapsed time in hh:mm:ss =      0 h 01 m 54 s
+ Mean elapsed time per time step in seconds =    2.54725963E-02
+ Time steps done =         4500  out of        18000
+ Time steps remaining =        13500
+ Estimated remaining time in seconds =    343.880035
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 43 s
+ Estimated total run time in seconds =    458.506714
+ Estimated total run time in hh:mm:ss =      0 h 07 m 38 s
+ We have done    25.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4600
+ Time:    6.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485842228
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    5.22541645E-12
+ Elapsed time in seconds =    116.926010
+ Elapsed time in hh:mm:ss =      0 h 01 m 56 s
+ Mean elapsed time per time step in seconds =    2.54186969E-02
+ Time steps done =         4600  out of        18000
+ Time steps remaining =        13400
+ Estimated remaining time in seconds =    340.610565
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 40 s
+ Estimated total run time in seconds =    457.536560
+ Estimated total run time in hh:mm:ss =      0 h 07 m 37 s
+ We have done    25.5555553     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4700
+ Time:    6.83166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485812664
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    5.61848484E-12
+ Elapsed time in seconds =    119.228188
+ Elapsed time in hh:mm:ss =      0 h 01 m 59 s
+ Mean elapsed time per time step in seconds =    2.53676996E-02
+ Time steps done =         4700  out of        18000
+ Time steps remaining =        13300
+ Estimated remaining time in seconds =    337.390411
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 37 s
+ Estimated total run time in seconds =    456.618591
+ Estimated total run time in hh:mm:ss =      0 h 07 m 36 s
+ We have done    26.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4800
+ Time:    6.99833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485667914
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    5.90745595E-12
+ Elapsed time in seconds =    121.520599
+ Elapsed time in hh:mm:ss =      0 h 02 m 01 s
+ Mean elapsed time per time step in seconds =    2.53167916E-02
+ Time steps done =         4800  out of        18000
+ Time steps remaining =        13200
+ Estimated remaining time in seconds =    334.181641
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 34 s
+ Estimated total run time in seconds =    455.702271
+ Estimated total run time in hh:mm:ss =      0 h 07 m 35 s
+ We have done    26.6666660     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         4900
+ Time:    7.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485636979
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    6.06496754E-12
+ Elapsed time in seconds =    123.810608
+ Elapsed time in hh:mm:ss =      0 h 02 m 03 s
+ Mean elapsed time per time step in seconds =    2.52674725E-02
+ Time steps done =         4900  out of        18000
+ Time steps remaining =        13100
+ Estimated remaining time in seconds =    331.003876
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 31 s
+ Estimated total run time in seconds =    454.814484
+ Estimated total run time in hh:mm:ss =      0 h 07 m 34 s
+ We have done    27.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         5000
+ Time:    7.33166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485830456
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    6.05036507E-12
+ Elapsed time in seconds =    126.109032
+ Elapsed time in hh:mm:ss =      0 h 02 m 06 s
+ Mean elapsed time per time step in seconds =    2.52218060E-02
+ Time steps done =         5000  out of        18000
+ Time steps remaining =        13000
+ Estimated remaining time in seconds =    327.883484
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 27 s
+ Estimated total run time in seconds =    453.992493
+ Estimated total run time in hh:mm:ss =      0 h 07 m 33 s
+ We have done    27.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5100
+ Time:    7.49833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486145318
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    5.85198123E-12
+ Elapsed time in seconds =    128.407547
+ Elapsed time in hh:mm:ss =      0 h 02 m 08 s
+ Mean elapsed time per time step in seconds =    2.51779500E-02
+ Time steps done =         5100  out of        18000
+ Time steps remaining =        12900
+ Estimated remaining time in seconds =    324.795563
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 24 s
+ Estimated total run time in seconds =    453.203094
+ Estimated total run time in hh:mm:ss =      0 h 07 m 33 s
+ We have done    28.3333340     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5200
+ Time:    7.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486246169
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    6.34618616E-12
+ Elapsed time in seconds =    130.709244
+ Elapsed time in hh:mm:ss =      0 h 02 m 10 s
+ Mean elapsed time per time step in seconds =    2.51363926E-02
+ Time steps done =         5200  out of        18000
+ Time steps remaining =        12800
+ Estimated remaining time in seconds =    321.745819
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 21 s
+ Estimated total run time in seconds =    452.455048
+ Estimated total run time in hh:mm:ss =      0 h 07 m 32 s
+ We have done    28.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5300
+ Time:    7.83166647      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485813797
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.18038910E-12
+ Elapsed time in seconds =    133.005142
+ Elapsed time in hh:mm:ss =      0 h 02 m 13 s
+ Mean elapsed time per time step in seconds =    2.50953082E-02
+ Time steps done =         5300  out of        18000
+ Time steps remaining =        12700
+ Estimated remaining time in seconds =    318.710419
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 18 s
+ Estimated total run time in seconds =    451.715546
+ Estimated total run time in hh:mm:ss =      0 h 07 m 31 s
+ We have done    29.4444447     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5400
+ Time:    7.99833345      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484946042
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.93155385E-12
+ Elapsed time in seconds =    135.319229
+ Elapsed time in hh:mm:ss =      0 h 02 m 15 s
+ Mean elapsed time per time step in seconds =    2.50591170E-02
+ Time steps done =         5400  out of        18000
+ Time steps remaining =        12600
+ Estimated remaining time in seconds =    315.744873
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 15 s
+ Estimated total run time in seconds =    451.064117
+ Estimated total run time in hh:mm:ss =      0 h 07 m 31 s
+ We have done    30.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5500
+ Time:    8.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484200388
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.21405877E-12
+ Elapsed time in seconds =    137.620834
+ Elapsed time in hh:mm:ss =      0 h 02 m 17 s
+ Mean elapsed time per time step in seconds =    2.50219703E-02
+ Time steps done =         5500  out of        18000
+ Time steps remaining =        12500
+ Estimated remaining time in seconds =    312.774628
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 12 s
+ Estimated total run time in seconds =    450.395477
+ Estimated total run time in hh:mm:ss =      0 h 07 m 30 s
+ We have done    30.5555553     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5600
+ Time:    8.33166695      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484136820
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.77562085E-12
+ Elapsed time in seconds =    139.923798
+ Elapsed time in hh:mm:ss =      0 h 02 m 19 s
+ Mean elapsed time per time step in seconds =    2.49863937E-02
+ Time steps done =         5600  out of        18000
+ Time steps remaining =        12400
+ Estimated remaining time in seconds =    309.831268
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 09 s
+ Estimated total run time in seconds =    449.755096
+ Estimated total run time in hh:mm:ss =      0 h 07 m 29 s
+ We have done    31.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5700
+ Time:    8.49833298      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484865397
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.40223464E-12
+ Elapsed time in seconds =    142.228012
+ Elapsed time in hh:mm:ss =      0 h 02 m 22 s
+ Mean elapsed time per time step in seconds =    2.49522831E-02
+ Time steps done =         5700  out of        18000
+ Time steps remaining =        12300
+ Estimated remaining time in seconds =    306.913086
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 06 s
+ Estimated total run time in seconds =    449.141083
+ Estimated total run time in hh:mm:ss =      0 h 07 m 29 s
+ We have done    31.6666660     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5800
+ Time:    8.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485995412
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.22427543E-12
+ Elapsed time in seconds =    144.534439
+ Elapsed time in hh:mm:ss =      0 h 02 m 24 s
+ Mean elapsed time per time step in seconds =    2.49197315E-02
+ Time steps done =         5800  out of        18000
+ Time steps remaining =        12200
+ Estimated remaining time in seconds =    304.020721
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 04 s
+ Estimated total run time in seconds =    448.555145
+ Estimated total run time in hh:mm:ss =      0 h 07 m 28 s
+ We have done    32.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         5900
+ Time:    8.83166695      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486893296
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.82214137E-12
+ Elapsed time in seconds =    146.845001
+ Elapsed time in hh:mm:ss =      0 h 02 m 26 s
+ Mean elapsed time per time step in seconds =    2.48889830E-02
+ Time steps done =         5900  out of        18000
+ Time steps remaining =        12100
+ Estimated remaining time in seconds =    301.156708
+ Estimated remaining time in hh:mm:ss =      0 h 05 m 01 s
+ Estimated total run time in seconds =    448.001678
+ Estimated total run time in hh:mm:ss =      0 h 07 m 28 s
+ We have done    32.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6000
+ Time:    8.99833298      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.487149090
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.69399908E-12
+ Elapsed time in seconds =    149.149658
+ Elapsed time in hh:mm:ss =      0 h 02 m 29 s
+ Mean elapsed time per time step in seconds =    2.48582773E-02
+ Time steps done =         6000  out of        18000
+ Time steps remaining =        12000
+ Estimated remaining time in seconds =    298.299316
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 58 s
+ Estimated total run time in seconds =    447.448975
+ Estimated total run time in hh:mm:ss =      0 h 07 m 27 s
+ We have done    33.3333321     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6100
+ Time:    9.16499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486756623
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.48517481E-12
+ Elapsed time in seconds =    151.452255
+ Elapsed time in hh:mm:ss =      0 h 02 m 31 s
+ Mean elapsed time per time step in seconds =    2.48282384E-02
+ Time steps done =         6100  out of        18000
+ Time steps remaining =        11900
+ Estimated remaining time in seconds =    295.456024
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 55 s
+ Estimated total run time in seconds =    446.908295
+ Estimated total run time in hh:mm:ss =      0 h 07 m 26 s
+ We have done    33.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6200
+ Time:    9.33166695      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485980988
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.18496963E-12
+ Elapsed time in seconds =    153.755447
+ Elapsed time in hh:mm:ss =      0 h 02 m 33 s
+ Mean elapsed time per time step in seconds =    2.47992668E-02
+ Time steps done =         6200  out of        18000
+ Time steps remaining =        11800
+ Estimated remaining time in seconds =    292.631348
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 52 s
+ Estimated total run time in seconds =    446.386810
+ Estimated total run time in hh:mm:ss =      0 h 07 m 26 s
+ We have done    34.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6300
+ Time:    9.49833298      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485122323
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.01167163E-12
+ Elapsed time in seconds =    156.060242
+ Elapsed time in hh:mm:ss =      0 h 02 m 36 s
+ Mean elapsed time per time step in seconds =    2.47714669E-02
+ Time steps done =         6300  out of        18000
+ Time steps remaining =        11700
+ Estimated remaining time in seconds =    289.826172
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 49 s
+ Estimated total run time in seconds =    445.886414
+ Estimated total run time in hh:mm:ss =      0 h 07 m 25 s
+ We have done    35.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6400
+ Time:    9.66499996      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484512776
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.14167571E-12
+ Elapsed time in seconds =    158.369308
+ Elapsed time in hh:mm:ss =      0 h 02 m 38 s
+ Mean elapsed time per time step in seconds =    2.47452036E-02
+ Time steps done =         6400  out of        18000
+ Time steps remaining =        11600
+ Estimated remaining time in seconds =    287.044373
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 47 s
+ Estimated total run time in seconds =    445.413666
+ Estimated total run time in hh:mm:ss =      0 h 07 m 25 s
+ We have done    35.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6500
+ Time:    9.83166695      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484407812
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.11833674E-12
+ Elapsed time in seconds =    160.666458
+ Elapsed time in hh:mm:ss =      0 h 02 m 40 s
+ Mean elapsed time per time step in seconds =    2.47179158E-02
+ Time steps done =         6500  out of        18000
+ Time steps remaining =        11500
+ Estimated remaining time in seconds =    284.256042
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 44 s
+ Estimated total run time in seconds =    444.922485
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    36.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6600
+ Time:    9.99833298      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484816551
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.06552828E-12
+ Elapsed time in seconds =    162.966476
+ Elapsed time in hh:mm:ss =      0 h 02 m 42 s
+ Mean elapsed time per time step in seconds =    2.46918891E-02
+ Time steps done =         6600  out of        18000
+ Time steps remaining =        11400
+ Estimated remaining time in seconds =    281.487549
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 41 s
+ Estimated total run time in seconds =    444.454010
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    36.6666679     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         6700
+ Time:    10.1650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485456318
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.11244605E-12
+ Elapsed time in seconds =    165.293121
+ Elapsed time in hh:mm:ss =      0 h 02 m 45 s
+ Mean elapsed time per time step in seconds =    2.46706139E-02
+ Time steps done =         6700  out of        18000
+ Time steps remaining =        11300
+ Estimated remaining time in seconds =    278.777924
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 38 s
+ Estimated total run time in seconds =    444.071045
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    37.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         6800
+ Time:    10.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486005247
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.14433070E-12
+ Elapsed time in seconds =    167.610046
+ Elapsed time in hh:mm:ss =      0 h 02 m 47 s
+ Mean elapsed time per time step in seconds =    2.46485360E-02
+ Time steps done =         6800  out of        18000
+ Time steps remaining =        11200
+ Estimated remaining time in seconds =    276.063599
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 36 s
+ Estimated total run time in seconds =    443.673645
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    37.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         6900
+ Time:    10.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486240566
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.47009312E-12
+ Elapsed time in seconds =    169.946014
+ Elapsed time in hh:mm:ss =      0 h 02 m 49 s
+ Mean elapsed time per time step in seconds =    2.46298574E-02
+ Time steps done =         6900  out of        18000
+ Time steps remaining =        11100
+ Estimated remaining time in seconds =    273.391418
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 33 s
+ Estimated total run time in seconds =    443.337463
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    38.3333321     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         7000
+ Time:    10.6650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486131132
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.40890725E-12
+ Elapsed time in seconds =    172.284531
+ Elapsed time in hh:mm:ss =      0 h 02 m 52 s
+ Mean elapsed time per time step in seconds =    2.46120766E-02
+ Time steps done =         7000  out of        18000
+ Time steps remaining =        11000
+ Estimated remaining time in seconds =    270.732849
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 30 s
+ Estimated total run time in seconds =    443.017365
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    38.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         7100
+ Time:    10.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485828966
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.20992189E-12
+ Elapsed time in seconds =    174.594421
+ Elapsed time in hh:mm:ss =      0 h 02 m 54 s
+ Mean elapsed time per time step in seconds =    2.45907623E-02
+ Time steps done =         7100  out of        18000
+ Time steps remaining =        10900
+ Estimated remaining time in seconds =    268.039307
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 28 s
+ Estimated total run time in seconds =    442.633728
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    39.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7200
+ Time:    10.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485566765
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.21969792E-12
+ Elapsed time in seconds =    176.906067
+ Elapsed time in hh:mm:ss =      0 h 02 m 56 s
+ Mean elapsed time per time step in seconds =    2.45702863E-02
+ Time steps done =         7200  out of        18000
+ Time steps remaining =        10800
+ Estimated remaining time in seconds =    265.359100
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 25 s
+ Estimated total run time in seconds =    442.265167
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    40.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7300
+ Time:    11.1650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485448837
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.69184238E-12
+ Elapsed time in seconds =    179.445221
+ Elapsed time in hh:mm:ss =      0 h 02 m 59 s
+ Mean elapsed time per time step in seconds =    2.45815385E-02
+ Time steps done =         7300  out of        18000
+ Time steps remaining =        10700
+ Estimated remaining time in seconds =    263.022461
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 23 s
+ Estimated total run time in seconds =    442.467682
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    40.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7400
+ Time:    11.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485436678
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.05930669E-12
+ Elapsed time in seconds =    181.875397
+ Elapsed time in hh:mm:ss =      0 h 03 m 01 s
+ Mean elapsed time per time step in seconds =    2.45777573E-02
+ Time steps done =         7400  out of        18000
+ Time steps remaining =        10600
+ Estimated remaining time in seconds =    260.524231
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 20 s
+ Estimated total run time in seconds =    442.399628
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    41.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7500
+ Time:    11.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485441238
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.53339491E-12
+ Elapsed time in seconds =    184.267838
+ Elapsed time in hh:mm:ss =      0 h 03 m 04 s
+ Mean elapsed time per time step in seconds =    2.45690439E-02
+ Time steps done =         7500  out of        18000
+ Time steps remaining =        10500
+ Estimated remaining time in seconds =    257.974976
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 17 s
+ Estimated total run time in seconds =    442.242798
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    41.6666679     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7600
+ Time:    11.6650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485429794
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.56728100E-12
+ Elapsed time in seconds =    186.825180
+ Elapsed time in hh:mm:ss =      0 h 03 m 06 s
+ Mean elapsed time per time step in seconds =    2.45822594E-02
+ Time steps done =         7600  out of        18000
+ Time steps remaining =        10400
+ Estimated remaining time in seconds =    255.655502
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 15 s
+ Estimated total run time in seconds =    442.480682
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    42.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7700
+ Time:    11.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485396385
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.62455810E-12
+ Elapsed time in seconds =    189.300049
+ Elapsed time in hh:mm:ss =      0 h 03 m 09 s
+ Mean elapsed time per time step in seconds =    2.45844219E-02
+ Time steps done =         7700  out of        18000
+ Time steps remaining =        10300
+ Estimated remaining time in seconds =    253.219543
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 13 s
+ Estimated total run time in seconds =    442.519592
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    42.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7800
+ Time:    11.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485389382
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.75685028E-12
+ Elapsed time in seconds =    191.731613
+ Elapsed time in hh:mm:ss =      0 h 03 m 11 s
+ Mean elapsed time per time step in seconds =    2.45809760E-02
+ Time steps done =         7800  out of        18000
+ Time steps remaining =        10200
+ Estimated remaining time in seconds =    250.725952
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 10 s
+ Estimated total run time in seconds =    442.457581
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    43.3333321     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         7900
+ Time:    12.1650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485497862
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.61369959E-12
+ Elapsed time in seconds =    194.099518
+ Elapsed time in hh:mm:ss =      0 h 03 m 14 s
+ Mean elapsed time per time step in seconds =    2.45695598E-02
+ Time steps done =         7900  out of        18000
+ Time steps remaining =        10100
+ Estimated remaining time in seconds =    248.152557
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 08 s
+ Estimated total run time in seconds =    442.252075
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    43.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8000
+ Time:    12.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485681087
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.00794243E-11
+ Elapsed time in seconds =    196.497559
+ Elapsed time in hh:mm:ss =      0 h 03 m 16 s
+ Mean elapsed time per time step in seconds =    2.45621949E-02
+ Time steps done =         8000  out of        18000
+ Time steps remaining =        10000
+ Estimated remaining time in seconds =    245.621948
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 05 s
+ Estimated total run time in seconds =    442.119507
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    44.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8100
+ Time:    12.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485766649
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.00958590E-11
+ Elapsed time in seconds =    198.883331
+ Elapsed time in hh:mm:ss =      0 h 03 m 18 s
+ Mean elapsed time per time step in seconds =    2.45534983E-02
+ Time steps done =         8100  out of        18000
+ Time steps remaining =         9900
+ Estimated remaining time in seconds =    243.079636
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 03 s
+ Estimated total run time in seconds =    441.962982
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    45.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8200
+ Time:    12.6650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485720187
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.75575263E-12
+ Elapsed time in seconds =    201.387451
+ Elapsed time in hh:mm:ss =      0 h 03 m 21 s
+ Mean elapsed time per time step in seconds =    2.45594457E-02
+ Time steps done =         8200  out of        18000
+ Time steps remaining =         9800
+ Estimated remaining time in seconds =    240.682556
+ Estimated remaining time in hh:mm:ss =      0 h 04 m 00 s
+ Estimated total run time in seconds =    442.070007
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    45.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8300
+ Time:    12.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485653549
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.28293466E-12
+ Elapsed time in seconds =    203.744446
+ Elapsed time in hh:mm:ss =      0 h 03 m 23 s
+ Mean elapsed time per time step in seconds =    2.45475248E-02
+ Time steps done =         8300  out of        18000
+ Time steps remaining =         9700
+ Estimated remaining time in seconds =    238.110992
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 58 s
+ Estimated total run time in seconds =    441.855438
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    46.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8400
+ Time:    12.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485612720
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.82598335E-12
+ Elapsed time in seconds =    206.108475
+ Elapsed time in hh:mm:ss =      0 h 03 m 26 s
+ Mean elapsed time per time step in seconds =    2.45367233E-02
+ Time steps done =         8400  out of        18000
+ Time steps remaining =         9600
+ Estimated remaining time in seconds =    235.552536
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 55 s
+ Estimated total run time in seconds =    441.661011
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    46.6666679     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8500
+ Time:    13.1650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485528558
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.54058491E-12
+ Elapsed time in seconds =    208.446045
+ Elapsed time in hh:mm:ss =      0 h 03 m 28 s
+ Mean elapsed time per time step in seconds =    2.45230645E-02
+ Time steps done =         8500  out of        18000
+ Time steps remaining =         9500
+ Estimated remaining time in seconds =    232.969116
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 52 s
+ Estimated total run time in seconds =    441.415161
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    47.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8600
+ Time:    13.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485415936
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.24411459E-12
+ Elapsed time in seconds =    210.887344
+ Elapsed time in hh:mm:ss =      0 h 03 m 30 s
+ Mean elapsed time per time step in seconds =    2.45217849E-02
+ Time steps done =         8600  out of        18000
+ Time steps remaining =         9400
+ Estimated remaining time in seconds =    230.504776
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 50 s
+ Estimated total run time in seconds =    441.392120
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    47.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8700
+ Time:    13.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485388815
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.56962331E-12
+ Elapsed time in seconds =    213.415390
+ Elapsed time in hh:mm:ss =      0 h 03 m 33 s
+ Mean elapsed time per time step in seconds =    2.45305058E-02
+ Time steps done =         8700  out of        18000
+ Time steps remaining =         9300
+ Estimated remaining time in seconds =    228.133698
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 48 s
+ Estimated total run time in seconds =    441.549103
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    48.3333321     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8800
+ Time:    13.6650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485522449
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.56523446E-12
+ Elapsed time in seconds =    215.930328
+ Elapsed time in hh:mm:ss =      0 h 03 m 35 s
+ Mean elapsed time per time step in seconds =    2.45375372E-02
+ Time steps done =         8800  out of        18000
+ Time steps remaining =         9200
+ Estimated remaining time in seconds =    225.745346
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 45 s
+ Estimated total run time in seconds =    441.675690
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    48.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         8900
+ Time:    13.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485680342
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.18165934E-12
+ Elapsed time in seconds =    218.276535
+ Elapsed time in hh:mm:ss =      0 h 03 m 38 s
+ Mean elapsed time per time step in seconds =    2.45254543E-02
+ Time steps done =         8900  out of        18000
+ Time steps remaining =         9100
+ Estimated remaining time in seconds =    223.181625
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 43 s
+ Estimated total run time in seconds =    441.458160
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    49.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         9000
+ Time:    13.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485696256
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.54979499E-12
+ Elapsed time in seconds =    220.573624
+ Elapsed time in hh:mm:ss =      0 h 03 m 40 s
+ Mean elapsed time per time step in seconds =    2.45081801E-02
+ Time steps done =         9000  out of        18000
+ Time steps remaining =         9000
+ Estimated remaining time in seconds =    220.573624
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 40 s
+ Estimated total run time in seconds =    441.147247
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    50.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         9100
+ Time:    14.1650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485534042
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.64676950E-12
+ Elapsed time in seconds =    222.852966
+ Elapsed time in hh:mm:ss =      0 h 03 m 42 s
+ Mean elapsed time per time step in seconds =    2.44893357E-02
+ Time steps done =         9100  out of        18000
+ Time steps remaining =         8900
+ Estimated remaining time in seconds =    217.955093
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 37 s
+ Estimated total run time in seconds =    440.808044
+ Estimated total run time in hh:mm:ss =      0 h 07 m 20 s
+ We have done    50.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         9200
+ Time:    14.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485295117
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.75201431E-12
+ Elapsed time in seconds =    225.142105
+ Elapsed time in hh:mm:ss =      0 h 03 m 45 s
+ Mean elapsed time per time step in seconds =    2.44719684E-02
+ Time steps done =         9200  out of        18000
+ Time steps remaining =         8800
+ Estimated remaining time in seconds =    215.353317
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 35 s
+ Estimated total run time in seconds =    440.495422
+ Estimated total run time in hh:mm:ss =      0 h 07 m 20 s
+ We have done    51.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         9300
+ Time:    14.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485028982
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.77201133E-12
+ Elapsed time in seconds =    227.424835
+ Elapsed time in hh:mm:ss =      0 h 03 m 47 s
+ Mean elapsed time per time step in seconds =    2.44542845E-02
+ Time steps done =         9300  out of        18000
+ Time steps remaining =         8700
+ Estimated remaining time in seconds =    212.752274
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 32 s
+ Estimated total run time in seconds =    440.177124
+ Estimated total run time in hh:mm:ss =      0 h 07 m 20 s
+ We have done    51.6666679     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         9400
+ Time:    14.6650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484764576
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.79142723E-12
+ Elapsed time in seconds =    229.710342
+ Elapsed time in hh:mm:ss =      0 h 03 m 49 s
+ Mean elapsed time per time step in seconds =    2.44372711E-02
+ Time steps done =         9400  out of        18000
+ Time steps remaining =         8600
+ Estimated remaining time in seconds =    210.160522
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 30 s
+ Estimated total run time in seconds =    439.870880
+ Estimated total run time in hh:mm:ss =      0 h 07 m 19 s
+ We have done    52.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #         9500
+ Time:    14.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484551489
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.86198190E-12
+ Elapsed time in seconds =    232.007660
+ Elapsed time in hh:mm:ss =      0 h 03 m 52 s
+ Mean elapsed time per time step in seconds =    2.44218595E-02
+ Time steps done =         9500  out of        18000
+ Time steps remaining =         8500
+ Estimated remaining time in seconds =    207.585800
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 27 s
+ Estimated total run time in seconds =    439.593445
+ Estimated total run time in hh:mm:ss =      0 h 07 m 19 s
+ We have done    52.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         9600
+ Time:    14.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484417677
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.94886986E-12
+ Elapsed time in seconds =    234.380997
+ Elapsed time in hh:mm:ss =      0 h 03 m 54 s
+ Mean elapsed time per time step in seconds =    2.44146865E-02
+ Time steps done =         9600  out of        18000
+ Time steps remaining =         8400
+ Estimated remaining time in seconds =    205.083374
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 25 s
+ Estimated total run time in seconds =    439.464355
+ Estimated total run time in hh:mm:ss =      0 h 07 m 19 s
+ We have done    53.3333321     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         9700
+ Time:    15.1650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484441251
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.80245226E-12
+ Elapsed time in seconds =    236.845963
+ Elapsed time in hh:mm:ss =      0 h 03 m 56 s
+ Mean elapsed time per time step in seconds =    2.44171098E-02
+ Time steps done =         9700  out of        18000
+ Time steps remaining =         8300
+ Estimated remaining time in seconds =    202.662003
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 22 s
+ Estimated total run time in seconds =    439.507965
+ Estimated total run time in hh:mm:ss =      0 h 07 m 19 s
+ We have done    53.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         9800
+ Time:    15.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484756976
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.68931360E-12
+ Elapsed time in seconds =    239.367859
+ Elapsed time in hh:mm:ss =      0 h 03 m 59 s
+ Mean elapsed time per time step in seconds =    2.44252924E-02
+ Time steps done =         9800  out of        18000
+ Time steps remaining =         8200
+ Estimated remaining time in seconds =    200.287399
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 20 s
+ Estimated total run time in seconds =    439.655243
+ Estimated total run time in hh:mm:ss =      0 h 07 m 19 s
+ We have done    54.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #         9900
+ Time:    15.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485416561
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    7.90530055E-12
+ Elapsed time in seconds =    241.823532
+ Elapsed time in hh:mm:ss =      0 h 04 m 01 s
+ Mean elapsed time per time step in seconds =    2.44266186E-02
+ Time steps done =         9900  out of        18000
+ Time steps remaining =         8100
+ Estimated remaining time in seconds =    197.855621
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 17 s
+ Estimated total run time in seconds =    439.679138
+ Estimated total run time in hh:mm:ss =      0 h 07 m 19 s
+ We have done    55.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10000
+ Time:    15.6650000      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486139596
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.19291076E-12
+ Elapsed time in seconds =    244.507874
+ Elapsed time in hh:mm:ss =      0 h 04 m 04 s
+ Mean elapsed time per time step in seconds =    2.44507883E-02
+ Time steps done =        10000  out of        18000
+ Time steps remaining =         8000
+ Estimated remaining time in seconds =    195.606308
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 15 s
+ Estimated total run time in seconds =    440.114197
+ Estimated total run time in hh:mm:ss =      0 h 07 m 20 s
+ We have done    55.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10100
+ Time:    15.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486564487
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.16679623E-12
+ Elapsed time in seconds =    247.517868
+ Elapsed time in hh:mm:ss =      0 h 04 m 07 s
+ Mean elapsed time per time step in seconds =    2.45067198E-02
+ Time steps done =        10100  out of        18000
+ Time steps remaining =         7900
+ Estimated remaining time in seconds =    193.603073
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 13 s
+ Estimated total run time in seconds =    441.120941
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    56.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10200
+ Time:    15.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486550003
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.49519760E-12
+ Elapsed time in seconds =    250.400787
+ Elapsed time in hh:mm:ss =      0 h 04 m 10 s
+ Mean elapsed time per time step in seconds =    2.45490968E-02
+ Time steps done =        10200  out of        18000
+ Time steps remaining =         7800
+ Estimated remaining time in seconds =    191.482956
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 11 s
+ Estimated total run time in seconds =    441.883759
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    56.6666679     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10300
+ Time:    16.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486173868
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.42544871E-12
+ Elapsed time in seconds =    252.784454
+ Elapsed time in hh:mm:ss =      0 h 04 m 12 s
+ Mean elapsed time per time step in seconds =    2.45421808E-02
+ Time steps done =        10300  out of        18000
+ Time steps remaining =         7700
+ Estimated remaining time in seconds =    188.974792
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 08 s
+ Estimated total run time in seconds =    441.759247
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    57.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10400
+ Time:    16.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485608011
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.71950082E-12
+ Elapsed time in seconds =    255.115158
+ Elapsed time in hh:mm:ss =      0 h 04 m 15 s
+ Mean elapsed time per time step in seconds =    2.45303027E-02
+ Time steps done =        10400  out of        18000
+ Time steps remaining =         7600
+ Estimated remaining time in seconds =    186.430298
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 06 s
+ Estimated total run time in seconds =    441.545471
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    57.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10500
+ Time:    16.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485135585
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    8.89632118E-12
+ Elapsed time in seconds =    257.528870
+ Elapsed time in hh:mm:ss =      0 h 04 m 17 s
+ Mean elapsed time per time step in seconds =    2.45265588E-02
+ Time steps done =        10500  out of        18000
+ Time steps remaining =         7500
+ Estimated remaining time in seconds =    183.949188
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 03 s
+ Estimated total run time in seconds =    441.478058
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    58.3333321     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10600
+ Time:    16.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484980315
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.41738614E-12
+ Elapsed time in seconds =    259.993408
+ Elapsed time in hh:mm:ss =      0 h 04 m 19 s
+ Mean elapsed time per time step in seconds =    2.45276783E-02
+ Time steps done =        10600  out of        18000
+ Time steps remaining =         7400
+ Estimated remaining time in seconds =    181.504822
+ Estimated remaining time in hh:mm:ss =      0 h 03 m 01 s
+ Estimated total run time in seconds =    441.498199
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    58.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10700
+ Time:    16.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485159397
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.61590616E-12
+ Elapsed time in seconds =    262.541626
+ Elapsed time in hh:mm:ss =      0 h 04 m 22 s
+ Mean elapsed time per time step in seconds =    2.45365985E-02
+ Time steps done =        10700  out of        18000
+ Time steps remaining =         7300
+ Estimated remaining time in seconds =    179.117172
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 59 s
+ Estimated total run time in seconds =    441.658783
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    59.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10800
+ Time:    16.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485530436
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.39388498E-12
+ Elapsed time in seconds =    265.020477
+ Elapsed time in hh:mm:ss =      0 h 04 m 25 s
+ Mean elapsed time per time step in seconds =    2.45389324E-02
+ Time steps done =        10800  out of        18000
+ Time steps remaining =         7200
+ Estimated remaining time in seconds =    176.680313
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 56 s
+ Estimated total run time in seconds =    441.700775
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    60.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        10900
+ Time:    17.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485881656
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.03073970E-12
+ Elapsed time in seconds =    267.490967
+ Elapsed time in hh:mm:ss =      0 h 04 m 27 s
+ Mean elapsed time per time step in seconds =    2.45404560E-02
+ Time steps done =        10900  out of        18000
+ Time steps remaining =         7100
+ Estimated remaining time in seconds =    174.237244
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 54 s
+ Estimated total run time in seconds =    441.728210
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    60.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        11000
+ Time:    17.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486063540
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.04981905E-12
+ Elapsed time in seconds =    269.986450
+ Elapsed time in hh:mm:ss =      0 h 04 m 29 s
+ Mean elapsed time per time step in seconds =    2.45442241E-02
+ Time steps done =        11000  out of        18000
+ Time steps remaining =         7000
+ Estimated remaining time in seconds =    171.809570
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 51 s
+ Estimated total run time in seconds =    441.796021
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    61.1111107     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        11100
+ Time:    17.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486051917
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.25058554E-12
+ Elapsed time in seconds =    272.459808
+ Elapsed time in hh:mm:ss =      0 h 04 m 32 s
+ Mean elapsed time per time step in seconds =    2.45459285E-02
+ Time steps done =        11100  out of        18000
+ Time steps remaining =         6900
+ Estimated remaining time in seconds =    169.366913
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 49 s
+ Estimated total run time in seconds =    441.826721
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    61.6666679     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        11200
+ Time:    17.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485902399
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.56352272E-12
+ Elapsed time in seconds =    274.900177
+ Elapsed time in hh:mm:ss =      0 h 04 m 34 s
+ Mean elapsed time per time step in seconds =    2.45446600E-02
+ Time steps done =        11200  out of        18000
+ Time steps remaining =         6800
+ Estimated remaining time in seconds =    166.903687
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 46 s
+ Estimated total run time in seconds =    441.803864
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    62.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        11300
+ Time:    17.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485620886
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.33905731E-12
+ Elapsed time in seconds =    277.391052
+ Elapsed time in hh:mm:ss =      0 h 04 m 37 s
+ Mean elapsed time per time step in seconds =    2.45478787E-02
+ Time steps done =        11300  out of        18000
+ Time steps remaining =         6700
+ Estimated remaining time in seconds =    164.470795
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 44 s
+ Estimated total run time in seconds =    441.861847
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    62.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        11400
+ Time:    17.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485285252
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.05047998E-12
+ Elapsed time in seconds =    279.851257
+ Elapsed time in hh:mm:ss =      0 h 04 m 39 s
+ Mean elapsed time per time step in seconds =    2.45483574E-02
+ Time steps done =        11400  out of        18000
+ Time steps remaining =         6600
+ Estimated remaining time in seconds =    162.019150
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 42 s
+ Estimated total run time in seconds =    441.870422
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    63.3333321     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        11500
+ Time:    18.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485095769
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.08090183E-12
+ Elapsed time in seconds =    282.215942
+ Elapsed time in hh:mm:ss =      0 h 04 m 42 s
+ Mean elapsed time per time step in seconds =    2.45405175E-02
+ Time steps done =        11500  out of        18000
+ Time steps remaining =         6500
+ Estimated remaining time in seconds =    159.513367
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 39 s
+ Estimated total run time in seconds =    441.729309
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    63.8888893     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        11600
+ Time:    18.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485162467
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.69772439E-12
+ Elapsed time in seconds =    284.584808
+ Elapsed time in hh:mm:ss =      0 h 04 m 44 s
+ Mean elapsed time per time step in seconds =    2.45331731E-02
+ Time steps done =        11600  out of        18000
+ Time steps remaining =         6400
+ Estimated remaining time in seconds =    157.012314
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 37 s
+ Estimated total run time in seconds =    441.597107
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    64.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        11700
+ Time:    18.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485373288
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.87762996E-12
+ Elapsed time in seconds =    286.957672
+ Elapsed time in hh:mm:ss =      0 h 04 m 46 s
+ Mean elapsed time per time step in seconds =    2.45262962E-02
+ Time steps done =        11700  out of        18000
+ Time steps remaining =         6300
+ Estimated remaining time in seconds =    154.515671
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 34 s
+ Estimated total run time in seconds =    441.473328
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    65.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        11800
+ Time:    18.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485542238
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.82823285E-12
+ Elapsed time in seconds =    289.351990
+ Elapsed time in hh:mm:ss =      0 h 04 m 49 s
+ Mean elapsed time per time step in seconds =    2.45213546E-02
+ Time steps done =        11800  out of        18000
+ Time steps remaining =         6200
+ Estimated remaining time in seconds =    152.032410
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 32 s
+ Estimated total run time in seconds =    441.384399
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    65.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        11900
+ Time:    18.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485634953
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.84636157E-12
+ Elapsed time in seconds =    291.804260
+ Elapsed time in hh:mm:ss =      0 h 04 m 51 s
+ Mean elapsed time per time step in seconds =    2.45213676E-02
+ Time steps done =        11900  out of        18000
+ Time steps remaining =         6100
+ Estimated remaining time in seconds =    149.580338
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 29 s
+ Estimated total run time in seconds =    441.384613
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    66.1111145     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12000
+ Time:    18.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485724807
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.58402455E-12
+ Elapsed time in seconds =    294.182373
+ Elapsed time in hh:mm:ss =      0 h 04 m 54 s
+ Mean elapsed time per time step in seconds =    2.45151985E-02
+ Time steps done =        12000  out of        18000
+ Time steps remaining =         6000
+ Estimated remaining time in seconds =    147.091187
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 27 s
+ Estimated total run time in seconds =    441.273590
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    66.6666641     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12100
+ Time:    19.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485890001
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.39718442E-12
+ Elapsed time in seconds =    296.625610
+ Elapsed time in hh:mm:ss =      0 h 04 m 56 s
+ Mean elapsed time per time step in seconds =    2.45145131E-02
+ Time steps done =        12100  out of        18000
+ Time steps remaining =         5900
+ Estimated remaining time in seconds =    144.635620
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 24 s
+ Estimated total run time in seconds =    441.261230
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    67.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12200
+ Time:    19.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486042768
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.43915605E-12
+ Elapsed time in seconds =    299.091248
+ Elapsed time in hh:mm:ss =      0 h 04 m 59 s
+ Mean elapsed time per time step in seconds =    2.45156754E-02
+ Time steps done =        12200  out of        18000
+ Time steps remaining =         5800
+ Estimated remaining time in seconds =    142.190918
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 22 s
+ Estimated total run time in seconds =    441.282166
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    67.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12300
+ Time:    19.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486021996
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    9.59679732E-12
+ Elapsed time in seconds =    301.568237
+ Elapsed time in hh:mm:ss =      0 h 05 m 01 s
+ Mean elapsed time per time step in seconds =    2.45177429E-02
+ Time steps done =        12300  out of        18000
+ Time steps remaining =         5700
+ Estimated remaining time in seconds =    139.751129
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 19 s
+ Estimated total run time in seconds =    441.319366
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    68.3333359     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12400
+ Time:    19.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485815883
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.03431473E-11
+ Elapsed time in seconds =    304.031647
+ Elapsed time in hh:mm:ss =      0 h 05 m 04 s
+ Mean elapsed time per time step in seconds =    2.45186798E-02
+ Time steps done =        12400  out of        18000
+ Time steps remaining =         5600
+ Estimated remaining time in seconds =    137.304611
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 17 s
+ Estimated total run time in seconds =    441.336243
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    68.8888855     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12500
+ Time:    19.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485647857
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.12276551E-11
+ Elapsed time in seconds =    306.500519
+ Elapsed time in hh:mm:ss =      0 h 05 m 06 s
+ Mean elapsed time per time step in seconds =    2.45200414E-02
+ Time steps done =        12500  out of        18000
+ Time steps remaining =         5500
+ Estimated remaining time in seconds =    134.860229
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 14 s
+ Estimated total run time in seconds =    441.360748
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    69.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12600
+ Time:    19.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485667139
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.16544586E-11
+ Elapsed time in seconds =    308.973877
+ Elapsed time in hh:mm:ss =      0 h 05 m 08 s
+ Mean elapsed time per time step in seconds =    2.45217383E-02
+ Time steps done =        12600  out of        18000
+ Time steps remaining =         5400
+ Estimated remaining time in seconds =    132.417389
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 12 s
+ Estimated total run time in seconds =    441.391266
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    70.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12700
+ Time:    20.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485813588
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.18147480E-11
+ Elapsed time in seconds =    311.428802
+ Elapsed time in hh:mm:ss =      0 h 05 m 11 s
+ Mean elapsed time per time step in seconds =    2.45219525E-02
+ Time steps done =        12700  out of        18000
+ Time steps remaining =         5300
+ Estimated remaining time in seconds =    129.966354
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 09 s
+ Estimated total run time in seconds =    441.395142
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    70.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12800
+ Time:    20.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485922664
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.20594376E-11
+ Elapsed time in seconds =    313.876343
+ Elapsed time in hh:mm:ss =      0 h 05 m 13 s
+ Mean elapsed time per time step in seconds =    2.45215893E-02
+ Time steps done =        12800  out of        18000
+ Time steps remaining =         5200
+ Estimated remaining time in seconds =    127.512268
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 07 s
+ Estimated total run time in seconds =    441.388611
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    71.1111145     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        12900
+ Time:    20.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485918164
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.23538593E-11
+ Elapsed time in seconds =    316.343567
+ Elapsed time in hh:mm:ss =      0 h 05 m 16 s
+ Mean elapsed time per time step in seconds =    2.45227572E-02
+ Time steps done =        12900  out of        18000
+ Time steps remaining =         5100
+ Estimated remaining time in seconds =    125.066055
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 05 s
+ Estimated total run time in seconds =    441.409607
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    71.6666641     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13000
+ Time:    20.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485829413
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.30504904E-11
+ Elapsed time in seconds =    318.844482
+ Elapsed time in hh:mm:ss =      0 h 05 m 18 s
+ Mean elapsed time per time step in seconds =    2.45264992E-02
+ Time steps done =        13000  out of        18000
+ Time steps remaining =         5000
+ Estimated remaining time in seconds =    122.632492
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 02 s
+ Estimated total run time in seconds =    441.476990
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    72.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13100
+ Time:    20.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485738516
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.34415335E-11
+ Elapsed time in seconds =    321.511078
+ Elapsed time in hh:mm:ss =      0 h 05 m 21 s
+ Mean elapsed time per time step in seconds =    2.45428290E-02
+ Time steps done =        13100  out of        18000
+ Time steps remaining =         4900
+ Estimated remaining time in seconds =    120.259865
+ Estimated remaining time in hh:mm:ss =      0 h 02 m 00 s
+ Estimated total run time in seconds =    441.770935
+ Estimated total run time in hh:mm:ss =      0 h 07 m 21 s
+ We have done    72.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13200
+ Time:    20.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485674292
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.35665160E-11
+ Elapsed time in seconds =    324.152039
+ Elapsed time in hh:mm:ss =      0 h 05 m 24 s
+ Mean elapsed time per time step in seconds =    2.45569721E-02
+ Time steps done =        13200  out of        18000
+ Time steps remaining =         4800
+ Estimated remaining time in seconds =    117.873466
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 57 s
+ Estimated total run time in seconds =    442.025513
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    73.3333359     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13300
+ Time:    21.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485624254
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.36290571E-11
+ Elapsed time in seconds =    327.280090
+ Elapsed time in hh:mm:ss =      0 h 05 m 27 s
+ Mean elapsed time per time step in seconds =    2.46075261E-02
+ Time steps done =        13300  out of        18000
+ Time steps remaining =         4700
+ Estimated remaining time in seconds =    115.655373
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 55 s
+ Estimated total run time in seconds =    442.935486
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    73.8888855     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13400
+ Time:    21.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485596150
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.37272754E-11
+ Elapsed time in seconds =    330.074432
+ Elapsed time in hh:mm:ss =      0 h 05 m 30 s
+ Mean elapsed time per time step in seconds =    2.46324204E-02
+ Time steps done =        13400  out of        18000
+ Time steps remaining =         4600
+ Estimated remaining time in seconds =    113.309135
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 53 s
+ Estimated total run time in seconds =    443.383545
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    74.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13500
+ Time:    21.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485607296
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.38582375E-11
+ Elapsed time in seconds =    332.539581
+ Elapsed time in hh:mm:ss =      0 h 05 m 32 s
+ Mean elapsed time per time step in seconds =    2.46325620E-02
+ Time steps done =        13500  out of        18000
+ Time steps remaining =         4500
+ Estimated remaining time in seconds =    110.846527
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 50 s
+ Estimated total run time in seconds =    443.386108
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    75.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13600
+ Time:    21.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485644281
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.40953499E-11
+ Elapsed time in seconds =    335.093781
+ Elapsed time in hh:mm:ss =      0 h 05 m 35 s
+ Mean elapsed time per time step in seconds =    2.46392488E-02
+ Time steps done =        13600  out of        18000
+ Time steps remaining =         4400
+ Estimated remaining time in seconds =    108.412697
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 48 s
+ Estimated total run time in seconds =    443.506470
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    75.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13700
+ Time:    21.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485725671
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.44567379E-11
+ Elapsed time in seconds =    337.522369
+ Elapsed time in hh:mm:ss =      0 h 05 m 37 s
+ Mean elapsed time per time step in seconds =    2.46366691E-02
+ Time steps done =        13700  out of        18000
+ Time steps remaining =         4300
+ Estimated remaining time in seconds =    105.937675
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 45 s
+ Estimated total run time in seconds =    443.460022
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    76.1111145     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13800
+ Time:    21.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485934764
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.46352271E-11
+ Elapsed time in seconds =    339.917542
+ Elapsed time in hh:mm:ss =      0 h 05 m 39 s
+ Mean elapsed time per time step in seconds =    2.46317051E-02
+ Time steps done =        13800  out of        18000
+ Time steps remaining =         4200
+ Estimated remaining time in seconds =    103.453163
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 43 s
+ Estimated total run time in seconds =    443.370697
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    76.6666641     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        13900
+ Time:    22.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486277729
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.47442180E-11
+ Elapsed time in seconds =    342.277496
+ Elapsed time in hh:mm:ss =      0 h 05 m 42 s
+ Mean elapsed time per time step in seconds =    2.46242806E-02
+ Time steps done =        13900  out of        18000
+ Time steps remaining =         4100
+ Estimated remaining time in seconds =    100.959549
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 40 s
+ Estimated total run time in seconds =    443.237061
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    77.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        14000
+ Time:    22.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486608595
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.46270582E-11
+ Elapsed time in seconds =    344.723755
+ Elapsed time in hh:mm:ss =      0 h 05 m 44 s
+ Mean elapsed time per time step in seconds =    2.46231258E-02
+ Time steps done =        14000  out of        18000
+ Time steps remaining =         4000
+ Estimated remaining time in seconds =    98.4925079
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 38 s
+ Estimated total run time in seconds =    443.216278
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    77.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        14100
+ Time:    22.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486674190
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.47641257E-11
+ Elapsed time in seconds =    347.531830
+ Elapsed time in hh:mm:ss =      0 h 05 m 47 s
+ Mean elapsed time per time step in seconds =    2.46476475E-02
+ Time steps done =        14100  out of        18000
+ Time steps remaining =         3900
+ Estimated remaining time in seconds =    96.1258240
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 36 s
+ Estimated total run time in seconds =    443.657654
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    78.3333359     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        14200
+ Time:    22.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486333907
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.49083280E-11
+ Elapsed time in seconds =    350.261505
+ Elapsed time in hh:mm:ss =      0 h 05 m 50 s
+ Mean elapsed time per time step in seconds =    2.46663038E-02
+ Time steps done =        14200  out of        18000
+ Time steps remaining =         3800
+ Estimated remaining time in seconds =    93.7319489
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 33 s
+ Estimated total run time in seconds =    443.993469
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    78.8888855     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        14300
+ Time:    22.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485702932
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.53198391E-11
+ Elapsed time in seconds =    352.992279
+ Elapsed time in hh:mm:ss =      0 h 05 m 52 s
+ Mean elapsed time per time step in seconds =    2.46847756E-02
+ Time steps done =        14300  out of        18000
+ Time steps remaining =         3700
+ Estimated remaining time in seconds =    91.3336716
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 31 s
+ Estimated total run time in seconds =    444.325958
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    79.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        14400
+ Time:    22.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485047728
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.49748790E-11
+ Elapsed time in seconds =    355.725281
+ Elapsed time in hh:mm:ss =      0 h 05 m 55 s
+ Mean elapsed time per time step in seconds =    2.47031450E-02
+ Time steps done =        14400  out of        18000
+ Time steps remaining =         3600
+ Estimated remaining time in seconds =    88.9313202
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 28 s
+ Estimated total run time in seconds =    444.656616
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    80.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        14500
+ Time:    23.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484518409
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.50076583E-11
+ Elapsed time in seconds =    358.464844
+ Elapsed time in hh:mm:ss =      0 h 05 m 58 s
+ Mean elapsed time per time step in seconds =    2.47217137E-02
+ Time steps done =        14500  out of        18000
+ Time steps remaining =         3500
+ Estimated remaining time in seconds =    86.5259933
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 26 s
+ Estimated total run time in seconds =    444.990845
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    80.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        14600
+ Time:    23.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484140366
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.51307751E-11
+ Elapsed time in seconds =    361.247803
+ Elapsed time in hh:mm:ss =      0 h 06 m 01 s
+ Mean elapsed time per time step in seconds =    2.47430000E-02
+ Time steps done =        14600  out of        18000
+ Time steps remaining =         3400
+ Estimated remaining time in seconds =    84.1261978
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 24 s
+ Estimated total run time in seconds =    445.373993
+ Estimated total run time in hh:mm:ss =      0 h 07 m 25 s
+ We have done    81.1111145     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        14700
+ Time:    23.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.483986944
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.50010664E-11
+ Elapsed time in seconds =    363.649536
+ Elapsed time in hh:mm:ss =      0 h 06 m 03 s
+ Mean elapsed time per time step in seconds =    2.47380640E-02
+ Time steps done =        14700  out of        18000
+ Time steps remaining =         3300
+ Estimated remaining time in seconds =    81.6356125
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 21 s
+ Estimated total run time in seconds =    445.285156
+ Estimated total run time in hh:mm:ss =      0 h 07 m 25 s
+ We have done    81.6666641     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        14800
+ Time:    23.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484176725
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.46602730E-11
+ Elapsed time in seconds =    365.989166
+ Elapsed time in hh:mm:ss =      0 h 06 m 05 s
+ Mean elapsed time per time step in seconds =    2.47289967E-02
+ Time steps done =        14800  out of        18000
+ Time steps remaining =         3200
+ Estimated remaining time in seconds =    79.1327896
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 19 s
+ Estimated total run time in seconds =    445.121948
+ Estimated total run time in hh:mm:ss =      0 h 07 m 25 s
+ We have done    82.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        14900
+ Time:    23.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484729409
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.49078735E-11
+ Elapsed time in seconds =    368.321289
+ Elapsed time in hh:mm:ss =      0 h 06 m 08 s
+ Mean elapsed time per time step in seconds =    2.47195493E-02
+ Time steps done =        14900  out of        18000
+ Time steps remaining =         3100
+ Estimated remaining time in seconds =    76.6306076
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 16 s
+ Estimated total run time in seconds =    444.951904
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    82.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15000
+ Time:    23.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485494852
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.56447771E-11
+ Elapsed time in seconds =    370.660980
+ Elapsed time in hh:mm:ss =      0 h 06 m 10 s
+ Mean elapsed time per time step in seconds =    2.47107316E-02
+ Time steps done =        15000  out of        18000
+ Time steps remaining =         3000
+ Estimated remaining time in seconds =    74.1321945
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 14 s
+ Estimated total run time in seconds =    444.793182
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    83.3333359     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15100
+ Time:    24.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486234158
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.61370535E-11
+ Elapsed time in seconds =    373.112213
+ Elapsed time in hh:mm:ss =      0 h 06 m 13 s
+ Mean elapsed time per time step in seconds =    2.47094184E-02
+ Time steps done =        15100  out of        18000
+ Time steps remaining =         2900
+ Estimated remaining time in seconds =    71.6573105
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 11 s
+ Estimated total run time in seconds =    444.769501
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    83.8888855     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15200
+ Time:    24.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486775994
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.59382976E-11
+ Elapsed time in seconds =    375.520294
+ Elapsed time in hh:mm:ss =      0 h 06 m 15 s
+ Mean elapsed time per time step in seconds =    2.47052833E-02
+ Time steps done =        15200  out of        18000
+ Time steps remaining =         2800
+ Estimated remaining time in seconds =    69.1747894
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 09 s
+ Estimated total run time in seconds =    444.695099
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    84.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15300
+ Time:    24.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.487094373
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.56939964E-11
+ Elapsed time in seconds =    377.912292
+ Elapsed time in hh:mm:ss =      0 h 06 m 17 s
+ Mean elapsed time per time step in seconds =    2.47001499E-02
+ Time steps done =        15300  out of        18000
+ Time steps remaining =         2700
+ Estimated remaining time in seconds =    66.6904068
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 06 s
+ Estimated total run time in seconds =    444.602722
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    85.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15400
+ Time:    24.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.487156838
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.54707271E-11
+ Elapsed time in seconds =    380.301178
+ Elapsed time in hh:mm:ss =      0 h 06 m 20 s
+ Mean elapsed time per time step in seconds =    2.46948823E-02
+ Time steps done =        15400  out of        18000
+ Time steps remaining =         2600
+ Estimated remaining time in seconds =    64.2066956
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 04 s
+ Estimated total run time in seconds =    444.507874
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    85.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15500
+ Time:    24.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486917943
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.52288668E-11
+ Elapsed time in seconds =    382.693451
+ Elapsed time in hh:mm:ss =      0 h 06 m 22 s
+ Mean elapsed time per time step in seconds =    2.46899016E-02
+ Time steps done =        15500  out of        18000
+ Time steps remaining =         2500
+ Estimated remaining time in seconds =    61.7247505
+ Estimated remaining time in hh:mm:ss =      0 h 01 m 01 s
+ Estimated total run time in seconds =    444.418213
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    86.1111145     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15600
+ Time:    24.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486440092
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.52286066E-11
+ Elapsed time in seconds =    385.109497
+ Elapsed time in hh:mm:ss =      0 h 06 m 25 s
+ Mean elapsed time per time step in seconds =    2.46865060E-02
+ Time steps done =        15600  out of        18000
+ Time steps remaining =         2400
+ Estimated remaining time in seconds =    59.2476158
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 59 s
+ Estimated total run time in seconds =    444.357117
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    86.6666641     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15700
+ Time:    25.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485907525
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.44351571E-11
+ Elapsed time in seconds =    387.517548
+ Elapsed time in hh:mm:ss =      0 h 06 m 27 s
+ Mean elapsed time per time step in seconds =    2.46826466E-02
+ Time steps done =        15700  out of        18000
+ Time steps remaining =         2300
+ Estimated remaining time in seconds =    56.7700882
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 56 s
+ Estimated total run time in seconds =    444.287659
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    87.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15800
+ Time:    25.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485449970
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.40308693E-11
+ Elapsed time in seconds =    389.892944
+ Elapsed time in hh:mm:ss =      0 h 06 m 29 s
+ Mean elapsed time per time step in seconds =    2.46767681E-02
+ Time steps done =        15800  out of        18000
+ Time steps remaining =         2200
+ Estimated remaining time in seconds =    54.2888908
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 54 s
+ Estimated total run time in seconds =    444.181824
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    87.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        15900
+ Time:    25.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485084265
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.38491857E-11
+ Elapsed time in seconds =    392.268890
+ Elapsed time in hh:mm:ss =      0 h 06 m 32 s
+ Mean elapsed time per time step in seconds =    2.46709995E-02
+ Time steps done =        15900  out of        18000
+ Time steps remaining =         2100
+ Estimated remaining time in seconds =    51.8090973
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 51 s
+ Estimated total run time in seconds =    444.077972
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    88.3333359     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        16000
+ Time:    25.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484772950
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.43124341E-11
+ Elapsed time in seconds =    394.697632
+ Elapsed time in hh:mm:ss =      0 h 06 m 34 s
+ Mean elapsed time per time step in seconds =    2.46686023E-02
+ Time steps done =        16000  out of        18000
+ Time steps remaining =         2000
+ Estimated remaining time in seconds =    49.3372040
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 49 s
+ Estimated total run time in seconds =    444.034821
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    88.8888855     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        16100
+ Time:    25.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484506726
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.52231595E-11
+ Elapsed time in seconds =    397.220062
+ Elapsed time in hh:mm:ss =      0 h 06 m 37 s
+ Mean elapsed time per time step in seconds =    2.46720538E-02
+ Time steps done =        16100  out of        18000
+ Time steps remaining =         1900
+ Estimated remaining time in seconds =    46.8769035
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 46 s
+ Estimated total run time in seconds =    444.096954
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    89.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        16200
+ Time:    25.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484365791
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.52957057E-11
+ Elapsed time in seconds =    399.636566
+ Elapsed time in hh:mm:ss =      0 h 06 m 39 s
+ Mean elapsed time per time step in seconds =    2.46689226E-02
+ Time steps done =        16200  out of        18000
+ Time steps remaining =         1800
+ Estimated remaining time in seconds =    44.4040604
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 44 s
+ Estimated total run time in seconds =    444.040619
+ Estimated total run time in hh:mm:ss =      0 h 07 m 24 s
+ We have done    90.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        16300
+ Time:    26.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484482050
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.46070708E-11
+ Elapsed time in seconds =    402.002441
+ Elapsed time in hh:mm:ss =      0 h 06 m 42 s
+ Mean elapsed time per time step in seconds =    2.46627256E-02
+ Time steps done =        16300  out of        18000
+ Time steps remaining =         1700
+ Estimated remaining time in seconds =    41.9266357
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 41 s
+ Estimated total run time in seconds =    443.929077
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    90.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        16400
+ Time:    26.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484901816
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.47676402E-11
+ Elapsed time in seconds =    404.381195
+ Elapsed time in hh:mm:ss =      0 h 06 m 44 s
+ Mean elapsed time per time step in seconds =    2.46573910E-02
+ Time steps done =        16400  out of        18000
+ Time steps remaining =         1600
+ Estimated remaining time in seconds =    39.4518242
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 39 s
+ Estimated total run time in seconds =    443.833038
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    91.1111145     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        16500
+ Time:    26.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485458732
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.45180612E-11
+ Elapsed time in seconds =    406.753754
+ Elapsed time in hh:mm:ss =      0 h 06 m 46 s
+ Mean elapsed time per time step in seconds =    2.46517435E-02
+ Time steps done =        16500  out of        18000
+ Time steps remaining =         1500
+ Estimated remaining time in seconds =    36.9776154
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 36 s
+ Estimated total run time in seconds =    443.731384
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    91.6666641     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        16600
+ Time:    26.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485888779
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.41059603E-11
+ Elapsed time in seconds =    409.143036
+ Elapsed time in hh:mm:ss =      0 h 06 m 49 s
+ Mean elapsed time per time step in seconds =    2.46471707E-02
+ Time steps done =        16600  out of        18000
+ Time steps remaining =         1400
+ Estimated remaining time in seconds =    34.5060387
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 34 s
+ Estimated total run time in seconds =    443.649078
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    92.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        16700
+ Time:    26.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486016303
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.35252694E-11
+ Elapsed time in seconds =    411.525818
+ Elapsed time in hh:mm:ss =      0 h 06 m 51 s
+ Mean elapsed time per time step in seconds =    2.46422645E-02
+ Time steps done =        16700  out of        18000
+ Time steps remaining =         1300
+ Estimated remaining time in seconds =    32.0349426
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 32 s
+ Estimated total run time in seconds =    443.560760
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    92.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 15:00
+
+ Time step #        16800
+ Time:    26.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485788763
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.31132006E-11
+ Elapsed time in seconds =    413.914062
+ Elapsed time in hh:mm:ss =      0 h 06 m 53 s
+ Mean elapsed time per time step in seconds =    2.46377420E-02
+ Time steps done =        16800  out of        18000
+ Time steps remaining =         1200
+ Estimated remaining time in seconds =    29.5652905
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 29 s
+ Estimated total run time in seconds =    443.479340
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    93.3333359     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        16900
+ Time:    27.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485277653
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.25275111E-11
+ Elapsed time in seconds =    416.294312
+ Elapsed time in hh:mm:ss =      0 h 06 m 56 s
+ Mean elapsed time per time step in seconds =    2.46327985E-02
+ Time steps done =        16900  out of        18000
+ Time steps remaining =         1100
+ Estimated remaining time in seconds =    27.0960789
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 27 s
+ Estimated total run time in seconds =    443.390381
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    93.8888855     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17000
+ Time:    27.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484679610
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.23647386E-11
+ Elapsed time in seconds =    418.685577
+ Elapsed time in hh:mm:ss =      0 h 06 m 58 s
+ Mean elapsed time per time step in seconds =    2.46285629E-02
+ Time steps done =        17000  out of        18000
+ Time steps remaining =         1000
+ Estimated remaining time in seconds =    24.6285629
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 24 s
+ Estimated total run time in seconds =    443.314148
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    94.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17100
+ Time:    27.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484295040
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.24340694E-11
+ Elapsed time in seconds =    421.063690
+ Elapsed time in hh:mm:ss =      0 h 07 m 01 s
+ Mean elapsed time per time step in seconds =    2.46236064E-02
+ Time steps done =        17100  out of        18000
+ Time steps remaining =          900
+ Estimated remaining time in seconds =    22.1612453
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 22 s
+ Estimated total run time in seconds =    443.224915
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    95.0000000     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17200
+ Time:    27.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484348953
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.33389116E-11
+ Elapsed time in seconds =    423.475586
+ Elapsed time in hh:mm:ss =      0 h 07 m 03 s
+ Mean elapsed time per time step in seconds =    2.46206746E-02
+ Time steps done =        17200  out of        18000
+ Time steps remaining =          800
+ Estimated remaining time in seconds =    19.6965389
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 19 s
+ Estimated total run time in seconds =    443.172150
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    95.5555573     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17300
+ Time:    27.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.484826446
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.35250006E-11
+ Elapsed time in seconds =    425.851288
+ Elapsed time in hh:mm:ss =      0 h 07 m 05 s
+ Mean elapsed time per time step in seconds =    2.46156827E-02
+ Time steps done =        17300  out of        18000
+ Time steps remaining =          700
+ Estimated remaining time in seconds =    17.2309780
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 17 s
+ Estimated total run time in seconds =    443.082275
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    96.1111145     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17400
+ Time:    27.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485494882
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.44536553E-11
+ Elapsed time in seconds =    428.246521
+ Elapsed time in hh:mm:ss =      0 h 07 m 08 s
+ Mean elapsed time per time step in seconds =    2.46118680E-02
+ Time steps done =        17400  out of        18000
+ Time steps remaining =          600
+ Estimated remaining time in seconds =    14.7671213
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 14 s
+ Estimated total run time in seconds =    443.013641
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    96.6666641     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17500
+ Time:    28.1650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486087918
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.55360204E-11
+ Elapsed time in seconds =    430.629425
+ Elapsed time in hh:mm:ss =      0 h 07 m 10 s
+ Mean elapsed time per time step in seconds =    2.46073958E-02
+ Time steps done =        17500  out of        18000
+ Time steps remaining =          500
+ Estimated remaining time in seconds =    12.3036976
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 12 s
+ Estimated total run time in seconds =    442.933105
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    97.2222214     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17600
+ Time:    28.3316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486438185
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.67049777E-11
+ Elapsed time in seconds =    433.005585
+ Elapsed time in hh:mm:ss =      0 h 07 m 13 s
+ Mean elapsed time per time step in seconds =    2.46025901E-02
+ Time steps done =        17600  out of        18000
+ Time steps remaining =          400
+ Estimated remaining time in seconds =    9.84103584
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 09 s
+ Estimated total run time in seconds =    442.846619
+ Estimated total run time in hh:mm:ss =      0 h 07 m 22 s
+ We have done    97.7777786     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17700
+ Time:    28.4983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486522049
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.71473686E-11
+ Elapsed time in seconds =    435.677338
+ Elapsed time in hh:mm:ss =      0 h 07 m 15 s
+ Mean elapsed time per time step in seconds =    2.46145390E-02
+ Time steps done =        17700  out of        18000
+ Time steps remaining =          300
+ Estimated remaining time in seconds =    7.38436127
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 07 s
+ Estimated total run time in seconds =    443.061676
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    98.3333359     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17800
+ Time:    28.6650009      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486419410
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.64950484E-11
+ Elapsed time in seconds =    438.197052
+ Elapsed time in hh:mm:ss =      0 h 07 m 18 s
+ Mean elapsed time per time step in seconds =    2.46178117E-02
+ Time steps done =        17800  out of        18000
+ Time steps remaining =          200
+ Estimated remaining time in seconds =    4.92356253
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 04 s
+ Estimated total run time in seconds =    443.120636
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    98.8888855     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        17900
+ Time:    28.8316669      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.486187965
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.49337522E-11
+ Elapsed time in seconds =    440.630127
+ Elapsed time in hh:mm:ss =      0 h 07 m 20 s
+ Mean elapsed time per time step in seconds =    2.46162098E-02
+ Time steps done =        17900  out of        18000
+ Time steps remaining =          100
+ Estimated remaining time in seconds =    2.46162081
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 02 s
+ Estimated total run time in seconds =    443.091766
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    99.4444427     % of that
+ The run will finish approximately on (in local time): Thu Dec 10, 2026 14:59
+
+ Time step #        18000
+ Time:    28.9983330      minutes
+ Max norm displacement vector U in solid in all slices for forward prop. (m) =   0.485885829
+ Max non-dimensional potential Ufluid in fluid in all slices for forward prop. =    1.33863537E-11
+ Elapsed time in seconds =    443.254303
+ Elapsed time in hh:mm:ss =      0 h 07 m 23 s
+ Mean elapsed time per time step in seconds =    2.46252399E-02
+ Time steps done =        18000  out of        18000
+ Time steps remaining =            0
+ Estimated remaining time in seconds =    0.00000000
+ Estimated remaining time in hh:mm:ss =      0 h 00 m 00 s
+ Estimated total run time in seconds =    443.254303
+ Estimated total run time in hh:mm:ss =      0 h 07 m 23 s
+ We have done    100.000000     % of that
+
+ Writing the seismograms
+ Component: .sem
+ Total number of receivers saved is           22  out of           22
+ Total number of time steps written:         1800
+ Writing the seismograms by main proc alone took    8.02680030E-02  seconds
+
+ Time-Loop Complete. Timing info:
+ Total elapsed time in seconds =    443.360046
+ Total elapsed time in hh:mm:ss =      0 h 07 m 23 s
+
+ finalizing simulation
+
+ End of the simulation
