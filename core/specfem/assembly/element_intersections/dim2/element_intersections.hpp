@@ -93,7 +93,7 @@ struct EdgeView {
       std::conditional_t<std::is_same<typename ExecutionSpace::memory_space,
                                       Kokkos::HostSpace>::value,
                          EdgeView,
-                         EdgeView<Kokkos::DefaultHostExecutionSpace, Layout> >;
+                         EdgeView<Kokkos::DefaultHostExecutionSpace, Layout>>;
 
   /**
    * @brief Default constructor creating empty edge view.
@@ -249,7 +249,9 @@ public:
    *
    * @param connection Connection type (weakly_conforming, nonconforming)
    * @param edge Interface type (elastic_acoustic, acoustic_elastic)
-   * @param boundary Boundary condition type
+   * @param boundary Boundary tag of the self element
+   * @param flux_scheme Flux scheme of the interface
+   * @param gravity Gravity tag of the self element; only @c none exists in 2D
    * @return Tuple of (self_edges, coupled_edges) for host processing
    */
   std::tuple<typename EdgeViewType::host_mirror_type,
@@ -258,21 +260,25 @@ public:
       const specfem::element_connections::type connection,
       const specfem::element_coupling::interface_tag edge,
       const specfem::element::boundary_tag boundary,
-      const specfem::element_coupling::flux_scheme_tag flux_scheme) const;
+      const specfem::element_coupling::flux_scheme_tag flux_scheme,
+      const specfem::element::gravity_tag gravity) const;
 
   /**
    * @brief Get edge pairs for coupling computations in device memory.
    *
    * @param connection Connection type (weakly_conforming, nonconforming)
    * @param edge Interface type (elastic_acoustic, acoustic_elastic)
-   * @param boundary Boundary condition type
+   * @param boundary Boundary tag of the self element
+   * @param flux_scheme Flux scheme of the interface
+   * @param gravity Gravity tag of the self element; only @c none exists in 2D
    * @return Tuple of (self_edges, coupled_edges) for device processing
    */
   std::tuple<EdgeViewType, EdgeViewType> get_intersections_on_device(
       const specfem::element_connections::type connection,
       const specfem::element_coupling::interface_tag edge,
       const specfem::element::boundary_tag boundary,
-      const specfem::element_coupling::flux_scheme_tag flux_scheme) const;
+      const specfem::element_coupling::flux_scheme_tag flux_scheme,
+      const specfem::element::gravity_tag gravity) const;
 
   /**
    * @brief Construct 2D edge types from mesh and element information.
@@ -305,7 +311,8 @@ private:
            INTERFACE_SET(elastic_acoustic, acoustic_elastic) *
            BOUNDARY_SET(none, acoustic_free_surface, stacey,
                         composite_stacey_dirichlet) *
-           FLUX_SCHEME_SET(natural, symmetric_interior_penalty));
+           FLUX_SCHEME_SET(natural, symmetric_interior_penalty) *
+           GRAVITY_SET(none, cowling));
   // clang-format on
 
   specfem::tag_dispatch::Storage<EdgeViewType, IntersectionCombinations>
@@ -325,7 +332,7 @@ specfem::assembly::element_intersections<
 edge_view_from_collected_edges(
     const std::string &label,
     const std::vector<
-        specfem::mesh_entity::edge<specfem::element::dimension_tag::dim2> >
+        specfem::mesh_entity::edge<specfem::element::dimension_tag::dim2>>
         &collected_edges,
     const specfem::mesh_entity::element<specfem::element::dimension_tag::dim2>
         &element);

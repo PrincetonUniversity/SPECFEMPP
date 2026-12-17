@@ -32,8 +32,8 @@ specfem::assembly::element_intersections<
 
   // Collect self/coupled edge vectors for each tag combination
   struct CollectedEdges {
-    std::vector<specfem::mesh_entity::edge<dimension_tag> > self_collect;
-    std::vector<specfem::mesh_entity::edge<dimension_tag> > coupled_collect;
+    std::vector<specfem::mesh_entity::edge<dimension_tag>> self_collect;
+    std::vector<specfem::mesh_entity::edge<dimension_tag>> coupled_collect;
   };
 
   specfem::tag_dispatch::Storage<CollectedEdges, IntersectionCombinations>
@@ -43,8 +43,8 @@ specfem::assembly::element_intersections<
         constexpr auto coupled_medium = specfem::element_coupling::attributes<
             TagsType::dimension_tag, TagsType::interface_tag>::coupled_medium();
 
-        std::vector<specfem::mesh_entity::edge<dimension_tag> > self_collect;
-        std::vector<specfem::mesh_entity::edge<dimension_tag> > coupled_collect;
+        std::vector<specfem::mesh_entity::edge<dimension_tag>> self_collect;
+        std::vector<specfem::mesh_entity::edge<dimension_tag>> coupled_collect;
 
         const auto &graph = mesh.graph();
 
@@ -65,6 +65,7 @@ specfem::assembly::element_intersections<
           const auto medium2 = element_types.get_medium_tag(ispec2);
 
           if (boundary_tag == TagsType::boundary_tag &&
+              element_types.get_gravity_tag(ispec1) == TagsType::gravity_tag &&
               medium1 == self_medium && medium2 == coupled_medium &&
               medium1 != medium2 &&
               flux_scheme_tag == TagsType::flux_scheme_tag) {
@@ -144,10 +145,11 @@ specfem::assembly::element_intersections<
         const specfem::element_connections::type connection,
         const specfem::element_coupling::interface_tag edge,
         const specfem::element::boundary_tag boundary,
-        const specfem::element_coupling::flux_scheme_tag flux_scheme) const {
+        const specfem::element_coupling::flux_scheme_tag flux_scheme,
+        const specfem::element::gravity_tag gravity) const {
   return std::make_tuple(
-      h_self_edges.get(connection, edge, boundary, flux_scheme),
-      h_coupled_edges.get(connection, edge, boundary, flux_scheme));
+      h_self_edges.get(connection, edge, boundary, flux_scheme, gravity),
+      h_coupled_edges.get(connection, edge, boundary, flux_scheme, gravity));
 }
 
 std::tuple<EdgeViewType, EdgeViewType> specfem::assembly::element_intersections<
@@ -156,10 +158,11 @@ std::tuple<EdgeViewType, EdgeViewType> specfem::assembly::element_intersections<
         const specfem::element_connections::type connection,
         const specfem::element_coupling::interface_tag edge,
         const specfem::element::boundary_tag boundary,
-        const specfem::element_coupling::flux_scheme_tag flux_scheme) const {
+        const specfem::element_coupling::flux_scheme_tag flux_scheme,
+        const specfem::element::gravity_tag gravity) const {
   return std::make_tuple(
-      self_edges.get(connection, edge, boundary, flux_scheme),
-      coupled_edges.get(connection, edge, boundary, flux_scheme));
+      self_edges.get(connection, edge, boundary, flux_scheme, gravity),
+      coupled_edges.get(connection, edge, boundary, flux_scheme, gravity));
 }
 
 specfem::assembly::element_intersections<
@@ -167,7 +170,7 @@ specfem::assembly::element_intersections<
 specfem::assembly::edge_view_from_collected_edges(
     const std::string &label,
     const std::vector<
-        specfem::mesh_entity::edge<specfem::element::dimension_tag::dim2> >
+        specfem::mesh_entity::edge<specfem::element::dimension_tag::dim2>>
         &self_collect,
     const specfem::mesh_entity::element<specfem::element::dimension_tag::dim2>
         &element) {

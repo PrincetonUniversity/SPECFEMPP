@@ -17,14 +17,19 @@ namespace specfem::assembly::conforming_interfaces_impl {
  * with specific boundary conditions. Stores edge factors and normal vectors
  * for interface computations in 2D spectral element simulations.
  *
+ * The container covers the edges whose self element carries @c GravityTag;
+ * 2D elements only carry @c gravity_tag::none.
+ *
  * @tparam InterfaceTag Type of interface (ELASTIC_ACOUSTIC or ACOUSTIC_ELASTIC)
  * @tparam BoundaryTag Boundary condition type (NONE, STACEY, etc.)
+ * @tparam GravityTag Gravity approximation of the self elements
  */
 template <specfem::element_coupling::interface_tag InterfaceTag,
-          specfem::element::boundary_tag BoundaryTag>
+          specfem::element::boundary_tag BoundaryTag,
+          specfem::element::gravity_tag GravityTag>
 struct interface_container<
     specfem::element::dimension_tag::dim2, InterfaceTag, BoundaryTag,
-    specfem::element_connections::type::weakly_conforming>
+    specfem::element_connections::type::weakly_conforming, GravityTag>
     : public specfem::data_access::Container<
           specfem::data_access::ContainerType::edge,
           specfem::data_access::DataClassType::conforming_interface,
@@ -36,6 +41,8 @@ public:
   constexpr static auto interface_tag = InterfaceTag;
   /** @brief Boundary condition type */
   constexpr static auto boundary_tag = BoundaryTag;
+  /** @brief Gravity approximation of the self elements */
+  constexpr static auto gravity_tag = GravityTag;
   /** @brief Medium type on the self side of the interface */
   constexpr static auto self_medium =
       specfem::element_coupling::attributes<dimension_tag,
