@@ -7,8 +7,11 @@
 #include "datasetbase.hpp"
 #include "native_type.hpp"
 #include "specfem/io_backends/impl/file_extents.hpp"
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
+#include <type_traits>
 
 namespace specfem {
 namespace io_backends {
@@ -137,8 +140,30 @@ private:
     return std::make_tuple(shape, start, count);
   }
 
-  ViewType data; ///< Data to be written/read
-  adios2::Variable<decltype(native_type::type())> variable; ///< ADIOS2 variable
+  static void append_string_size(std::vector<std::uint8_t> &bytes,
+                                 std::uint64_t value) {
+    for (int shift = 0; shift < 64; shift += 8)
+      bytes.push_back(static_cast<std::uint8_t>(value >> shift));
+  }
+
+  static std::uint64_t take_string_size(std::span<const std::uint8_t> &bytes,
+                                        const std::string &name) {
+    if (bytes.size() < sizeof(std::uint64_t))
+      throw std::runtime_error("Truncated string dataset: " + name);
+
+    std::uint64_t value = 0;
+    for (int shift = 0; shift < 64; shift += 8)
+      value |= static_cast<std::uint64_t>(bytes[shift / 8]) << shift;
+    bytes = bytes.subspan(sizeof(value));
+    return value;
+  }
+
+  static constexpr bool is_string = std::is_same_v<value_type, std::string>;
+  using storage_type = std::conditional_t<is_string, std::uint8_t,
+                                          decltype(native_type::type())>;
+
+  ViewType data;                           ///< Data to be written/read
+  adios2::Variable<storage_type> variable; ///< ADIOS2 variable
 };
 #endif
 } // namespace ADIOS2

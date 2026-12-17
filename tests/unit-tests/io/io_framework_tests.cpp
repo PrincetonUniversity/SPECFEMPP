@@ -7,7 +7,9 @@
 // Include all I/O framework headers
 #include "../collapse_failures.hpp"
 #include "layout_oracle.hpp"
+#include "specfem/datatype/domain_layout.hpp"
 #include "specfem/io.hpp"
+#include "specfem/io/impl/layout_view.hpp"
 
 // Test utilities
 #include <fstream>
@@ -85,7 +87,8 @@ protected:
   template <typename IOType> void cleanup(const std::string &test_name) {
     std::string base_name = getTestFileName<IOType>(test_name);
     std::vector<std::string> patterns = { base_name, base_name + ".h5",
-                                          base_name + ".bp" };
+                                          base_name + ".bp",
+                                          base_name + ".npz" };
 
     for (const auto &pattern : patterns) {
       fs::path path(pattern);
@@ -429,57 +432,56 @@ TYPED_TEST(IOFrameworkTest, StringDataOperations) {
   using IOType = TypeParam;
   using StringView = Kokkos::View<std::string *, Kokkos::HostSpace>;
 
-  // ADIOS2 has no support for arrays of strings
-  if constexpr (std::is_same_v<
-                    IOType, specfem::io_backends::ADIOS2<specfem::io::read>> ||
-                std::is_same_v<
-                    IOType, specfem::io_backends::ADIOS2<specfem::io::write>>) {
-    GTEST_SKIP() << "ADIOS2 does not support string arrays";
+  // Empty, short (inline in the SSO buffer) and long (heap-allocated)
+  const std::vector<std::string> string_data = {
+    "", "elastic_psv", "acoustic",
+    "a_medium_tag_longer_than_any_small_string_buffer"
+  };
+  const size_t data_size = string_data.size();
+  StringView string_view("test_string", data_size);
+  for (size_t i = 0; i < data_size; ++i) {
+    string_view(i) = string_data[i];
+  }
+
+  if constexpr (std::is_same_v<typename IOType::IO_OpType,
+                               specfem::io::write>) {
+    typename IOType::File file(this->getTestFile());
+    auto string_dataset =
+        file.template createDataset<StringView>("string_data", string_view);
+    LOCAL_EXPECT_NO_THROW(string_dataset.write());
+    LOCAL_EXPECT_NO_THROW(file.flush());
   } else {
-    // Empty, short (inline in the SSO buffer) and long (heap-allocated)
-    const std::vector<std::string> string_data = {
-      "", "elastic_psv", "acoustic",
-      "a_medium_tag_longer_than_any_small_string_buffer"
-    };
-    const size_t data_size = string_data.size();
-    StringView string_view("test_string", data_size);
-    for (size_t i = 0; i < data_size; ++i) {
-      string_view(i) = string_data[i];
+    {
+      using WriteIOType = typename GetWriteType<IOType>::type;
+      typename WriteIOType::File write_file(this->getTestFile());
+      auto string_dataset = write_file.template createDataset<StringView>(
+          "string_data", string_view);
+      string_dataset.write();
+      write_file.flush();
     }
 
-    if constexpr (std::is_same_v<typename IOType::IO_OpType,
-                                 specfem::io::write>) {
-      typename IOType::File file(this->getTestFile());
-      auto string_dataset =
-          file.template createDataset<StringView>("string_data", string_view);
-      LOCAL_EXPECT_NO_THROW(string_dataset.write());
-      LOCAL_EXPECT_NO_THROW(file.flush());
-    } else {
-      {
-        using WriteIOType = typename GetWriteType<IOType>::type;
-        typename WriteIOType::File write_file(this->getTestFile());
-        auto string_dataset = write_file.template createDataset<StringView>(
-            "string_data", string_view);
-        string_dataset.write();
-        write_file.flush();
-      }
+    // Allocate the read view while the written one is still alive so the
+    // two never share an address, then overwrite the written strings: the
+    // file must hold the characters, not the writer's string objects.
+    StringView read_string_view("read_string", data_size);
+    for (size_t i = 0; i < data_size; ++i) {
+      string_view(i) = std::string(64, 'x');
+    }
 
-      // Allocate the read view while the written one is still alive so the
-      // two never share an address, then overwrite the written strings: the
-      // file must hold the characters, not the writer's string objects.
-      StringView read_string_view("read_string", data_size);
-      for (size_t i = 0; i < data_size; ++i) {
-        string_view(i) = std::string(64, 'x');
-      }
+    typename IOType::File file(this->getTestFile());
+    auto string_dataset =
+        file.template openDataset<StringView>("string_data", read_string_view);
+    LOCAL_EXPECT_NO_THROW(string_dataset.read());
 
-      typename IOType::File file(this->getTestFile());
-      auto string_dataset = file.template openDataset<StringView>(
-          "string_data", read_string_view);
-      LOCAL_EXPECT_NO_THROW(string_dataset.read());
+    for (size_t i = 0; i < data_size; ++i) {
+      EXPECT_EQ(read_string_view(i), string_data[i]) << "index " << i;
+    }
 
-      for (size_t i = 0; i < data_size; ++i) {
-        EXPECT_EQ(read_string_view(i), string_data[i]) << "index " << i;
-      }
+    if constexpr (std::is_same_v<IOType, specfem::io_backends::ADIOS2<
+                                             specfem::io::read>>) {
+      StringView wrong_count("wrong_count", 1);
+      EXPECT_THROW(file.openDataset("string_data", wrong_count).read(),
+                   std::runtime_error);
     }
   }
 }
@@ -889,3 +891,261 @@ int main(int argc, char *argv[]) {
   int result = RUN_ALL_TESTS();
   return result;
 }
+
+namespace specfem::testing::checkpoint_io_impl {
+namespace hl = specfem::experimental::layout;
+
+template <typename ValueType, std::size_t TileSize>
+auto make_view(int elements, int points) {
+  return specfem::datatype::make_domain_view<ValueType, TileSize,
+                                             Kokkos::HostSpace>(
+      "checkpoint", elements, points);
+}
+
+template <typename Function>
+void expect_layout_error(Function &&read, const std::string &message) {
+  try {
+    read();
+    ADD_FAILURE() << "Expected an error containing " << message;
+  } catch (const std::runtime_error &error) {
+    EXPECT_NE(std::string(error.what()).find(message), std::string::npos)
+        << error.what();
+  }
+}
+} // namespace specfem::testing::checkpoint_io_impl
+
+template <typename IOType>
+class LayoutViewIOTest : public IOFrameworkTest<IOType> {};
+
+using LayoutViewIOBackends =
+    ::testing::Types<specfem::io_backends::ASCII<specfem::io::read>,
+                     specfem::io_backends::NPY<specfem::io::read>
+#ifndef NO_NPZ
+                     ,
+                     specfem::io_backends::NPZ<specfem::io::read>
+#endif
+#ifndef NO_HDF5
+                     ,
+                     specfem::io_backends::HDF5<specfem::io::read>
+#endif
+#ifndef NO_ADIOS2
+                     ,
+                     specfem::io_backends::ADIOS2<specfem::io::read>
+#endif
+                     >;
+
+TYPED_TEST_SUITE(LayoutViewIOTest, LayoutViewIOBackends);
+
+TYPED_TEST(LayoutViewIOTest, LayoutViewRoundTrip) {
+  using ReadIO = TypeParam;
+  namespace impl = specfem::testing::checkpoint_io_impl;
+  namespace io = specfem::io::impl;
+  using WriteIO = typename GetWriteType<ReadIO>::type;
+
+  const auto tiled = impl::make_view<int, 4>(5, 2);
+  const auto single_tile = impl::make_view<int, 32>(32, 2);
+  for (std::size_t i = 0; i < tiled.required_span_size(); ++i)
+    tiled.at_offset(i) = static_cast<int>(i) + 10;
+  for (std::size_t i = 0; i < single_tile.required_span_size(); ++i)
+    single_tile.at_offset(i) = static_cast<int>(i) + 100;
+  {
+    typename WriteIO::File file(this->getTestFile());
+    auto group = file.createGroup("checkpoint");
+    const Kokkos::View<const int *, Kokkos::HostSpace> backing =
+        tiled.flat_storage().native;
+    io::write_layout_view(group, "padded",
+                          impl::hl::make_view(backing, tiled.layout()));
+    io::write_layout_view(group, "single_tile", single_tile);
+    file.flush();
+  }
+
+  typename ReadIO::File file(this->getTestFile());
+  auto group = file.openGroup("checkpoint");
+  const auto padded = impl::make_view<int, 4>(5, 2);
+  const auto untiled = impl::make_view<int, 1>(32, 2);
+  EXPECT_NE(impl::hl::encode(impl::hl::describe(single_tile)),
+            impl::hl::encode(impl::hl::describe(untiled)));
+
+  io::read_layout_view(group, "padded", padded);
+  io::read_layout_view(group, "single_tile", untiled);
+  ASSERT_EQ(padded.required_span_size(), 16u);
+  for (int i = 0; i < 16; ++i)
+    EXPECT_EQ(padded.at_offset(i), i + 10) << i;
+  for (int point = 0; point < 2; ++point)
+    for (int element = 0; element < 32; ++element)
+      EXPECT_EQ(untiled(element, point), 100 + element + 32 * point);
+}
+
+TYPED_TEST(LayoutViewIOTest, LayoutViewRejectsMismatch) {
+  using ReadIO = TypeParam;
+  namespace impl = specfem::testing::checkpoint_io_impl;
+  namespace io = specfem::io::impl;
+  using WriteIO = typename GetWriteType<ReadIO>::type;
+
+  const auto source = impl::make_view<int, 4>(7, 2);
+  {
+    typename WriteIO::File file(this->getTestFile());
+    auto group = file.createGroup("checkpoint");
+    io::write_layout_view(group, "state", source);
+    file.flush();
+  }
+
+  typename ReadIO::File file(this->getTestFile());
+  auto group = file.openGroup("checkpoint");
+  const auto reject = [&](const auto &target, const std::string &field) {
+    impl::hl::fill(target, 42);
+    try {
+      io::read_layout_view(group, "state", target);
+      ADD_FAILURE() << "Expected mismatch in " << field;
+    } catch (const std::runtime_error &error) {
+      const std::string message = error.what();
+      EXPECT_NE(message.find(field), std::string::npos) << message;
+      EXPECT_NE(message.find(impl::hl::encode(impl::hl::describe(source))),
+                std::string::npos)
+          << message;
+      EXPECT_NE(message.find(impl::hl::encode(impl::hl::describe(target))),
+                std::string::npos)
+          << message;
+    }
+    for (std::size_t i = 0; i < target.required_span_size(); ++i)
+      EXPECT_EQ(target.at_offset(i), 42) << i;
+  };
+  reject(impl::make_view<int, 8>(7, 2), "mode_offsets");
+  reject(impl::make_view<int, 4>(6, 2), "logical_extents");
+  reject(impl::make_view<int, 4>(7, 3), "logical_extents");
+  reject(impl::make_view<unsigned int, 4>(7, 2), "value_kind");
+  reject(impl::make_view<short, 4>(7, 2), "value_size");
+}
+
+TYPED_TEST(LayoutViewIOTest, LayoutViewRejectsMissingOrMalformedDescriptor) {
+  using ReadIO = TypeParam;
+  namespace impl = specfem::testing::checkpoint_io_impl;
+  namespace io = specfem::io::impl;
+  using WriteIO = typename GetWriteType<ReadIO>::type;
+
+  Kokkos::View<int *, Kokkos::HostSpace> payload("legacy", 4);
+  Kokkos::View<std::string *, Kokkos::HostSpace> layout("invalid", 1);
+  layout(0) = "hl1;invalid";
+  {
+    typename WriteIO::File file(this->getTestFile());
+    auto group = file.createGroup("checkpoint");
+    group.createDataset("legacy", payload).write();
+    group.createDataset("malformed_layout", layout).write();
+    file.flush();
+  }
+
+  const auto target = impl::make_view<int, 4>(3, 1);
+  typename ReadIO::File file(this->getTestFile());
+  auto group = file.openGroup("checkpoint");
+  impl::expect_layout_error(
+      [&] { io::read_layout_view(group, "legacy", target); },
+      "Repeat the forward run");
+  impl::expect_layout_error(
+      [&] { io::read_layout_view(group, "malformed", target); },
+      "Invalid checkpoint layout malformed_layout");
+}
+
+TYPED_TEST(LayoutViewIOTest, LayoutViewEmptyRoundTrip) {
+  using ReadIO = TypeParam;
+  namespace impl = specfem::testing::checkpoint_io_impl;
+  namespace io = specfem::io::impl;
+  using WriteIO = typename GetWriteType<ReadIO>::type;
+
+  const auto empty = impl::make_view<int, 4>(0, 0);
+  const decltype(empty) disabled;
+  {
+    typename WriteIO::File file(this->getTestFile());
+    auto group = file.createGroup("checkpoint");
+    io::write_layout_view(group, "empty", empty);
+    io::write_layout_view(group, "disabled", disabled);
+    file.flush();
+  }
+
+  typename ReadIO::File file(this->getTestFile());
+  auto group = file.openGroup("checkpoint");
+  io::read_layout_view(group, "empty", empty);
+  io::read_layout_view(group, "disabled", disabled);
+  impl::expect_layout_error(
+      [&] { io::read_layout_view(group, "empty", disabled); }, "disabled");
+}
+
+TYPED_TEST(LayoutViewIOTest, LayoutViewChecksBackingRegion) {
+  using ReadIO = TypeParam;
+  namespace impl = specfem::testing::checkpoint_io_impl;
+  namespace io = specfem::io::impl;
+  using WriteIO = typename GetWriteType<ReadIO>::type;
+  using Native = Kokkos::View<int *, Kokkos::LayoutStride, Kokkos::HostSpace,
+                              Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+
+  int values[] = { 10, 20, 30, 40, 50, 60 };
+  int restored[] = { -1, -1, -1, -1, -1, -1 };
+  const auto mapping =
+      impl::hl::make_layout(impl::hl::make_tuple(4), impl::hl::make_tuple(1));
+  const auto contiguous =
+      impl::hl::make_view(Native(values, Kokkos::LayoutStride(4, 1)), mapping);
+  const Native strided(values, Kokkos::LayoutStride(2, 2));
+  ASSERT_FALSE(strided.span_is_contiguous());
+  const auto gapped = impl::hl::make_view(
+      strided, impl::hl::make_layout(impl::hl::make_tuple(strided.span()),
+                                     impl::hl::make_tuple(1)));
+  const auto oversized =
+      impl::hl::make_view(Native(values, Kokkos::LayoutStride(6, 1)), mapping);
+  const auto target = impl::hl::make_view(
+      Native(restored, Kokkos::LayoutStride(4, 1)), mapping);
+  {
+    typename WriteIO::File file(this->getTestFile());
+    auto group = file.createGroup("checkpoint");
+    impl::expect_layout_error(
+        [&] { io::write_layout_view(group, "state", gapped); }, "contiguous");
+    impl::expect_layout_error(
+        [&] { io::write_layout_view(group, "state", oversized); },
+        "exact storage span");
+    io::write_layout_view(group, "state", contiguous);
+    file.flush();
+  }
+
+  typename ReadIO::File file(this->getTestFile());
+  auto group = file.openGroup("checkpoint");
+  impl::expect_layout_error(
+      [&] { io::read_layout_view(group, "missing", gapped); }, "contiguous");
+  impl::expect_layout_error(
+      [&] { io::read_layout_view(group, "missing", oversized); },
+      "exact storage span");
+  io::read_layout_view(group, "state", target);
+  EXPECT_EQ(restored[0], 10);
+  EXPECT_EQ(restored[3], 40);
+  EXPECT_EQ(restored[4], -1);
+  EXPECT_EQ(values[0], 10);
+}
+
+#ifndef NO_ADIOS2
+using AdiosCheckpointTest =
+    IOFrameworkTest<specfem::io_backends::ADIOS2<specfem::io::read>>;
+
+TEST_F(AdiosCheckpointTest, FlushCompletesLayoutViewWrite) {
+  namespace impl = specfem::testing::checkpoint_io_impl;
+  namespace io = specfem::io::impl;
+  using WriteIO = specfem::io_backends::ADIOS2<specfem::io::write>;
+  using ReadIO = specfem::io_backends::ADIOS2<specfem::io::read>;
+
+  // A large array exercises BP5's deferred writes.
+  const auto view = impl::make_view<int, 1>(2'000'000, 1);
+  impl::hl::fill(view, 17);
+  {
+    WriteIO::File file(this->getTestFile());
+    auto first = file.createGroup("Step000001");
+    io::write_layout_view(first, "state", view);
+    file.flush();
+
+    impl::hl::fill(view, 23);
+    auto second = file.createGroup("Step000002");
+    io::write_layout_view(second, "state", view);
+  }
+
+  ReadIO::File file(this->getTestFile());
+  auto first = file.openGroup("Step000001");
+  io::read_layout_view(first, "state", view);
+  EXPECT_EQ(view.at_offset(0), 17);
+  EXPECT_EQ(view.at_offset(view.required_span_size() - 1), 17);
+}
+#endif
