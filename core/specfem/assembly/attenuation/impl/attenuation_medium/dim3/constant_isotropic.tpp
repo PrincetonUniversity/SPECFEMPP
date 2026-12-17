@@ -90,8 +90,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
   view_type::host_mirror_type h_memory_variable_Rxx;
   view_type memory_variable_Ryy;
   view_type::host_mirror_type h_memory_variable_Ryy;
-  view_type memory_variable_Rzz;
-  view_type::host_mirror_type h_memory_variable_Rzz;
   view_type memory_variable_Rxy;
   view_type::host_mirror_type h_memory_variable_Rxy;
   view_type memory_variable_Rxz;
@@ -161,10 +159,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
         view_type("mem_Ryy", nspec_attn, ngllz, nglly, ngllx, N_SLS);
     h_memory_variable_Ryy =
         specfem::experimental::layout::create_mirror_view(memory_variable_Ryy);
-    memory_variable_Rzz =
-        view_type("mem_Rzz", nspec_attn, ngllz, nglly, ngllx, N_SLS);
-    h_memory_variable_Rzz =
-        specfem::experimental::layout::create_mirror_view(memory_variable_Rzz);
     memory_variable_Rxy =
         view_type("mem_Rxy", nspec_attn, ngllz, nglly, ngllx, N_SLS);
     h_memory_variable_Rxy =
@@ -401,7 +395,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
     f("Rkappa", h_memory_variable_kappa);
     f("Rxx", h_memory_variable_Rxx);
     f("Ryy", h_memory_variable_Ryy);
-    f("Rzz", h_memory_variable_Rzz);
     f("Rxy", h_memory_variable_Rxy);
     f("Rxz", h_memory_variable_Rxz);
     f("Ryz", h_memory_variable_Ryz);
@@ -650,8 +643,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
                                              memory_variable_Rxx);
     specfem::experimental::layout::deep_copy(h_memory_variable_Ryy,
                                              memory_variable_Ryy);
-    specfem::experimental::layout::deep_copy(h_memory_variable_Rzz,
-                                             memory_variable_Rzz);
     specfem::experimental::layout::deep_copy(h_memory_variable_Rxy,
                                              memory_variable_Rxy);
     specfem::experimental::layout::deep_copy(h_memory_variable_Rxz,
@@ -677,8 +668,6 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
                                              h_memory_variable_Rxx);
     specfem::experimental::layout::deep_copy(memory_variable_Ryy,
                                              h_memory_variable_Ryy);
-    specfem::experimental::layout::deep_copy(memory_variable_Rzz,
-                                             h_memory_variable_Rzz);
     specfem::experimental::layout::deep_copy(memory_variable_Rxy,
                                              h_memory_variable_Rxy);
     specfem::experimental::layout::deep_copy(memory_variable_Rxz,
@@ -778,8 +767,7 @@ struct attenuation_medium<specfem::element::dimension_tag::dim3,
    *
    * Only the memory variables and du field are written; relaxation rates are
    * simulation-lifetime constants and are not written back.
-   * Note: memory_variable_Rzz = -(Rxx + Ryy) and is not stored in the point
-   * type; callers must update it separately if needed.
+   * Rzz = -(Rxx + Ryy) is not stored.
    */
   template <typename IndexType, typename PointType>
   KOKKOS_INLINE_FUNCTION void

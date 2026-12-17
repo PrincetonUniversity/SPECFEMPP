@@ -45,7 +45,6 @@ Medium make_medium() {
   medium.h_memory_variable_kappa = vector_mirror("Rkappa");
   medium.h_memory_variable_Rxx = vector_mirror("Rxx");
   medium.h_memory_variable_Ryy = vector_mirror("Ryy");
-  medium.h_memory_variable_Rzz = vector_mirror("Rzz");
   medium.h_memory_variable_Rxy = vector_mirror("Rxy");
   medium.h_memory_variable_Rxz = vector_mirror("Rxz");
   medium.h_memory_variable_Ryz = vector_mirror("Ryz");
@@ -92,9 +91,8 @@ TEST(AttenuationCheckpointViews, VisitsEveryDatasetOnce) {
       [&](const std::string &name, const auto &) { ++visits[name]; });
 
   const std::set<std::string> expected = {
-    "Rkappa",    "Rxx",       "Ryy",       "Rzz",       "Rxy",
-    "Rxz",       "Ryz",       "EpsilonXX", "EpsilonYY", "EpsilonZZ",
-    "EpsilonXY", "EpsilonXZ", "EpsilonYZ"
+    "Rkappa",    "Rxx",       "Ryy",       "Rxy",       "Rxz",       "Ryz",
+    "EpsilonXX", "EpsilonYY", "EpsilonZZ", "EpsilonXY", "EpsilonXZ", "EpsilonYZ"
   };
   EXPECT_EQ(visits.size(), expected.size());
   for (const auto &name : expected)

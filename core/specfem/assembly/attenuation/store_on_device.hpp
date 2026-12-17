@@ -15,8 +15,7 @@ namespace specfem::assembly {
  * Runge-Kutta coefficients are simulation-lifetime constants and are never
  * written back by this function.
  *
- * @note For dim3, @c memory_variable_Rzz = -(Rxx + Ryy) is not stored in the
- *       point type and must be updated separately by the caller if required.
+ * @note For dim3, Rzz = -(Rxx + Ryy) is not stored.
  *
  * @tparam PointAttenuationType  Point attenuation struct
  *                               (specfem::point::attenuation<...>).
