@@ -4,7 +4,11 @@
 #include "specfem/simulation.hpp"
 #include "specfem/tag_dispatch/element_combinations.hpp"
 #include "specfem/tag_dispatch/for_each.hpp"
+#include <array>
 #include <tuple>
+
+// Kokkos-free: the kernel instantiation generator is built from this header
+// without Kokkos.
 
 namespace specfem::solver {
 
@@ -51,6 +55,25 @@ constexpr void for_each_medium_group(Function &&function) {
 }
 
 /**
+ * @brief Tags the solver steps a medium group with.
+ *
+ * The slot order (dimension, wavefield, medium) fixes the
+ * `specfem::tags::Tags<...>` type the solver passes to the kernels.
+ *
+ * @tparam DimensionTag Spatial dimension
+ * @tparam FieldType Wavefield being stepped
+ * @tparam MediumGroup `specfem::tag_dispatch::medium_set`
+ * @param group Media of the group
+ * @return Valid (dimension, wavefield, medium) combinations
+ */
+template <specfem::element::dimension_tag DimensionTag,
+          specfem::simulation::field_type FieldType, typename MediumGroup>
+constexpr auto medium_combinations(MediumGroup group) {
+  return specfem::tag_dispatch::dimension_set<DimensionTag>{} *
+         specfem::tag_dispatch::wavefield_set<FieldType>{} * group;
+}
+
+/**
  * @brief Call `function.template operator()<Tags>()` for each stepped medium.
  *
  * `Tags` is `specfem::tags::Tags<DimensionTag, FieldType, medium>`. Media not
@@ -66,10 +89,24 @@ template <specfem::element::dimension_tag DimensionTag,
 void for_each_medium(Function &&function) {
   for_each_medium_group<FieldType>([&](const auto &group) {
     specfem::tag_dispatch::for_each(
-        specfem::tag_dispatch::dimension_set<DimensionTag>{} *
-            specfem::tag_dispatch::wavefield_set<FieldType>{} * group,
-        function);
+        medium_combinations<DimensionTag, FieldType>(group), function);
   });
 }
+
+/**
+ * @brief NGLL values the solvers are instantiated with.
+ *
+ * Mirrors the explicit instantiations in specfem/solver/time_marching.cpp.
+ *
+ * @tparam DimensionTag Spatial dimension
+ */
+template <specfem::element::dimension_tag DimensionTag>
+inline constexpr std::array<int, 0> solver_ngll{};
+template <>
+inline constexpr std::array<int, 2>
+    solver_ngll<specfem::element::dimension_tag::dim2>{ { 5, 8 } };
+template <>
+inline constexpr std::array<int, 1>
+    solver_ngll<specfem::element::dimension_tag::dim3>{ { 5 } };
 
 } // namespace specfem::solver

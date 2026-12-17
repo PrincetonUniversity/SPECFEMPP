@@ -199,6 +199,9 @@ include("${CMAKE_SOURCE_DIR}/cmake/trilinos.cmake")
 # cmake/kokkos.cmake: the interface target links SPECFEM++'s Kokkos.
 include("${CMAKE_SOURCE_DIR}/cmake/tensorops.cmake")
 
+# specfem_add_instantiation_shards: generated explicit-instantiation sources
+include("${CMAKE_SOURCE_DIR}/cmake/instantiation_shards.cmake")
+
 if (SPECFEM_ENABLE_SIMD)
     message(STATUS "Enabling SIMD")
     add_compile_definitions(SPECFEM_ENABLE_SIMD)

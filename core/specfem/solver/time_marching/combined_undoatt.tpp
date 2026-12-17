@@ -66,8 +66,10 @@ void specfem::solver::time_marching<specfem::simulation::type::combined_undoatt,
           MEDIUM_SET(acoustic, elastic, elastic_psv, elastic_sh, poroelastic,
                      elastic_psv_t),
       [&]<typename ElementTags>() {
+        // Same slot order as specfem::solver::medium_combinations.
         specfem::solver::impl::init_medium_mass<
-            NGLL, specfem::tags::expand<ElementTags, forward_ft>>(
+            NGLL, specfem::tags::Tags<DimensionTag, forward_ft,
+                                      ElementTags::medium_tag>>(
             assembly, mpi_buffers, dt);
       });
 
