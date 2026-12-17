@@ -70,7 +70,7 @@ rule run_solver_psv:
 rule plot_seismogram_psv:
     input:
         trace_files=rules.run_solver_psv.output.seismograms,
-        plot_script="plot_psv.py",
+        plot_script="plot.py",
     output:
         traces="OUTPUT_FILES/figures/seismograms_psv.png",
     localrule: True
@@ -79,10 +79,10 @@ rule plot_seismogram_psv:
 
         sys.path.insert(0, workflow.basedir)
 
-        from plot_psv import plot_seismograms
+        from plot import plot_seismograms
 
         os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
-        plot_seismograms("OUTPUT_FILES/seismograms_psv", output.traces)
+        plot_seismograms("OUTPUT_FILES/seismograms_psv", output.traces, 750)
 
 
 rule run_solver_sh:
@@ -115,7 +115,7 @@ rule run_solver_sh:
 rule plot_seismogram_sh:
     input:
         trace_files=rules.run_solver_sh.output.seismograms,
-        plot_script="plot_sh.py",
+        plot_script="plot.py",
     output:
         traces="OUTPUT_FILES/figures/seismograms_sh.png",
     localrule: True
@@ -124,10 +124,10 @@ rule plot_seismogram_sh:
 
         sys.path.insert(0, workflow.basedir)
 
-        from plot_sh import plot_seismograms
+        from plot import plot_seismograms
 
         os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
-        plot_seismograms("OUTPUT_FILES/seismograms_sh", output.traces)
+        plot_seismograms("OUTPUT_FILES/seismograms_sh", output.traces, 400)
 
 
 # Needs the display writers enabled in both solver configs.

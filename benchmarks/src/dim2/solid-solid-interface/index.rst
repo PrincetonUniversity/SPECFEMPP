@@ -291,9 +291,9 @@ The seismograms recorded at the receiver location are shown below.
 And the plot, written to ``OUTPUT_FILES/figures/seismograms_psv.png``, can be
 reproduced using the following python script
 
-.. literalinclude:: plot_psv.py
+.. literalinclude:: plot.py
     :language: python
-    :caption: plot_psv.py
+    :caption: plot.py
 
 
 Running the SH simulation
@@ -380,9 +380,6 @@ The seismograms recorded at the receiver location are shown below.
     Seismograms recorded at the receiver location.
 
 
-And the plot, written to ``OUTPUT_FILES/figures/seismograms_sh.png``, can be
-reproduced using the following python script
-
-.. literalinclude:: plot_sh.py
-    :language: python
-    :caption: plot_sh.py
+The plot is made by the same ``plot.py`` script as for the P-SV run. It reads
+``OUTPUT_FILES/seismograms_sh`` and writes
+``OUTPUT_FILES/figures/seismograms_sh.png``.

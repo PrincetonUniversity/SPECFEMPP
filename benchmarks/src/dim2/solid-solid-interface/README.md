@@ -9,7 +9,7 @@ For a step-by-step guide on this example, please refer to the
 The workflow runs the mesher once and then two simulations, P-SV and SH, with
 `specfem_config_psv.yaml` and `specfem_config_sh.yaml`. Seismograms are written
 to `OUTPUT_FILES/seismograms_psv` and `OUTPUT_FILES/seismograms_sh`, and the plots
-(`plot_psv.py`, `plot_sh.py`) to `OUTPUT_FILES/figures/seismograms_{psv,sh}.png`.
+(`plot.py`) to `OUTPUT_FILES/figures/seismograms_{psv,sh}.png`.
 
 Wavefield snapshots are written every 25 steps to `OUTPUT_FILES/display_psv` and
 `OUTPUT_FILES/display_sh`, only if the `display` writers are uncommented in

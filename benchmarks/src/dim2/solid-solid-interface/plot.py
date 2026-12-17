@@ -35,13 +35,16 @@ def get_traces(directory):
     return obspy.Stream(traces)
 
 
-def plot_seismograms(directory, output):
+def plot_seismograms(directory, output, height):
     stream = get_traces(directory)
-    stream.plot(size=(1000, 750)).savefig(output, dpi=300)
+    stream.plot(size=(1000, height)).savefig(output, dpi=300)
 
 
 if __name__ == "__main__":
     os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
     plot_seismograms(
-        "OUTPUT_FILES/seismograms_psv", "OUTPUT_FILES/figures/seismograms_psv.png"
+        "OUTPUT_FILES/seismograms_psv", "OUTPUT_FILES/figures/seismograms_psv.png", 750
+    )
+    plot_seismograms(
+        "OUTPUT_FILES/seismograms_sh", "OUTPUT_FILES/figures/seismograms_sh.png", 400
     )
