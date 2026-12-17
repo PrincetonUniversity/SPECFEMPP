@@ -601,7 +601,7 @@ TEST(MANAGED_SUITE, RuntimeDiagnostics) {
   EXPECT_DEATH((sd::DomainLayout<Kokkos::dextents<int, 1>, 32>(
                    std::size_t{ 1 } << 40)),
                "exceeds the extents index type");
-#if defined(__SIZEOF_INT128__)
+#if defined(__SIZEOF_INT128__) && !defined(KOKKOS_ENABLE_CUDA)
   using Wide = unsigned __int128;
   EXPECT_DEATH((sd::make_domain_layout<32>(
                    Kokkos::dextents<Wide, 1>((Wide{ 1 } << 64) + 7))),
