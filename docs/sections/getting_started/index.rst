@@ -193,6 +193,25 @@ For Intel GPUs, load an Intel oneAPI SYCL compiler environment and use the
     See :doc:`../developer_documentation/build_requirements` for an example.
 
 .. note::
+    On x86 CPUs, SPECFEM++ flushes denormal (subnormal) floating-point numbers
+    to zero at start-up, on all host threads. Arithmetic on denormals is very
+    slow on x86, and without flushing the time loop runs 1.3 to 1.7 times
+    slower while parts of the mesh are still close to zero. Flushing changes
+    the outputs at round-off level: about ``1e-7`` of the peak amplitude, and
+    values below about ``1e-36`` (``1e-38`` is the smallest normal
+    single-precision number) ahead of the wave front become exactly zero. GPU
+    kernels and non-x86 CPUs are not affected. With the Python bindings the
+    setting applies to the whole Python process once SPECFEM++ is initialized,
+    including NumPy code on the same thread.
+
+    The behaviour is controlled by ``SPECFEM_ENABLE_DENORMAL_FLUSH``, which is
+    ``ON`` by default. To keep denormals, configure with:
+
+    .. code-block:: bash
+
+        cmake -S . -B build -D SPECFEM_ENABLE_DENORMAL_FLUSH=OFF
+
+.. note::
     To speedup compilation, you can enable parallel compilation by adding the
     ``-j <number_of_jobs>`` flag to the ``cmake --build build`` command. For
     example, to use 4 parallel jobs, you can run:

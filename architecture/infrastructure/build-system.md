@@ -13,6 +13,7 @@ SPECFEM++ uses CMake with [CMakePresets](../../CMakePresets.json).
 | `SPECFEM_ENABLE_VTK` | `ON` | Enable VTK visualization output |
 | `SPECFEM_ENABLE_SIMD` | `OFF` | Enable Kokkos SIMD vectorization |
 | `SPECFEM_ENABLE_DOUBLE_PRECISION` | `OFF` | Use double instead of float |
+| `SPECFEM_ENABLE_DENORMAL_FLUSH` | `ON` | Flush denormal floats to zero at start-up on x86 hosts (FTZ and DAZ); changes outputs at round-off level |
 | `SPECFEM_ENABLE_TENSOROPS` | `OFF` | TensorOperations element stiffness kernel (sum-factored); required to assemble the stiffness matrix and run the implicit solver, which otherwise throw at run time. Requires `SPECFEM_TENSOROPS_ROOT` pointing at a TensorOperations checkout |
 | `SPECFEM_BUILD_TESTS` | `OFF` | Build unit tests |
 | `SPECFEM_BINDING_PYTHON` | `OFF` | Build Python bindings |

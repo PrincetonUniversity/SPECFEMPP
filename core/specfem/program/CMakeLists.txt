@@ -29,6 +29,7 @@ target_link_libraries(specfem_program
         specfem::injection
         specfem::injection_methods
         specfem::version
+        specfem::utilities
         # Add MPI dependency when available
         $<TARGET_NAME_IF_EXISTS:MPI::MPI_CXX>
 )
