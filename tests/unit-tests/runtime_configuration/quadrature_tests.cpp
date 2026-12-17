@@ -21,6 +21,7 @@ parameters:
   receivers:
     stations: STATIONS
     angle: 0
+    nstep_between_samples: 1
     seismogram-type: [displacement]
   simulation-setup:
     solver:
