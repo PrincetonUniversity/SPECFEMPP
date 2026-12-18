@@ -664,3 +664,19 @@ External Source Time Function Description
             stf:
                 X-component: /path/to/X-component.stf
                 Z-component: /path/to/Z-component.stf
+
+Sources in a Static Run
+=======================
+
+A static run solves for the final displacement and has no time dependence, so
+the source time function is ignored. The same source file can be used for a
+time-marching run and a static run.
+
+- A ``force`` source applies its full force vector, in N.
+- A ``moment-tensor`` source applies its full moment tensor, in N m.
+
+.. Note::
+
+    The amplitude must be in the force vector or the moment tensor. An amplitude
+    given through the ``factor`` of a source time function is ignored in a
+    static run.

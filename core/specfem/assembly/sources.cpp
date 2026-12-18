@@ -239,6 +239,14 @@ specfem::assembly::sources<DimensionTag>::get_sources_on_device(
       source_source_by_combination.get(medium, property, boundary, wavefield));
 }
 
+template <specfem::element::dimension_tag DimensionTag>
+void specfem::assembly::sources<DimensionTag>::set_unit_time_function() {
+  specfem::tag_dispatch::for_each(
+      combinations_by_medium, [&]<typename TagsType>() {
+        source_by_medium.template get<TagsType>().set_unit_time_function();
+      });
+}
+
 // ── Explicit class instantiations ────────────────────────────────────────────
 
 template class specfem::assembly::sources<
