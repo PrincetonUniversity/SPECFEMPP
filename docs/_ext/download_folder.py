@@ -8,7 +8,7 @@ from sphinx.util import logging
 
 logger = logging.getLogger(__name__)
 
-# Build and workflow files that are not part of a runnable example.
+# Build, workflow and media files that are not part of a runnable example.
 EXCLUDED_NAMES = (
     "CMakeLists.txt",
     "CMakeFiles",
@@ -21,6 +21,8 @@ EXCLUDED_NAMES = (
     "*.pyc",
     ".DS_Store",
     "*.rst",
+    "*.mp4",
+    "*.gif",
 )
 
 

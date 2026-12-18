@@ -1,0 +1,113 @@
+import os
+
+workdir: workflow.basedir
+
+benchmark_config = os.path.join(workflow.basedir, "benchmark_config.yaml")
+if os.path.exists(benchmark_config):
+    configfile: benchmark_config
+
+# Executables come from `bin_dir` when it is configured, otherwise from the PATH.
+bin_dir = config.get("bin_dir")
+
+
+def executable(name):
+    return os.path.join(bin_dir, name) if bin_dir else name
+
+
+SPECFEM_BIN = executable("specfem") + " 2d"
+MESHFEM_BIN = executable("xmeshfem2D")
+
+STATIONS = ["S0010", "S0020", "S0030", "S0040", "S0050"]
+
+
+rule all:
+    input:
+        traces_x="OUTPUT_FILES/figures/traces_X.png",
+        traces_z="OUTPUT_FILES/figures/traces_Z.png",
+    localrule: True
+
+
+rule generate_mesh:
+    input:
+        par_file="Par_file",
+        topography="topography_file.dat",
+    output:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+    localrule: True
+    shell:
+        """
+            mkdir -p OUTPUT_FILES
+            {MESHFEM_BIN} -p {input.par_file}
+        """
+
+
+rule run_solver:
+    input:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+        source="source.yaml",
+        config="specfem_config.yaml",
+    output:
+        seismograms=expand(
+            "OUTPUT_FILES/seismograms/{network_name}.{station_name}.S2.{component}.semd",
+            station_name=STATIONS,
+            network_name=["AA"],
+            component=["FXX", "FXZ"],
+        ),
+        log="OUTPUT_FILES/output.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=10,
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/seismograms
+            mkdir -p OUTPUT_FILES/display
+            {SPECFEM_BIN} -p {input.config}
+        """
+
+
+rule plot_seismogram:
+    input:
+        seismograms=rules.run_solver.output.seismograms,
+        plot_script="plot.py",
+    output:
+        traces_x="OUTPUT_FILES/figures/traces_X.png",
+        traces_z="OUTPUT_FILES/figures/traces_Z.png",
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        import matplotlib
+
+        # Set matplotlib gui off
+        matplotlib.use("Agg")
+
+        from plot import plot_traces
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_traces("OUTPUT_FILES/seismograms", output.traces_x, output.traces_z)
+
+
+# Needs the display writer enabled in specfem_config.yaml.
+rule video:
+    input:
+        rules.run_solver.output.log,
+    output:
+        "OUTPUT_FILES/figures/wavefield.mp4",
+    localrule: True
+    shell:
+        "ffmpeg -y -framerate 24 -pattern_type glob "
+        "-i 'OUTPUT_FILES/display/wavefield*.png' "
+        "-vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p {output}"
+
+
+rule clean:
+    shell:
+        """
+            rm -rf OUTPUT_FILES
+        """

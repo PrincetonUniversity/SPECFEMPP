@@ -1,0 +1,157 @@
+import os
+
+workdir: workflow.basedir
+
+benchmark_config = os.path.join(workflow.basedir, "benchmark_config.yaml")
+if os.path.exists(benchmark_config):
+    configfile: benchmark_config
+
+# Executables come from `bin_dir` when it is configured, otherwise from the PATH.
+bin_dir = config.get("bin_dir")
+
+
+def executable(name):
+    return os.path.join(bin_dir, name) if bin_dir else name
+
+
+SPECFEM_BIN = executable("specfem") + " 2d"
+MESHFEM_BIN = executable("xmeshfem2D")
+
+
+rule all:
+    input:
+        plot_psv="OUTPUT_FILES/figures/seismograms_psv.png",
+        plot_sh="OUTPUT_FILES/figures/seismograms_sh.png",
+    localrule: True
+
+
+rule generate_mesh:
+    input:
+        par_file="Par_file",
+        topography="topography_file.dat",
+    output:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+    localrule: True
+    shell:
+        """
+            mkdir -p OUTPUT_FILES
+            {MESHFEM_BIN} -p {input.par_file}
+        """
+
+
+rule run_solver_psv:
+    input:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+        source="sources.yaml",
+        config="specfem_config_psv.yaml",
+    output:
+        seismograms=expand(
+            "OUTPUT_FILES/seismograms_psv/{network_name}.{station_name}.S2.{component}.semd",
+            station_name=["S0001"],
+            network_name=["AA"],
+            component=["HXX", "HXZ"],
+        ),
+        log="OUTPUT_FILES/output_psv.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=10,
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/seismograms_psv
+            mkdir -p OUTPUT_FILES/display_psv
+            {SPECFEM_BIN} -p {input.config}
+        """
+
+
+rule plot_seismogram_psv:
+    input:
+        trace_files=rules.run_solver_psv.output.seismograms,
+        plot_script="plot.py",
+    output:
+        traces="OUTPUT_FILES/figures/seismograms_psv.png",
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        from plot import plot_seismograms
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_seismograms("OUTPUT_FILES/seismograms_psv", output.traces, 750)
+
+
+rule run_solver_sh:
+    input:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+        source="sources.yaml",
+        config="specfem_config_sh.yaml",
+    output:
+        seismograms=expand(
+            "OUTPUT_FILES/seismograms_sh/{network_name}.{station_name}.S2.{component}.semd",
+            station_name=["S0001"],
+            network_name=["AA"],
+            component=["HXY"],
+        ),
+        log="OUTPUT_FILES/output_sh.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=10,
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/seismograms_sh
+            mkdir -p OUTPUT_FILES/display_sh
+            {SPECFEM_BIN} -p {input.config}
+        """
+
+
+rule plot_seismogram_sh:
+    input:
+        trace_files=rules.run_solver_sh.output.seismograms,
+        plot_script="plot.py",
+    output:
+        traces="OUTPUT_FILES/figures/seismograms_sh.png",
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        from plot import plot_seismograms
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_seismograms("OUTPUT_FILES/seismograms_sh", output.traces, 400)
+
+
+# Needs the display writers enabled in both solver configs.
+rule video:
+    input:
+        rules.run_solver_psv.output.log,
+        rules.run_solver_sh.output.log,
+    output:
+        psv="OUTPUT_FILES/figures/wavefield_psv.mp4",
+        sh="OUTPUT_FILES/figures/wavefield_sh.mp4",
+    localrule: True
+    shell:
+        """
+            ffmpeg -y -framerate 24 -pattern_type glob \
+                -i 'OUTPUT_FILES/display_psv/wavefield*.png' \
+                -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p {output.psv}
+            ffmpeg -y -framerate 24 -pattern_type glob \
+                -i 'OUTPUT_FILES/display_sh/wavefield*.png' \
+                -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p {output.sh}
+        """
+
+
+rule clean:
+    shell:
+        """
+            rm -rf OUTPUT_FILES
+        """

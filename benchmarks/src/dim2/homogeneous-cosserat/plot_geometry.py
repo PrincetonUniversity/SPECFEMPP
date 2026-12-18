@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 
 import numpy as np
+import matplotlib
 import matplotlib.pyplot as plt
 import yaml
 import sys
 
 
-def main():
-    if len(sys.argv) != 2:
-        print("Usage: python plot_geometry.py <output_file>")
-        sys.exit(1)
+# Set matplotlib gui off
+matplotlib.use("Agg")
 
-    output_file = sys.argv[1]
 
+def main(output_file):
     # Read station coordinates
     stations = []
     station_names = []
@@ -157,4 +156,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) != 2:
+        print("Usage: python plot_geometry.py <output_file>")
+        sys.exit(1)
+    main(sys.argv[1])

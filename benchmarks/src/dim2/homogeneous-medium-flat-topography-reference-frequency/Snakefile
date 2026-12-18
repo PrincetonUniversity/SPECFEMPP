@@ -1,0 +1,142 @@
+import os
+import sys
+
+workdir: workflow.basedir
+
+benchmark_config = os.path.join(workflow.basedir, "benchmark_config.yaml")
+if os.path.exists(benchmark_config):
+    configfile: benchmark_config
+
+# Executables come from `bin_dir` when it is configured, otherwise from the PATH.
+bin_dir = config.get("bin_dir")
+
+
+def executable(name):
+    return os.path.join(bin_dir, name) if bin_dir else name
+
+
+SPECFEM_BIN = executable("specfem") + " 2d"
+MESHFEM_BIN = executable("xmeshfem2D")
+
+sys.path.insert(0, workflow.basedir)
+
+from generate_configs import FREQUENCY_TAGS
+
+STATIONS = ["S0001", "S0002", "S0003", "S0004", "S0005", "S0006"]
+
+
+rule all:
+    input:
+        traces_x="OUTPUT_FILES/figures/traces_X.png",
+        traces_z="OUTPUT_FILES/figures/traces_Z.png",
+    localrule: True
+
+
+rule generate_mesh:
+    input:
+        par_file="Par_File",
+        topography="topography.dat",
+    output:
+        database="OUTPUT_FILES/mesh/database.bin",
+        stations="OUTPUT_FILES/mesh/STATIONS",
+    localrule: True
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/mesh
+            {MESHFEM_BIN} -p {input.par_file}
+        """
+
+
+rule generate_configs:
+    input:
+        template="specfem_config.yaml.in",
+        script="generate_configs.py",
+    output:
+        configs=expand(
+            "OUTPUT_FILES/freq_{freq_tag}/specfem_config.yaml",
+            freq_tag=FREQUENCY_TAGS,
+        ),
+    localrule: True
+    run:
+        from generate_configs import generate_configs
+
+        generate_configs(input.template)
+
+
+rule run_solver:
+    input:
+        database="OUTPUT_FILES/mesh/database.bin",
+        stations="OUTPUT_FILES/mesh/STATIONS",
+        source="source.yaml",
+        config="OUTPUT_FILES/freq_{freq_tag}/specfem_config.yaml",
+    output:
+        seismograms=expand(
+            "OUTPUT_FILES/freq_{{freq_tag}}/seismograms/{network}.{station}.S2.{component}.semv",
+            network=["AA"],
+            station=STATIONS,
+            component=["CXX", "CXZ"],
+        ),
+        log="OUTPUT_FILES/freq_{freq_tag}/output.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=10,
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/freq_{wildcards.freq_tag}/seismograms
+            mkdir -p OUTPUT_FILES/freq_{wildcards.freq_tag}/display
+            {SPECFEM_BIN} -p {input.config}
+        """
+
+
+rule plot_traces:
+    input:
+        seismograms=expand(
+            "OUTPUT_FILES/freq_{freq_tag}/seismograms/{network}.{station}.S2.{component}.semv",
+            freq_tag=FREQUENCY_TAGS,
+            network=["AA"],
+            station=STATIONS,
+            component=["CXX", "CXZ"],
+        ),
+        plot_script="plot_traces.py",
+    output:
+        traces_x="OUTPUT_FILES/figures/traces_X.png",
+        traces_z="OUTPUT_FILES/figures/traces_Z.png",
+    localrule: True
+    run:
+        import matplotlib
+
+        # Set matplotlib gui off
+        matplotlib.use("Agg")
+
+        from plot_traces import plot_traces
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_traces(output.traces_x, output.traces_z)
+
+
+# Needs the display writer enabled in specfem_config.yaml.in.
+rule video_frequency:
+    input:
+        "OUTPUT_FILES/freq_{freq_tag}/output.log",
+    output:
+        "OUTPUT_FILES/figures/wavefield_freq_{freq_tag}.mp4",
+    localrule: True
+    shell:
+        "ffmpeg -y -framerate 24 -pattern_type glob "
+        "-i 'OUTPUT_FILES/freq_{wildcards.freq_tag}/display/wavefield*.png' "
+        "-vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p {output}"
+
+
+rule video:
+    input:
+        expand("OUTPUT_FILES/figures/wavefield_freq_{freq_tag}.mp4", freq_tag=FREQUENCY_TAGS),
+    localrule: True
+
+
+rule clean:
+    shell:
+        """
+            rm -rf OUTPUT_FILES
+        """

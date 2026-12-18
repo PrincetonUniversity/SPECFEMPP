@@ -12,6 +12,8 @@
     fluid-solid-bathymetry/index.rst
     fluid-solid-nonconforming/index.rst
     anisotropic-crystal/index.rst
+    poroelastic-semi-infinite/index.rst
+    homogeneous-cosserat/index.rst
     CUBIT/index.rst
     marmousi/index.rst
     translate_specfem2d_fortran_example/index.rst
