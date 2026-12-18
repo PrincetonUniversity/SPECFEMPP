@@ -35,6 +35,11 @@ uv run snakemake --executor slurm -j 1
 ```
 
 
+## Sources
+
+`line_source.yaml` holds the 234 moment-tensor sources that form the plane wave.
+It is written by `python generate_line_source.py`.
+
 ## Output
 
 All generated files are written to `OUTPUT_FILES/`:

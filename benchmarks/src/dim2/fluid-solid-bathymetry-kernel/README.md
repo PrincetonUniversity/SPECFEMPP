@@ -42,7 +42,8 @@ The workflow writes to `OUTPUT_FILES`:
   (`AA.S0001.S2.CXP`); change `TRACE` in the `Snakefile` and the file name in
   `adjoint_source.yaml` if `dt` changes.
 - `line_source.yaml` lists the 234 plane-wave sources explicitly, so that the
-  directory is self-contained.
+  directory is self-contained. It is written by
+  `../fluid-solid-bathymetry/generate_line_source.py`.
 
 ## Running the example
 

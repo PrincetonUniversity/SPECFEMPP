@@ -1,3 +1,5 @@
+.. _fluid_solid_bathymetry_example:
+
 Fluid-solid interface with bathymetry
 =====================================
 
@@ -19,6 +21,7 @@ of the publication `Pipatprathanporn et al.
     .. download-folder:: .
         :filename: fluid-solid-bathymetry.zip
         :text: the input files for this example
+        :exclude: generate_line_source.py
 
 Setting up the workspace
 ------------------------
@@ -199,36 +202,12 @@ based on wave propagation physics and follows the implementation in the
 `SPECFEM++ Python utilities <https://github.com/PrincetonUniversity/specfempp-py/blob/main/src/specfempp/examples_utilities/sources.py>`_
 and `MERMAID waveform setup <https://github.com/sirpipat/MERMAID_waveform/blob/main/specfem2d_input_setup.m>`_.
 
-**Physical basis for time delay calculation**:
-
-The time shifts are computed from the wave propagation geometry:
-
-.. code-block:: python
-   :caption: Physics-based time delay calculation
-
-   import numpy as np
-
-   # Physical parameters (derived from actual implementation)
-   angle = 10.4      # Effective incidence angle in degrees
-   vp = 3400.0       # P-wave velocity in m/s
-   dx = 100.0        # Horizontal source spacing in m
-   dz = 100.0        # Vertical source spacing in m
-
-   # Horizontal source array (197 sources)
-   for i in range(197):
-       x_pos = 200 + i * dx
-       z_pos = 720
-       # Time delay: tshift = i * 5309e-6 seconds
-       tshift = i * dx * np.sin(angle * np.pi / 180) / vp
-       # Result: tshift ≈ i * 5.309e-3 seconds
-
-   # Vertical source array (37 sources)
-   for i in range(37):
-       x_pos = 200
-       z_pos = 820 + i * dz
-       # Time delay: tshift = i * 28930e-6 seconds
-       tshift = i * dz * np.cos(angle * np.pi / 180) / vp
-       # Result: tshift ≈ i * 28.9e-3 seconds
+The source file ``line_source.yaml`` is provided with this example. In the
+repository it is written by
+:repo-file:`benchmarks/src/dim2/fluid-solid-bathymetry/generate_line_source.py`,
+which holds the positions, time delays and amplitude factors of both source
+arrays. The time delays follow from the wave propagation geometry, as derived
+below.
 
 **Mathematical derivation**:
 
@@ -271,12 +250,13 @@ component of wave propagation:
 
 The implementation uses 28930 μs, which closely matches our calculation.
 
-Therefore: **tshift = i × 28930 μs** for vertical sources.
+Therefore: **tshift = (i + 1) × 28930 μs** for vertical sources, which continue
+the horizontal array upwards from its first source.
 
 **Final implementation values**:
 
 - **Horizontal sources**: tshift = i × 5309 μs
-- **Vertical sources**: tshift = i × 28930 μs
+- **Vertical sources**: tshift = (i + 1) × 28930 μs
 
 **Wave propagation geometry**:
 
