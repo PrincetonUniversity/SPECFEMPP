@@ -9,8 +9,11 @@
 #include "specfem/quadrature.hpp"
 #include "specfem/runtime_configuration.hpp"
 #include "specfem/tags.hpp"
+#include <cstddef>
 #include <memory>
 #include <string>
+#include <type_traits>
+#include <vector>
 
 namespace sparse_matrix_view_mapping_test {
 
@@ -26,6 +29,13 @@ using global_ordinal_type = long long;
 using AssemblyType = specfem::assembly::assembly<dim3_tag>;
 using MappingType =
     specfem::linear_system::Mapping<dim3_tag, elastic_tag, global_ordinal_type>;
+using ByComponentMappingType = specfem::linear_system::Mapping<
+    dim3_tag, elastic_tag, global_ordinal_type,
+    specfem::linear_system::DofOrdering::by_component>;
+
+static_assert(MappingType::ordering ==
+                  specfem::linear_system::DofOrdering::by_point,
+              "the default ordering is by_point");
 using MediumTags =
     specfem::tags::Tags<dim3_tag, elastic_tag,
                         specfem::element::property_tag::isotropic,
@@ -97,24 +107,33 @@ protected:
 AssemblyType *MappingNaturalBoundary3D::assembly_ = nullptr;
 std::unique_ptr<MappingType> MappingNaturalBoundary3D::mapping_;
 
-// The layout contract, asserted directly rather than against a second
-// implementation: gid must be the layout_left offset of (iglob, icomp), or a
-// solver vector stops aliasing field memory and copy_field_to_vector's flat
-// copy silently transposes.
-TEST_F(MappingNaturalBoundary3D, DofIdsAreComponentBlocked) {
-  const auto &map = mapping();
+// Protects the dof numbering of each ordering against the explicit formula,
+// and that every ordering is a bijection onto [0, num_global_dofs).
+TEST_F(MappingNaturalBoundary3D, DofIdsFollowTheOrdering) {
+  const auto check = [](const auto &map) {
+    const bool by_point =
+        map.ordering == specfem::linear_system::DofOrdering::by_point;
 
-  ASSERT_EQ(map.num_global_dofs(),
-            static_cast<global_ordinal_type>(map.ncomp()) * map.nglob());
+    ASSERT_EQ(map.num_global_dofs(),
+              static_cast<global_ordinal_type>(map.ncomp()) * map.nglob());
 
-  for (int iglob = 0; iglob < map.nglob(); ++iglob) {
-    for (int icomp = 0; icomp < map.ncomp(); ++icomp) {
-      ASSERT_EQ(map(iglob, icomp),
-                static_cast<global_ordinal_type>(icomp) * map.nglob() + iglob)
-          << "dof id layout diverged at (iglob=" << iglob << ", icomp=" << icomp
-          << ")";
+    std::vector<bool> seen(map.num_global_dofs(), false);
+    for (int iglob = 0; iglob < map.nglob(); ++iglob) {
+      for (int icomp = 0; icomp < map.ncomp(); ++icomp) {
+        const global_ordinal_type expected =
+            by_point
+                ? static_cast<global_ordinal_type>(iglob) * map.ncomp() + icomp
+                : static_cast<global_ordinal_type>(icomp) * map.nglob() + iglob;
+        const global_ordinal_type id = map(iglob, icomp);
+        ASSERT_EQ(id, expected) << "dof id diverged at (iglob=" << iglob
+                                << ", icomp=" << icomp << ")";
+        ASSERT_FALSE(seen[id]) << "dof id " << id << " assigned twice";
+        seen[id] = true;
+      }
     }
-  }
+  };
+  check(MappingType(assembly()));
+  check(ByComponentMappingType(assembly()));
 }
 
 TEST_F(MappingNaturalBoundary3D, ElementDofIdsMatchFieldIndexMapping) {

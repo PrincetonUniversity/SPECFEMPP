@@ -417,6 +417,34 @@ TEST(HierarchicalLayout, PartlyConstantCoordinatesBelowTheBoundCompile) {
   EXPECT_TRUE(m.valid(hl::make_tuple(hl::make_tuple(hl::c<6>, tile))));
 }
 
+TEST(HierarchicalLayout, LayoutLeftAndRightAreTheDenseOrders) {
+  // Static shapes give static offsets.
+  static_assert(hl::layout_left(hl::make_tuple(hl::c<4>, hl::c<3>))
+                    .offset(hl::make_tuple(hl::c<2>, hl::c<1>)) == 6u);
+  static_assert(hl::layout_right(hl::make_tuple(hl::c<4>, hl::c<3>))
+                    .offset(hl::make_tuple(hl::c<2>, hl::c<1>)) == 7u);
+
+  const std::size_t n0 = 4;
+  const int n2 = 2;
+  const auto shape = hl::make_tuple(n0, hl::c<3>, n2);
+  const auto left = hl::layout_left(shape);
+  const auto right = hl::layout_right(shape);
+  EXPECT_EQ(left.required_span_size(), 24u);
+  EXPECT_EQ(right.required_span_size(), 24u);
+  for (std::size_t i = 0; i < n0; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      for (int k = 0; k < n2; ++k) {
+        EXPECT_EQ(left.offset(hl::make_tuple(i, j, k)), i + 4 * (j + 3 * k));
+        EXPECT_EQ(right.offset(hl::make_tuple(i, j, k)), (i * 3 + j) * 2 + k);
+      }
+    }
+  }
+
+  const std::size_t none = 0;
+  EXPECT_TRUE(hl::layout_left(hl::make_tuple(none, hl::c<3>)).empty());
+  EXPECT_TRUE(hl::layout_right(hl::make_tuple(none, hl::c<3>)).empty());
+}
+
 namespace specfem::testing::hierarchical_layout_impl {
 class LayoutEnvironment : public ::testing::Environment {
 public:

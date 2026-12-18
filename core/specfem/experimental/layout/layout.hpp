@@ -1014,3 +1014,87 @@ inline constexpr bool is_layout_v = layout_root<std::remove_cv_t<T>>();
 
 } // namespace specfem::experimental::layout_impl
 /** @endcond */
+
+/** @cond */
+namespace specfem::experimental::layout_impl {
+
+template <typename Shape> inline constexpr bool flat_shape = false;
+template <typename... Values>
+inline constexpr bool flat_shape<Tuple<Values...>> =
+    (!TupleTraits<Values>::is_tuple && ...);
+
+// Constant when both factors are, so static shapes keep static strides.
+template <typename A, typename B>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto stride_product(A a, B b) {
+  if constexpr (Constant<A> && Constant<B>) {
+    return std::integral_constant<std::size_t,
+                                  multiply(integer(A{}), integer(B{}))>{};
+  } else {
+    return multiply(integer(a), integer(b));
+  }
+}
+
+// The first extent varies fastest, starting from stride.
+template <typename Shape, typename Stride>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto
+left_strides(const Shape &shape, Stride stride) {
+  if constexpr (TupleTraits<Shape>::rank == 0) {
+    return tuple_make();
+  } else {
+    return tuple_prepend(
+        stride, left_strides(tuple_tail(shape),
+                             stride_product(stride, tuple_head(shape))));
+  }
+}
+
+// The last extent varies fastest: each stride spans every later extent.
+template <typename Shape>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto
+right_strides(const Shape &shape) {
+  if constexpr (TupleTraits<Shape>::rank == 0) {
+    return tuple_make();
+  } else {
+    const auto tail = tuple_tail(shape);
+    return tuple_prepend(extent(tail), right_strides(tail));
+  }
+}
+
+} // namespace specfem::experimental::layout_impl
+/** @endcond */
+
+namespace specfem::experimental::layout {
+
+/**
+ * @brief Dense layout whose first extent varies fastest.
+ *
+ * Offsets match `Kokkos::LayoutLeft`. Strides are static where the extents
+ * before them are.
+ * @tparam Shape Flat tuple of extents.
+ * @param shape Extents, one leaf per mode.
+ * @return Enabled, certified mapping without padding.
+ */
+template <typename Shape>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto layout_left(Shape shape) {
+  static_assert(layout_impl::flat_shape<Shape>,
+                "layout_left requires a flat tuple of extents");
+  return make_layout(shape,
+                     layout_impl::left_strides(shape, c<std::size_t{ 1 }>));
+}
+
+/**
+ * @brief Dense layout whose last extent varies fastest.
+ *
+ * Offsets match `Kokkos::LayoutRight`. Strides are static where the extents
+ * after them are.
+ * @tparam Shape Flat tuple of extents.
+ * @param shape Extents, one leaf per mode.
+ * @return Enabled, certified mapping without padding.
+ */
+template <typename Shape>
+[[nodiscard]] KOKKOS_INLINE_FUNCTION constexpr auto layout_right(Shape shape) {
+  static_assert(layout_impl::flat_shape<Shape>,
+                "layout_right requires a flat tuple of extents");
+  return make_layout(shape, layout_impl::right_strides(shape));
+}
+
+} // namespace specfem::experimental::layout

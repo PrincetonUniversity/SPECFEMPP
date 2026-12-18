@@ -282,6 +282,10 @@ Reference
 
 .. doxygenfunction:: specfem::experimental::layout::make_layout(Shape, Strides, bool)
 
+.. doxygenfunction:: specfem::experimental::layout::layout_left
+
+.. doxygenfunction:: specfem::experimental::layout::layout_right
+
 .. doxygenfunction:: specfem::experimental::layout::make_view(T *, std::size_t, const Mapping &)
 
 .. doxygenfunction:: specfem::experimental::layout::make_view(const Kokkos::View<DataType, Properties...> &)
