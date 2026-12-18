@@ -10,6 +10,16 @@ conditions. This example is contributed by Sirawich Pipatprathanporn and is part
 of the publication `Pipatprathanporn et al.
 (2024) <https://doi.org/10.1093/gji/ggae238>`_.
 
+.. note::
+
+    All input files of this example can be copy and pasted from the code blocks
+    below, or you can download a zip file containing all the files needed to
+    run it.
+
+    .. download-folder:: .
+        :filename: fluid-solid-bathymetry.zip
+        :text: the input files for this example
+
 Setting up the workspace
 ------------------------
 
@@ -47,8 +57,8 @@ artifacts.
 
     mkdir -p OUTPUT_FILES
     mkdir -p OUTPUT_FILES/seismograms
-    mkdir -p OUTPUT_FILES/results
     mkdir -p OUTPUT_FILES/display
+    mkdir -p OUTPUT_FILES/figures
 
     touch specfem_config.yaml
     touch line_source.yaml
@@ -306,12 +316,23 @@ To run the solver, we first need to define a configuration file ``specfem_config
 .. literalinclude:: specfem_config.yaml
     :language: yaml
     :caption: specfem_config.yaml
+    :emphasize-lines: 34-40
+
+The ``display`` writer is commented out. Uncommenting it writes a wavefield
+snapshot at every 72nd time step (302 PNG files, about 77 MB) into
+``OUTPUT_FILES/display``.
+
+.. literalinclude:: specfem_config.yaml
+    :language: yaml
+    :caption: specfem_config.yaml
+    :start-at: # display:
+    :end-at: time-interval: 72
 
 Key configuration features:
 
 - Forward simulation using Newmark time scheme
-- Time step dt = 1.0e-3 s with 32,500 time steps
-- Wavefield snapshots saved every 500 time steps for visualization
+- Time step dt = 1.5e-3 s with 21,700 time steps
+- Optional wavefield snapshots saved every 72 time steps for visualization
 - Seismograms recorded at two receiver locations
 - Pressure recordings for the acoustic domain
 
@@ -322,43 +343,57 @@ With the configuration file in place, we can run the solver using the following 
     specfem 2d -p specfem_config.yaml
 
 
-[Optional] Visualizing the results
-----------------------------------
+Visualizing the results
+-----------------------
 
-The simulation generates seismograms at the stations defined in the
-``specfem_config.yaml`` file and wavefield snapshots for visualization.
-You can visualize the seismograms using the following python script.
+The simulation generates pressure seismograms at the stations defined in the
+``specfem_config.yaml`` file and writes them to ``OUTPUT_FILES/seismograms``.
+You can visualize the seismograms using the following python script, which
+writes the figure to ``OUTPUT_FILES/figures``.
 
 .. literalinclude:: plot.py
     :language: python
     :caption: plot.py
 
-
-The output image is should look like this:
-
-.. image:: pressure_seismograms.svg
-    :width: 100%
-    :alt: Seismograms from the simulation
-
-
-[Optional] Creating animated visualization
-------------------------------------------
-
-To create an animated gif of the wavefield evolution, you can use ImageMagick
-(if available):
+Run it from the example directory with
 
 .. code:: bash
 
-    magick OUTPUT_FILES/display/wavefield*.png -trim +repage -delay 10 -loop 0 fluid-solid-bathymetry.gif
+    python plot.py
 
-The output animated gif will show the wavefield evolution over time, illustrating
-the interaction of seismic waves with the complex bathymetry and fluid-solid
-interfaces. The animation captures how the waves propagate through the acoustic
-and elastic domains, reflecting and refracting at the seafloor interface.
+.. figure:: reference/pressure_seismograms.png
+   :alt: Pressure seismograms from the simulation
+   :width: 800
+   :align: center
 
-.. image:: fluid-solid-bathymetry.gif
-    :width: 100%
-    :alt: Animated wavefield evolution
+   Pressure seismograms at the two receivers in the water column.
+
+.. figure:: reference/wavefield001512.png
+   :alt: Wavefield
+   :width: 800
+   :align: center
+
+   Wavefield snapshot at time step 1512 (2.27 s).
+
+With the display writer enabled, the snapshots can be combined into a video
+using ``ffmpeg``. The video is written to ``OUTPUT_FILES/figures/wavefield.mp4``.
+
+.. code-block:: bash
+
+    ffmpeg -y -framerate 24 -pattern_type glob \
+        -i 'OUTPUT_FILES/display/wavefield*.png' \
+        -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p \
+        OUTPUT_FILES/figures/wavefield.mp4
+
+In the repository benchmark, ``snakemake -j 1 video`` runs this step.
+
+.. video:: reference/wavefield.mp4
+   :width: 800
+   :alt: Wavefield propagation through the bathymetry
+   :align: center
+
+   Wavefield propagation through the fluid-solid interface with seafloor
+   bathymetry.
 
 This example demonstrates how SPECFEM++ can handle complex bathymetry and
 fluid-solid interfaces, making it suitable for seismic wave propagation studies

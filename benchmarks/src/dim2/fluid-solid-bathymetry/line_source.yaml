@@ -10,7 +10,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 0e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 300
         z: 720
@@ -21,7 +21,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 5309e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 400
         z: 720
@@ -32,7 +32,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 10618e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 500
         z: 720
@@ -43,7 +43,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 15927e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 600
         z: 720
@@ -54,7 +54,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 21236e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 700
         z: 720
@@ -65,7 +65,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 26545e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 800
         z: 720
@@ -76,7 +76,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 31854e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 900
         z: 720
@@ -87,7 +87,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 37163e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1000
         z: 720
@@ -98,7 +98,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 42472e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1100
         z: 720
@@ -109,7 +109,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 47781e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1200
         z: 720
@@ -120,7 +120,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 53090e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1300
         z: 720
@@ -131,7 +131,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 58399e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1400
         z: 720
@@ -142,7 +142,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 63708e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1500
         z: 720
@@ -153,7 +153,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 69017e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1600
         z: 720
@@ -164,7 +164,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 74326e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1700
         z: 720
@@ -175,7 +175,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 79635e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1800
         z: 720
@@ -186,7 +186,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 84944e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 1900
         z: 720
@@ -197,7 +197,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 90253e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2000
         z: 720
@@ -208,7 +208,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 95562e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2100
         z: 720
@@ -219,7 +219,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 100871e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2200
         z: 720
@@ -230,7 +230,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 106180e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2300
         z: 720
@@ -241,7 +241,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 111489e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2400
         z: 720
@@ -252,7 +252,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 116798e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2500
         z: 720
@@ -263,7 +263,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 122107e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2600
         z: 720
@@ -274,7 +274,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 127416e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2700
         z: 720
@@ -285,7 +285,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 132725e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2800
         z: 720
@@ -296,7 +296,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 138034e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 2900
         z: 720
@@ -307,7 +307,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 143343e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3000
         z: 720
@@ -318,7 +318,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 148652e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3100
         z: 720
@@ -329,7 +329,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 153961e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3200
         z: 720
@@ -340,7 +340,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 159270e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3300
         z: 720
@@ -351,7 +351,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 164579e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3400
         z: 720
@@ -362,7 +362,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 169888e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3500
         z: 720
@@ -373,7 +373,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 175197e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3600
         z: 720
@@ -384,7 +384,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 180506e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3700
         z: 720
@@ -395,7 +395,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 185815e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3800
         z: 720
@@ -406,7 +406,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 191124e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 3900
         z: 720
@@ -417,7 +417,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 196433e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4000
         z: 720
@@ -428,7 +428,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 201742e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4100
         z: 720
@@ -439,7 +439,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 207051e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4200
         z: 720
@@ -450,7 +450,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 212360e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4300
         z: 720
@@ -461,7 +461,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 217669e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4400
         z: 720
@@ -472,7 +472,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 222978e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4500
         z: 720
@@ -483,7 +483,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 228287e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4600
         z: 720
@@ -494,7 +494,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 233596e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4700
         z: 720
@@ -505,7 +505,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 238905e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4800
         z: 720
@@ -516,7 +516,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 244214e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 4900
         z: 720
@@ -527,7 +527,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 249523e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5000
         z: 720
@@ -538,7 +538,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 254832e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5100
         z: 720
@@ -549,7 +549,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 260141e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5200
         z: 720
@@ -560,7 +560,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 265450e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5300
         z: 720
@@ -571,7 +571,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 270759e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5400
         z: 720
@@ -582,7 +582,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 276068e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5500
         z: 720
@@ -593,7 +593,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 281377e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5600
         z: 720
@@ -604,7 +604,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 286686e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5700
         z: 720
@@ -615,7 +615,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 291995e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5800
         z: 720
@@ -626,7 +626,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 297304e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 5900
         z: 720
@@ -637,7 +637,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 302613e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6000
         z: 720
@@ -648,7 +648,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 307922e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6100
         z: 720
@@ -659,7 +659,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 313231e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6200
         z: 720
@@ -670,7 +670,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 318540e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6300
         z: 720
@@ -681,7 +681,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 323849e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6400
         z: 720
@@ -692,7 +692,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 329158e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6500
         z: 720
@@ -703,7 +703,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 334467e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6600
         z: 720
@@ -714,7 +714,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 339776e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6700
         z: 720
@@ -725,7 +725,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 345085e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6800
         z: 720
@@ -736,7 +736,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 350394e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 6900
         z: 720
@@ -747,7 +747,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 355703e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7000
         z: 720
@@ -758,7 +758,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 361012e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7100
         z: 720
@@ -769,7 +769,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 366321e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7200
         z: 720
@@ -780,7 +780,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 371630e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7300
         z: 720
@@ -791,7 +791,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 376939e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7400
         z: 720
@@ -802,7 +802,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 382248e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7500
         z: 720
@@ -813,7 +813,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 387557e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7600
         z: 720
@@ -824,7 +824,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 392866e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7700
         z: 720
@@ -835,7 +835,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 398175e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7800
         z: 720
@@ -846,7 +846,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 403484e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 7900
         z: 720
@@ -857,7 +857,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 408793e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8000
         z: 720
@@ -868,7 +868,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 414102e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8100
         z: 720
@@ -879,7 +879,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 419411e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8200
         z: 720
@@ -890,7 +890,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 424720e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8300
         z: 720
@@ -901,7 +901,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 430029e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8400
         z: 720
@@ -912,7 +912,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 435338e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8500
         z: 720
@@ -923,7 +923,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 440647e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8600
         z: 720
@@ -934,7 +934,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 445956e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8700
         z: 720
@@ -945,7 +945,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 451265e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8800
         z: 720
@@ -956,7 +956,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 456574e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 8900
         z: 720
@@ -967,7 +967,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 461883e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9000
         z: 720
@@ -978,7 +978,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 467192e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9100
         z: 720
@@ -989,7 +989,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 472501e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9200
         z: 720
@@ -1000,7 +1000,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 477810e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9300
         z: 720
@@ -1011,7 +1011,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 483119e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9400
         z: 720
@@ -1022,7 +1022,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 488428e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9500
         z: 720
@@ -1033,7 +1033,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 493737e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9600
         z: 720
@@ -1044,7 +1044,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 499046e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9700
         z: 720
@@ -1055,7 +1055,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 504355e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9800
         z: 720
@@ -1066,7 +1066,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 509664e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 9900
         z: 720
@@ -1077,7 +1077,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 514973e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10000
         z: 720
@@ -1088,7 +1088,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 520282e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10100
         z: 720
@@ -1099,7 +1099,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 525591e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10200
         z: 720
@@ -1110,7 +1110,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 530900e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10300
         z: 720
@@ -1121,7 +1121,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 536209e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10400
         z: 720
@@ -1132,7 +1132,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 541518e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10500
         z: 720
@@ -1143,7 +1143,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 546827e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10600
         z: 720
@@ -1154,7 +1154,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 552136e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10700
         z: 720
@@ -1165,7 +1165,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 557445e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10800
         z: 720
@@ -1176,7 +1176,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 562754e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 10900
         z: 720
@@ -1187,7 +1187,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 568063e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11000
         z: 720
@@ -1198,7 +1198,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 573372e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11100
         z: 720
@@ -1209,7 +1209,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 578681e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11200
         z: 720
@@ -1220,7 +1220,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 583990e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11300
         z: 720
@@ -1231,7 +1231,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 589299e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11400
         z: 720
@@ -1242,7 +1242,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 594608e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11500
         z: 720
@@ -1253,7 +1253,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 599917e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11600
         z: 720
@@ -1264,7 +1264,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 605226e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11700
         z: 720
@@ -1275,7 +1275,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 610535e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11800
         z: 720
@@ -1286,7 +1286,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 615844e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 11900
         z: 720
@@ -1297,7 +1297,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 621153e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12000
         z: 720
@@ -1308,7 +1308,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 626462e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12100
         z: 720
@@ -1319,7 +1319,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 631771e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12200
         z: 720
@@ -1330,7 +1330,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 637080e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12300
         z: 720
@@ -1341,7 +1341,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 642389e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12400
         z: 720
@@ -1352,7 +1352,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 647698e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12500
         z: 720
@@ -1363,7 +1363,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 653007e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12600
         z: 720
@@ -1374,7 +1374,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 658316e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12700
         z: 720
@@ -1385,7 +1385,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 663625e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12800
         z: 720
@@ -1396,7 +1396,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 668934e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 12900
         z: 720
@@ -1407,7 +1407,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 674243e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13000
         z: 720
@@ -1418,7 +1418,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 679552e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13100
         z: 720
@@ -1429,7 +1429,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 684861e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13200
         z: 720
@@ -1440,7 +1440,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 690170e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13300
         z: 720
@@ -1451,7 +1451,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 695479e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13400
         z: 720
@@ -1462,7 +1462,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 700788e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13500
         z: 720
@@ -1473,7 +1473,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 706097e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13600
         z: 720
@@ -1484,7 +1484,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 711406e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13700
         z: 720
@@ -1495,7 +1495,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 716715e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13800
         z: 720
@@ -1506,7 +1506,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 722024e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 13900
         z: 720
@@ -1517,7 +1517,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 727333e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14000
         z: 720
@@ -1528,7 +1528,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 732642e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14100
         z: 720
@@ -1539,7 +1539,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 737951e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14200
         z: 720
@@ -1550,7 +1550,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 743260e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14300
         z: 720
@@ -1561,7 +1561,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 748569e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14400
         z: 720
@@ -1572,7 +1572,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 753878e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14500
         z: 720
@@ -1583,7 +1583,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 759187e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14600
         z: 720
@@ -1594,7 +1594,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 764496e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14700
         z: 720
@@ -1605,7 +1605,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 769805e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14800
         z: 720
@@ -1616,7 +1616,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 775114e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 14900
         z: 720
@@ -1627,7 +1627,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 780423e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15000
         z: 720
@@ -1638,7 +1638,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 785732e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15100
         z: 720
@@ -1649,7 +1649,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 791041e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15200
         z: 720
@@ -1660,7 +1660,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 796350e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15300
         z: 720
@@ -1671,7 +1671,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 801659e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15400
         z: 720
@@ -1682,7 +1682,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 806968e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15500
         z: 720
@@ -1693,7 +1693,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 812277e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15600
         z: 720
@@ -1704,7 +1704,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 817586e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15700
         z: 720
@@ -1715,7 +1715,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 822895e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15800
         z: 720
@@ -1726,7 +1726,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 828204e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 15900
         z: 720
@@ -1737,7 +1737,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 833513e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16000
         z: 720
@@ -1748,7 +1748,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 838822e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16100
         z: 720
@@ -1759,7 +1759,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 844131e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16200
         z: 720
@@ -1770,7 +1770,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 849440e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16300
         z: 720
@@ -1781,7 +1781,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 854749e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16400
         z: 720
@@ -1792,7 +1792,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 860058e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16500
         z: 720
@@ -1803,7 +1803,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 865367e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16600
         z: 720
@@ -1814,7 +1814,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 870676e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16700
         z: 720
@@ -1825,7 +1825,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 875985e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16800
         z: 720
@@ -1836,7 +1836,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 881294e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 16900
         z: 720
@@ -1847,7 +1847,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 886603e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17000
         z: 720
@@ -1858,7 +1858,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 891912e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17100
         z: 720
@@ -1869,7 +1869,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 897221e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17200
         z: 720
@@ -1880,7 +1880,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 902530e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17300
         z: 720
@@ -1891,7 +1891,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 907839e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17400
         z: 720
@@ -1902,7 +1902,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 913148e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17500
         z: 720
@@ -1913,7 +1913,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 918457e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17600
         z: 720
@@ -1924,7 +1924,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 923766e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17700
         z: 720
@@ -1935,7 +1935,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 929075e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17800
         z: 720
@@ -1946,7 +1946,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 934384e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 17900
         z: 720
@@ -1957,7 +1957,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 939693e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18000
         z: 720
@@ -1968,7 +1968,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 945002e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18100
         z: 720
@@ -1979,7 +1979,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 950311e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18200
         z: 720
@@ -1990,7 +1990,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 955620e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18300
         z: 720
@@ -2001,7 +2001,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 960929e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18400
         z: 720
@@ -2012,7 +2012,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 966238e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18500
         z: 720
@@ -2023,7 +2023,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 971547e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18600
         z: 720
@@ -2034,7 +2034,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 976856e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18700
         z: 720
@@ -2045,7 +2045,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 982165e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18800
         z: 720
@@ -2056,7 +2056,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 987474e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 18900
         z: 720
@@ -2067,7 +2067,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 992783e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19000
         z: 720
@@ -2078,7 +2078,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 998092e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19100
         z: 720
@@ -2089,7 +2089,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1003401e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19200
         z: 720
@@ -2100,7 +2100,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1008710e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19300
         z: 720
@@ -2111,7 +2111,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1014019e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19400
         z: 720
@@ -2122,7 +2122,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1019328e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19500
         z: 720
@@ -2133,7 +2133,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1024637e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19600
         z: 720
@@ -2144,7 +2144,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1029946e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19700
         z: 720
@@ -2155,7 +2155,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1035255e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 19800
         z: 720
@@ -2166,7 +2166,7 @@ sources:
         Ricker:
             factor: 9.836e-10
             tshift: 1040564e-6
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 820
@@ -2177,7 +2177,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 2893e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 920
@@ -2188,7 +2188,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 5786e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1020
@@ -2199,7 +2199,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 8679e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1120
@@ -2210,7 +2210,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 11572e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1220
@@ -2221,7 +2221,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 14465e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1320
@@ -2232,7 +2232,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 17358e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1420
@@ -2243,7 +2243,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 20251e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1520
@@ -2254,7 +2254,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 23144e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1620
@@ -2265,7 +2265,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 26037e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1720
@@ -2276,7 +2276,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 28930e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1820
@@ -2287,7 +2287,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 31823e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 1920
@@ -2298,7 +2298,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 34716e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2020
@@ -2309,7 +2309,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 37609e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2120
@@ -2320,7 +2320,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 40502e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2220
@@ -2331,7 +2331,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 43395e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2320
@@ -2342,7 +2342,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 46288e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2420
@@ -2353,7 +2353,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 49181e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2520
@@ -2364,7 +2364,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 52074e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2620
@@ -2375,7 +2375,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 54967e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2720
@@ -2386,7 +2386,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 57860e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2820
@@ -2397,7 +2397,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 60753e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 2920
@@ -2408,7 +2408,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 63646e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3020
@@ -2419,7 +2419,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 66539e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3120
@@ -2430,7 +2430,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 69432e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3220
@@ -2441,7 +2441,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 72325e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3320
@@ -2452,7 +2452,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 75218e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3420
@@ -2463,7 +2463,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 78111e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3520
@@ -2474,7 +2474,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 81004e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3620
@@ -2485,7 +2485,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 83897e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3720
@@ -2496,7 +2496,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 86790e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3820
@@ -2507,7 +2507,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 89683e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 3920
@@ -2518,7 +2518,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 92576e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 4020
@@ -2529,7 +2529,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 95469e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 4120
@@ -2540,7 +2540,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 98362e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 4220
@@ -2551,7 +2551,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 101255e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 4320
@@ -2562,7 +2562,7 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 104148e-05
-            f0: 1.0
+            f0: 6.0
     - moment-tensor:
         x: 200
         z: 4420
@@ -2573,4 +2573,4 @@ sources:
         Ricker:
             factor: 1.805e-10
             tshift: 107041e-05
-            f0: 1.0
+            f0: 6.0
