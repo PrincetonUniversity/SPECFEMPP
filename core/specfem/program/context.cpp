@@ -23,10 +23,6 @@ void check_sycl_device() {
 
 } // namespace specfem::program::context_impl
 
-specfem::program::context_impl::DenormalFlush::DenormalFlush() {
-  specfem::utilities::flush_denormals();
-}
-
 void specfem::program::context_impl::flush_denormals_on_host_threads() {
   if (!specfem::utilities::denormal_flush_enabled) {
     return;

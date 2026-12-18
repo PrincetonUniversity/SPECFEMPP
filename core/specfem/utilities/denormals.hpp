@@ -1,5 +1,7 @@
 #pragma once
 
+#include <thread>
+
 namespace specfem {
 namespace utilities {
 
@@ -42,6 +44,65 @@ bool flush_denormals();
  * either is unset or denormal flushing is not enabled in this build
  */
 bool denormals_flushed();
+
+/**
+ * @brief Denormal handling of a thread: the FTZ and DAZ bits of MXCSR.
+ */
+struct DenormalMode {
+  bool flush_to_zero = false;      ///< FTZ: denormal results become zero
+  bool denormals_are_zero = false; ///< DAZ: denormal operands read as zero
+
+  bool operator==(const DenormalMode &) const = default;
+};
+
+/**
+ * @brief Read the denormal handling of the calling thread.
+ *
+ * @return the FTZ and DAZ settings of the calling thread; both false if
+ * denormal flushing is not enabled in this build (see denormal_flush_enabled)
+ */
+DenormalMode get_denormal_mode();
+
+/**
+ * @brief Set the denormal handling of the calling thread.
+ *
+ * Changes only the FTZ and DAZ bits of MXCSR; rounding mode, exception masks
+ * and status flags are left as they are. Does nothing if denormal flushing is
+ * not enabled in this build (see denormal_flush_enabled).
+ *
+ * @param mode FTZ and DAZ settings to apply
+ */
+void set_denormal_mode(const DenormalMode &mode);
+
+/**
+ * @brief Flushes denormals on the constructing thread for its lifetime.
+ *
+ * The constructor saves the FTZ and DAZ settings of the calling thread and
+ * then calls flush_denormals(). The destructor puts the saved settings back,
+ * and only those two bits, so code that runs on the thread afterwards sees
+ * the denormal handling it had before. As with any RAII guard this also
+ * happens during stack unwinding, and when the guard is a member of an object
+ * whose constructor throws.
+ *
+ * MXCSR is per-thread state, so the settings can only be restored from the
+ * thread that constructed the guard. A guard destroyed on another thread
+ * restores nothing. Threads created while the guard is alive keep the
+ * settings they inherited.
+ */
+class DenormalFlushGuard {
+public:
+  DenormalFlushGuard();
+  ~DenormalFlushGuard();
+
+  DenormalFlushGuard(const DenormalFlushGuard &) = delete;
+  DenormalFlushGuard &operator=(const DenormalFlushGuard &) = delete;
+  DenormalFlushGuard(DenormalFlushGuard &&) = delete;
+  DenormalFlushGuard &operator=(DenormalFlushGuard &&) = delete;
+
+private:
+  DenormalMode saved_{};     ///< Settings found on construction
+  std::thread::id thread_{}; ///< Thread the settings belong to
+};
 
 } // namespace utilities
 } // namespace specfem
