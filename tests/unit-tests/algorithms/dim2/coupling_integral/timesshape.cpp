@@ -3,6 +3,7 @@
 #include "specfem/chunk_edge.hpp"
 #include "specfem/element/tags.hpp"
 #include "specfem/enums.hpp"
+#include "specfem/parallel_configuration.hpp"
 
 #include "utilities/include/builder/edgeview.hpp"
 #include "utilities/include/builder/nonconforming_interfaces.hpp"
@@ -84,7 +85,7 @@ void execute_simple_timesshape_test() {
   using IntersectionContraNormalFunction =
       specfem::test_fixture::AnalyticalFunctionType::Chain<
           specfem::test_fixture::AnalyticalFunctionType::Power<0>,
-          specfem::test_fixture::AnalyticalFunctionType::Power<1> >;
+          specfem::test_fixture::AnalyticalFunctionType::Power<1>>;
   using IntersectionContraNormalInitializer =
       specfem::test_fixture::IntersectionFunctionInitializer2D::
           FromAnalyticalFunction<IntersectionContraNormalFunction,
@@ -155,9 +156,9 @@ void execute_simple_timesshape_test() {
   // rest and assume num_edges == 1)
   using FunctionType = specfem::datatype::VectorChunkEdgeViewType<
       type_real, dimension_tag, chunk_size, nquad_intersection, ncomp_self,
-      false, memory_space, Kokkos::MemoryTraits<> >;
+      false, memory_space, Kokkos::MemoryTraits<>>;
 
-  Kokkos::View<type_real *[ngllz][ngllx], memory_space, Kokkos::MemoryTraits<> >
+  Kokkos::View<type_real *[ngllz][ngllx], memory_space, Kokkos::MemoryTraits<>>
       computed_integrals("dshape::computed_integrals", num_edges);
 
   // Kokkos::View<type_real *[ngllz][ngllx], memory_space,

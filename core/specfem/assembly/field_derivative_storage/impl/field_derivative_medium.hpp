@@ -94,7 +94,7 @@ struct field_derivative_medium
     h_du = typename view_type::host_mirror_type("h_field_derivative_storage",
                                                 nspec_attn, ngllz, ngllx,
                                                 components, num_dimensions);
-    Kokkos::deep_copy(du, static_cast<type_real>(0));
+    specfem::experimental::layout::fill(du, static_cast<type_real>(0));
 
     // Build ispec → compact-index inverse mapping (initialized to -1)
     ispec_to_compact =
@@ -137,7 +137,7 @@ struct field_derivative_medium
                                                 nspec_attn, ngllz, nglly, ngllx,
                                                 components, num_dimensions);
 
-    Kokkos::deep_copy(du, static_cast<type_real>(0));
+    specfem::experimental::layout::fill(du, static_cast<type_real>(0));
 
     // Build ispec → compact-index inverse mapping (initialized to -1)
     ispec_to_compact =
@@ -153,12 +153,12 @@ struct field_derivative_medium
   }
 
   void copy_to_host() {
-    specfem::datatype::deep_copy(h_du, du);
+    specfem::experimental::layout::deep_copy(h_du, du);
     Kokkos::deep_copy(h_ispec_to_compact, ispec_to_compact);
   }
 
   void copy_to_device() {
-    specfem::datatype::deep_copy(du, h_du);
+    specfem::experimental::layout::deep_copy(du, h_du);
     Kokkos::deep_copy(ispec_to_compact, h_ispec_to_compact);
   }
 

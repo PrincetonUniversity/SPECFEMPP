@@ -108,35 +108,41 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
     h_Qmu = q_view_type("h_Qmu", nspec_attn, ngllz, ngllx);
     kappa_relaxation_rate =
         view_type("kappa_relaxation_rate", nspec_attn, ngllz, ngllx, N_SLS);
-    h_kappa_relaxation_rate =
-        specfem::datatype::create_mirror_view(kappa_relaxation_rate);
+    h_kappa_relaxation_rate = specfem::experimental::layout::create_mirror_view(
+        kappa_relaxation_rate);
     mu_relaxation_rate =
         view_type("mu_relaxation_rate", nspec_attn, ngllz, ngllx, N_SLS);
     h_mu_relaxation_rate =
-        specfem::datatype::create_mirror_view(mu_relaxation_rate);
+        specfem::experimental::layout::create_mirror_view(mu_relaxation_rate);
     memory_variable_kappa =
         view_type("mem_kappa", nspec_attn, ngllz, ngllx, N_SLS);
-    h_memory_variable_kappa =
-        specfem::datatype::create_mirror_view(memory_variable_kappa);
+    h_memory_variable_kappa = specfem::experimental::layout::create_mirror_view(
+        memory_variable_kappa);
     memory_variable_Rxx = view_type("mem_Rxx", nspec_attn, ngllz, ngllx, N_SLS);
     h_memory_variable_Rxx =
-        specfem::datatype::create_mirror_view(memory_variable_Rxx);
+        specfem::experimental::layout::create_mirror_view(memory_variable_Rxx);
     memory_variable_Rxz = view_type("mem_Rxz", nspec_attn, ngllz, ngllx, N_SLS);
     h_memory_variable_Rxz =
-        specfem::datatype::create_mirror_view(memory_variable_Rxz);
+        specfem::experimental::layout::create_mirror_view(memory_variable_Rxz);
 
     epsilon_xx_att =
         scalar_view_type("epsilon_xx_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_xx_att = specfem::datatype::create_mirror_view(epsilon_xx_att);
-    Kokkos::deep_copy(epsilon_xx_att, static_cast<type_real>(0));
+    h_epsilon_xx_att =
+        specfem::experimental::layout::create_mirror_view(epsilon_xx_att);
+    specfem::experimental::layout::fill(epsilon_xx_att,
+                                        static_cast<type_real>(0));
     epsilon_zz_att =
         scalar_view_type("epsilon_zz_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_zz_att = specfem::datatype::create_mirror_view(epsilon_zz_att);
-    Kokkos::deep_copy(epsilon_zz_att, static_cast<type_real>(0));
+    h_epsilon_zz_att =
+        specfem::experimental::layout::create_mirror_view(epsilon_zz_att);
+    specfem::experimental::layout::fill(epsilon_zz_att,
+                                        static_cast<type_real>(0));
     epsilon_xz_att =
         scalar_view_type("epsilon_xz_att", nspec_attn, ngllz, ngllx);
-    h_epsilon_xz_att = specfem::datatype::create_mirror_view(epsilon_xz_att);
-    Kokkos::deep_copy(epsilon_xz_att, static_cast<type_real>(0));
+    h_epsilon_xz_att =
+        specfem::experimental::layout::create_mirror_view(epsilon_xz_att);
+    specfem::experimental::layout::fill(epsilon_xz_att,
+                                        static_cast<type_real>(0));
 
     element_range = elements;
 
@@ -358,8 +364,10 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
       h_kappa_scale(i) = kappa_scale;
       h_mu_scale(i) = mu_scale;
     }
-    Kokkos::deep_copy(kappa_relaxation_rate, h_kappa_relaxation_rate);
-    Kokkos::deep_copy(mu_relaxation_rate, h_mu_relaxation_rate);
+    specfem::experimental::layout::deep_copy(kappa_relaxation_rate,
+                                             h_kappa_relaxation_rate);
+    specfem::experimental::layout::deep_copy(mu_relaxation_rate,
+                                             h_mu_relaxation_rate);
     specfem::Logger::debug(
         [&](std::ostringstream &message) {
           message << "Attenuation recompute (2D): " << tables.fits()
@@ -370,25 +378,35 @@ struct attenuation_medium<specfem::element::dimension_tag::dim2,
   }
 
   void copy_to_host() {
-    Kokkos::deep_copy(h_kappa_relaxation_rate, kappa_relaxation_rate);
-    Kokkos::deep_copy(h_mu_relaxation_rate, mu_relaxation_rate);
-    Kokkos::deep_copy(h_memory_variable_kappa, memory_variable_kappa);
-    Kokkos::deep_copy(h_memory_variable_Rxx, memory_variable_Rxx);
-    Kokkos::deep_copy(h_memory_variable_Rxz, memory_variable_Rxz);
-    Kokkos::deep_copy(h_epsilon_xx_att, epsilon_xx_att);
-    Kokkos::deep_copy(h_epsilon_zz_att, epsilon_zz_att);
-    Kokkos::deep_copy(h_epsilon_xz_att, epsilon_xz_att);
+    specfem::experimental::layout::deep_copy(h_kappa_relaxation_rate,
+                                             kappa_relaxation_rate);
+    specfem::experimental::layout::deep_copy(h_mu_relaxation_rate,
+                                             mu_relaxation_rate);
+    specfem::experimental::layout::deep_copy(h_memory_variable_kappa,
+                                             memory_variable_kappa);
+    specfem::experimental::layout::deep_copy(h_memory_variable_Rxx,
+                                             memory_variable_Rxx);
+    specfem::experimental::layout::deep_copy(h_memory_variable_Rxz,
+                                             memory_variable_Rxz);
+    specfem::experimental::layout::deep_copy(h_epsilon_xx_att, epsilon_xx_att);
+    specfem::experimental::layout::deep_copy(h_epsilon_zz_att, epsilon_zz_att);
+    specfem::experimental::layout::deep_copy(h_epsilon_xz_att, epsilon_xz_att);
   }
 
   void copy_to_device() {
-    Kokkos::deep_copy(kappa_relaxation_rate, h_kappa_relaxation_rate);
-    Kokkos::deep_copy(mu_relaxation_rate, h_mu_relaxation_rate);
-    Kokkos::deep_copy(memory_variable_kappa, h_memory_variable_kappa);
-    Kokkos::deep_copy(memory_variable_Rxx, h_memory_variable_Rxx);
-    Kokkos::deep_copy(memory_variable_Rxz, h_memory_variable_Rxz);
-    Kokkos::deep_copy(epsilon_xx_att, h_epsilon_xx_att);
-    Kokkos::deep_copy(epsilon_zz_att, h_epsilon_zz_att);
-    Kokkos::deep_copy(epsilon_xz_att, h_epsilon_xz_att);
+    specfem::experimental::layout::deep_copy(kappa_relaxation_rate,
+                                             h_kappa_relaxation_rate);
+    specfem::experimental::layout::deep_copy(mu_relaxation_rate,
+                                             h_mu_relaxation_rate);
+    specfem::experimental::layout::deep_copy(memory_variable_kappa,
+                                             h_memory_variable_kappa);
+    specfem::experimental::layout::deep_copy(memory_variable_Rxx,
+                                             h_memory_variable_Rxx);
+    specfem::experimental::layout::deep_copy(memory_variable_Rxz,
+                                             h_memory_variable_Rxz);
+    specfem::experimental::layout::deep_copy(epsilon_xx_att, h_epsilon_xx_att);
+    specfem::experimental::layout::deep_copy(epsilon_zz_att, h_epsilon_zz_att);
+    specfem::experimental::layout::deep_copy(epsilon_xz_att, h_epsilon_xz_att);
   }
 
   /**

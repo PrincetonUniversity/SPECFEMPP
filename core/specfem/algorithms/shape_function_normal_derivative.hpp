@@ -7,6 +7,7 @@
 #include "specfem/element/tags.hpp"
 #include "specfem/element_coupling.hpp"
 #include "specfem/execution.hpp"
+#include "specfem/parallel_configuration.hpp"
 #include "specfem/point.hpp"
 #include <Kokkos_Core.hpp>
 #include <sstream>

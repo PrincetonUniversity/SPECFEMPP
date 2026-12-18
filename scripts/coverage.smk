@@ -183,7 +183,7 @@ rule reports:
             ( cd "$testdir" && LLVM_PROFILE_FILE="$probe_abs/p-%m-%p.profraw" \
                 "$bin_abs" --gtest_list_tests ) >/dev/null 2>&1 || true
             one=""
-            praw=$(ls "$probe"/p-*.profraw 2>/dev/null | head -1)
+            praw=$(ls "$probe"/p-*.profraw 2>/dev/null | head -1 || true)
             if [ -n "$praw" ]; then
                 sig=$(basename "$praw"); sig=${{sig#p-}}; sig=${{sig%.profraw}}; sig=${{sig%-*}}
                 reals=( {PROFRAW_DIR}/cov-"$sig"-*.profraw )

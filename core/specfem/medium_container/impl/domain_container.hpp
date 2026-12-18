@@ -7,24 +7,38 @@
 
 namespace specfem::medium_container::impl {
 
-// Helper function to get flat index from mapping for dim2
-template <typename MappingType, typename IndexType>
+/**
+ * @brief Raw storage offset of a 2D quadrature point in a domain view.
+ * @tparam ViewType Domain view type.
+ * @tparam IndexType 2D point index type.
+ * @param view View whose layout gives the offset.
+ * @param index Point index.
+ * @return Offset for at_offset() on views with the same layout.
+ */
+template <typename ViewType, typename IndexType>
 KOKKOS_FORCEINLINE_FUNCTION
     std::enable_if_t<IndexType::dimension_tag ==
                          specfem::element::dimension_tag::dim2,
                      std::size_t>
-    get_flat_index(const MappingType &mapping, const IndexType &index) {
-  return mapping(index.ispec, index.iz, index.ix);
+    get_flat_index(const ViewType &view, const IndexType &index) {
+  return view.offset(index.ispec, index.iz, index.ix);
 }
 
-// Helper function to get flat index from mapping for dim3
-template <typename MappingType, typename IndexType>
+/**
+ * @brief Raw storage offset of a 3D quadrature point in a domain view.
+ * @tparam ViewType Domain view type.
+ * @tparam IndexType 3D point index type.
+ * @param view View whose layout gives the offset.
+ * @param index Point index.
+ * @return Offset for at_offset() on views with the same layout.
+ */
+template <typename ViewType, typename IndexType>
 KOKKOS_FORCEINLINE_FUNCTION
     std::enable_if_t<IndexType::dimension_tag ==
                          specfem::element::dimension_tag::dim3,
                      std::size_t>
-    get_flat_index(const MappingType &mapping, const IndexType &index) {
-  return mapping(index.ispec, index.iz, index.iy, index.ix);
+    get_flat_index(const ViewType &view, const IndexType &index) {
+  return view.offset(index.ispec, index.iz, index.iy, index.ix);
 }
 
 } // namespace specfem::medium_container::impl

@@ -496,7 +496,7 @@ TEST(JacobianMatrixConditioning, UsesAnElementLocalScale) {
 TEST(JacobianMatrixConditioning, ReturnsOneOptionalPerElement) {
   specfem::assembly::jacobian_matrix<specfem::element::dimension_tag::dim3>
       jacobian(5, 2, 2, 2);
-  Kokkos::deep_copy(jacobian.h_jacobian, type_real(1));
+  specfem::experimental::layout::fill(jacobian.h_jacobian, type_real(1));
   jacobian.h_jacobian(1, 1, 0, 1) = -2;
   jacobian.h_jacobian(2, 0, 1, 0) = 0;
   jacobian.h_jacobian(3, 1, 1, 1) = 1.0e-8;
@@ -516,7 +516,7 @@ TEST(JacobianMatrixConditioning, ReturnsOneOptionalPerElement) {
   ASSERT_TRUE(bad_points(3).has_value());
   EXPECT_LT(bad_points(3)->jacobian / bad_points(3)->scale, 1.0e-6);
 
-  Kokkos::deep_copy(jacobian.h_jacobian, type_real(1));
+  specfem::experimental::layout::fill(jacobian.h_jacobian, type_real(1));
   const auto [valid_found, valid_points] = jacobian.check_small_jacobian();
   EXPECT_FALSE(valid_found);
   for (int ispec = 0; ispec < 5; ++ispec) {
