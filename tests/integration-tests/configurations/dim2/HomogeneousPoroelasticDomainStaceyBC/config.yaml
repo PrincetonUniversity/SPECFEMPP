@@ -1,0 +1,10 @@
+id: "HomogeneousPoroelasticDomainStaceyBC"
+name: "Homogeneous poroelastic domain (stacey BC)"
+description: >
+  Testing newmark time-marching solver on a homogeneous poroelastic domain. Test is run on a single MPI process. Stacey BC are applied on top/right/left/bottom boundaries.
+config:
+  nproc: 1
+  tolerance: 1e-3
+databases:
+  specfem_config: "specfem_config.yaml"
+  traces: "traces"

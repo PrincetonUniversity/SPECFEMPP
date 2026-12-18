@@ -162,10 +162,10 @@ public:
         phi_over_tort / rho_f() *
         (this->H_Biot() * this->M_Biot() - this->C_Biot() * this->C_Biot());
 
-    return Kokkos::sqrt(bfactor + Kokkos::sqrt(bfactor * bfactor -
-                                               static_cast<type_real>(4.0) *
-                                                   afactor * cfactor)) /
-           (static_cast<type_real>(2.0) * afactor);
+    return Kokkos::sqrt((bfactor + Kokkos::sqrt(bfactor * bfactor -
+                                                static_cast<type_real>(4.0) *
+                                                    afactor * cfactor)) /
+                        (static_cast<type_real>(2.0) * afactor));
   }
 
   KOKKOS_INLINE_FUNCTION const value_type vpII() const {
@@ -179,10 +179,10 @@ public:
         phi_over_tort / rho_f() *
         (this->H_Biot() * this->M_Biot() - this->C_Biot() * this->C_Biot());
 
-    return Kokkos::sqrt(bfactor - Kokkos::sqrt(bfactor * bfactor -
-                                               static_cast<type_real>(4.0) *
-                                                   afactor * cfactor)) /
-           (static_cast<type_real>(2.0) * afactor);
+    return Kokkos::sqrt((bfactor - Kokkos::sqrt(bfactor * bfactor -
+                                                static_cast<type_real>(4.0) *
+                                                    afactor * cfactor)) /
+                        (static_cast<type_real>(2.0) * afactor));
   }
 
   KOKKOS_INLINE_FUNCTION const value_type vs() const {
