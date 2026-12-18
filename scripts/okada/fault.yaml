@@ -1,0 +1,11 @@
+# The one description every subcommand reads. SI units.
+strike: 0.0        # degrees
+dip: 45.0          # degrees
+rake: 90.0         # degrees
+length: 2000.0     # m, along strike
+width: 5000.0      # m, down dip
+centre: [0.0, 0.0, -6000.0]   # m; z is up, so the centre is 6 km deep
+slip: 1.0          # m
+shear-modulus: 4.5e10   # Pa
+poisson-ratio: 0.25
+patch-size: 250.0  # m; side of the square patches the fault is split into

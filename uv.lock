@@ -696,6 +696,14 @@ wheels = [
 ]
 
 [[package]]
+name = "okada4py"
+version = "1.0.1"
+source = { git = "https://github.com/jolivetr/okada4py?rev=cc1381a40246bbdb3efff13400da0f3f7a52dc8a#cc1381a40246bbdb3efff13400da0f3f7a52dc8a" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[[package]]
 name = "packaging"
 version = "24.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1455,6 +1463,13 @@ nightly-benchmarks = [
     { name = "snakemake" },
     { name = "snakemake-executor-plugin-slurm" },
 ]
+okada = [
+    { name = "gmsh" },
+    { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "okada4py" },
+    { name = "pyyaml" },
+]
 scripts = [
     { name = "gmsh" },
     { name = "matplotlib" },
@@ -1581,6 +1596,13 @@ nightly-benchmarks = [
     { name = "scipy", specifier = "==1.15.2" },
     { name = "snakemake", specifier = "==9.13.4" },
     { name = "snakemake-executor-plugin-slurm", specifier = "==0.10.2" },
+]
+okada = [
+    { name = "gmsh", specifier = "==4.14.0" },
+    { name = "matplotlib", specifier = "==3.10.3" },
+    { name = "numpy", specifier = "==2.2.4" },
+    { name = "okada4py", git = "https://github.com/jolivetr/okada4py?rev=cc1381a40246bbdb3efff13400da0f3f7a52dc8a" },
+    { name = "pyyaml", specifier = "==6.0.2" },
 ]
 scripts = [
     { name = "gmsh", specifier = "==4.14.0" },
