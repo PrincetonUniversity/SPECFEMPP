@@ -2,11 +2,25 @@
 
 #include "specfem/enums.hpp"
 #include "specfem/periodic_tasks/periodic_task.hpp"
+#include "specfem/utilities/denormals.hpp"
 #include <Kokkos_Core.hpp>
 #include <memory>
 #include <string>
 #include <vector>
 #include <yaml-cpp/yaml.h>
+
+namespace specfem::program::context_impl {
+
+/**
+ * @brief Flush denormal floats to zero on every Kokkos host thread
+ *
+ * Covers platforms where the threads Kokkos created did not inherit the
+ * setting from the thread that initialized it. Requires Kokkos to be
+ * initialized.
+ */
+void flush_denormals_on_host_threads();
+
+} // namespace specfem::program::context_impl
 
 namespace specfem::program {
 
@@ -14,7 +28,12 @@ namespace specfem::program {
  * @brief RAII-based context managing Kokkos and MPI lifecycle
  *
  * This class provides RAII-based management of Kokkos and MPI initialization
- * and proper resource cleanup.
+ * and proper resource cleanup. On x86 hosts it also flushes denormal floats to
+ * zero on all host threads, unless SPECFEM++ was configured with
+ * `SPECFEM_ENABLE_DENORMAL_FLUSH=OFF`. The thread that creates the Context
+ * gets its previous denormal handling back when the Context is destroyed, or
+ * when its construction fails; the destruction must happen on that same
+ * thread for this. Host threads created by Kokkos keep the setting.
  *
  * Usage:
  * @code
@@ -86,6 +105,10 @@ private:
    * @param argv Argument vector to deallocate
    */
   static void cleanup_argc_argv(int argc, char **argv);
+
+  /// Flushes denormals before Kokkos starts and restores the previous setting
+  /// last; must stay ahead of kokkos_guard_
+  specfem::utilities::DenormalFlushGuard denormal_flush_;
   std::unique_ptr<Kokkos::ScopeGuard> kokkos_guard_; ///< Scope Guard for Kokkos
                                                      ///< lifecycle management
 };

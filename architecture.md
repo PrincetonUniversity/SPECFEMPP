@@ -793,6 +793,7 @@ SPECFEM++ uses CMake with [CMakePresets](CMakePresets.json). Key options:
 | `SPECFEM_ENABLE_VTK` | `ON` | Enable VTK visualization output |
 | `SPECFEM_ENABLE_SIMD` | `OFF` | Enable Kokkos SIMD vectorization |
 | `SPECFEM_ENABLE_DOUBLE_PRECISION` | `OFF` | Use double instead of float |
+| `SPECFEM_ENABLE_DENORMAL_FLUSH` | `ON` | Flush denormal floats to zero at start-up on x86 hosts (FTZ and DAZ); changes outputs at round-off level |
 | `SPECFEM_BUILD_TESTS` | `OFF` | Build unit tests |
 | `SPECFEM_BINDING_PYTHON` | `OFF` | Build Python bindings |
 | `SPECFEM_ENABLE_UNITY_BUILD` | `ON` | Unity build for faster compilation |

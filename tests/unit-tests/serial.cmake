@@ -119,6 +119,14 @@ specfem_add_test(is_close_tests
             Kokkos::kokkos
 )
 
+specfem_add_test(denormals_tests
+  SOURCES   utilities/denormals_tests.cpp
+  LIBRARIES specfem::utilities
+            specfem_environment
+            gtest_main
+            Kokkos::kokkos
+)
+
 specfem_add_test(elasticity_tensor_tests
   SOURCES   medium/dim3/elastic/anisotropic/elasticity_tensor_tests.cpp
             medium/dim3/elastic/anisotropic/runner.cpp
