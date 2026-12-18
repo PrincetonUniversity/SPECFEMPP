@@ -46,12 +46,12 @@ def misfit_and_correlation(reference, trace):
     return misfit, np.corrcoef(reference, trace)[0, 1]
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("forward_trace")
     parser.add_argument("backward_trace")
     parser.add_argument("output_png")
-    arguments = parser.parse_args()
+    arguments = parser.parse_args(argv)
 
     time, forward = read_trace(arguments.forward_trace)
     backward_time, backward = read_trace(arguments.backward_trace)

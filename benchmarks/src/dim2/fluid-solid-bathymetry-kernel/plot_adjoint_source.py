@@ -20,7 +20,7 @@ from compute_adjoint_sources import (
 )
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("forward_trace")
     parser.add_argument("adjoint_source")
@@ -28,7 +28,7 @@ def main():
     parser.add_argument("source_yaml")
     parser.add_argument("--window", type=float, nargs=2, required=True)
     parser.add_argument("--taper", type=float, default=0.2)
-    arguments = parser.parse_args()
+    arguments = parser.parse_args(argv)
 
     time, pressure = np.loadtxt(arguments.forward_trace)[:, :2].T
     adjoint_time, adjoint_source = np.loadtxt(arguments.adjoint_source)[:, :2].T

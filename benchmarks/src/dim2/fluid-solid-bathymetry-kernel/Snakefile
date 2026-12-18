@@ -1,0 +1,226 @@
+import os
+
+workdir: workflow.basedir
+
+benchmark_config = os.path.join(workflow.basedir, "benchmark_config.yaml")
+if os.path.exists(benchmark_config):
+    configfile: benchmark_config
+
+# Executables come from `bin_dir` when it is configured, otherwise from the PATH.
+bin_dir = config.get("bin_dir")
+
+
+def executable(name):
+    return os.path.join(bin_dir, name) if bin_dir else name
+
+
+SPECFEM_BIN = executable("specfem") + " 2d"
+MESHFEM_BIN = executable("xmeshfem2D")
+
+# The band code in the trace name depends on dt.
+TRACE = "AA.S0001.S2.CXP"
+
+# Measurement window (s, on the trace's time axis) around the direct pressure
+# pulse, and the cosine-taper fraction at each end of the window.
+WINDOW_START = 3.2
+WINDOW_END = 4.2
+TAPER = 0.2
+
+
+rule all:
+    input:
+        kernels="OUTPUT_FILES/figures/kernels.png",
+        reconstruction="OUTPUT_FILES/figures/reconstruction.png",
+        adjoint_source="OUTPUT_FILES/figures/adjoint_source.png",
+        interface_table="OUTPUT_FILES/interface_table.txt",
+
+
+rule generate_mesh:
+    input:
+        par_file="Par_file",
+        topography="topography.dat",
+    output:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+    localrule: True
+    shell:
+        """
+            mkdir -p OUTPUT_FILES
+            {MESHFEM_BIN} -p {input.par_file}
+        """
+
+
+rule forward_simulation:
+    input:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+        source="line_source.yaml",
+        config="forward_config.yaml",
+    output:
+        seismogram="OUTPUT_FILES/seismograms/" + TRACE + ".semp",
+        forward_wavefield=directory("OUTPUT_FILES/ForwardWavefield"),
+        log="OUTPUT_FILES/output_forward.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=10,
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/seismograms
+            {SPECFEM_BIN} -p {input.config}
+        """
+
+
+rule compute_adjoint_sources:
+    input:
+        seismogram=rules.forward_simulation.output.seismogram,
+        source="line_source.yaml",
+        script="compute_adjoint_sources.py",
+    output:
+        adjoint_source="OUTPUT_FILES/adjoint_sources/" + TRACE + ".adj",
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        from compute_adjoint_sources import main as compute_adjoint_sources
+
+        os.makedirs("OUTPUT_FILES/adjoint_sources", exist_ok=True)
+        compute_adjoint_sources(
+            [
+                "OUTPUT_FILES/seismograms",
+                "OUTPUT_FILES/adjoint_sources",
+                TRACE + ".semp",
+                input.source,
+                "--window",
+                str(WINDOW_START),
+                str(WINDOW_END),
+                "--taper",
+                str(TAPER),
+            ]
+        )
+
+
+rule adjoint_simulation:
+    input:
+        database="OUTPUT_FILES/database.bin",
+        stations="OUTPUT_FILES/STATIONS",
+        source="line_source.yaml",
+        adjoint_source_config="adjoint_source.yaml",
+        config="adjoint_config.yaml",
+        forward_wavefield=rules.forward_simulation.output.forward_wavefield,
+        adjoint_source=rules.compute_adjoint_sources.output.adjoint_source,
+    output:
+        kernels=directory("OUTPUT_FILES/kernels/Kernels"),
+        backward_seismogram="OUTPUT_FILES/seismograms_backward/" + TRACE + ".semp",
+        log="OUTPUT_FILES/output_adjoint.log",
+    resources:
+        nodes=1,
+        tasks=1,
+        cpus_per_task=1,
+        runtime=10,
+    shell:
+        """
+            mkdir -p OUTPUT_FILES/kernels OUTPUT_FILES/seismograms_backward
+            {SPECFEM_BIN} -p {input.config}
+        """
+
+
+rule plot_kernels:
+    input:
+        kernels=rules.adjoint_simulation.output.kernels,
+        stations="OUTPUT_FILES/STATIONS",
+        plot_script="plot_kernels.py",
+    output:
+        plot=rules.all.input.kernels,
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        from plot_kernels import main as plot_kernels
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_kernels(["OUTPUT_FILES/kernels", ".", output.plot])
+
+
+rule interface_table:
+    input:
+        kernels=rules.adjoint_simulation.output.kernels,
+        stations="OUTPUT_FILES/STATIONS",
+        script="interface_table.py",
+    output:
+        table=rules.all.input.interface_table,
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        from interface_table import main as interface_table
+
+        interface_table(["OUTPUT_FILES/kernels", ".", output.table])
+
+
+rule plot_reconstruction:
+    input:
+        forward_seismogram=rules.forward_simulation.output.seismogram,
+        backward_seismogram=rules.adjoint_simulation.output.backward_seismogram,
+        plot_script="plot_reconstruction.py",
+    output:
+        plot=rules.all.input.reconstruction,
+        shifts="OUTPUT_FILES/figures/reconstruction_shifts.txt",
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        from plot_reconstruction import main as plot_reconstruction
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_reconstruction(
+            [input.forward_seismogram, input.backward_seismogram, output.plot]
+        )
+
+
+rule plot_adjoint_source:
+    input:
+        forward_seismogram=rules.forward_simulation.output.seismogram,
+        adjoint_source=rules.compute_adjoint_sources.output.adjoint_source,
+        source="line_source.yaml",
+        plot_script="plot_adjoint_source.py",
+    output:
+        plot=rules.all.input.adjoint_source,
+    localrule: True
+    run:
+        import sys
+
+        sys.path.insert(0, workflow.basedir)
+
+        from plot_adjoint_source import main as plot_adjoint_source
+
+        os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+        plot_adjoint_source(
+            [
+                input.forward_seismogram,
+                input.adjoint_source,
+                output.plot,
+                input.source,
+                "--window",
+                str(WINDOW_START),
+                str(WINDOW_END),
+                "--taper",
+                str(TAPER),
+            ]
+        )
+
+
+rule clean:
+    shell:
+        """
+            rm -rf OUTPUT_FILES
+        """

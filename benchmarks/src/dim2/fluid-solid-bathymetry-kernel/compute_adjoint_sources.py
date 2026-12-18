@@ -130,7 +130,7 @@ def compute_adjoint_source(
     )
 
 
-def parse_arguments():
+def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("results_dir")
     parser.add_argument("adjoint_dir")
@@ -150,11 +150,11 @@ def parse_arguments():
         default=0.2,
         help="Fraction of the window cosine-tapered at each end.",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main():
-    arguments = parse_arguments()
+def main(argv=None):
+    arguments = parse_arguments(argv)
     if not 0.0 <= arguments.taper <= 0.5:
         raise ValueError("--taper must be in [0, 0.5].")
 

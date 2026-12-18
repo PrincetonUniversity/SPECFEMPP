@@ -1,4 +1,4 @@
-# Wave propagration through fluid-solid interface
+# Wave propagation through fluid-solid interface with bathymetry
 
 This example simulates a tele-seismic plane wave within a fluid-solid domain.
 This example is contributed by Sirawich Pipatprathanporn and is part of the
@@ -35,30 +35,23 @@ uv run snakemake --executor slurm -j 1
 ```
 
 
-## Create animated gif
+## Sources
 
-**note**: Requires `ImageMagick`
+`line_source.yaml` holds the 234 moment-tensor sources that form the plane wave.
+It is written by `python generate_line_source.py`.
 
-First create a directory to store the cropped images:
+## Output
 
-```bash
-mkdir output_cropped
-```
+All generated files are written to `OUTPUT_FILES/`:
 
-Then, crop the images to remove most of the white border (smaller disk
-
-```bash
-for file in $(ls OUTPUT_FILES/display/wavefield*.png);
-  do bname=$(basename $file);
-  magick $file -crop 2260x1110+150+725 output_cropped/$bname;
-done;
-```
-
-Finally, create an animated gif:
-
-```bash
-magick convert -coalesce -delay 1 -loop 0 output_cropped/wavefield*.png fluid-solid-bathymetry.gif
-```
+- `OUTPUT_FILES/figures/pressure_seismograms.png`: plot of the 2 pressure
+  seismograms.
+- `OUTPUT_FILES/seismograms/AA.S000{1,2}.S2.CXP.semp`: pressure seismograms for
+  the 2 stations.
+- `OUTPUT_FILES/display/wavefield*.png`: wavefield snapshots every 72 steps,
+  only if the `display` writer is uncommented in `specfem_config.yaml`.
+  `uv run snakemake -j 1 video` combines them into
+  `OUTPUT_FILES/figures/wavefield.mp4`.
 
 ## Cleaning up
 
