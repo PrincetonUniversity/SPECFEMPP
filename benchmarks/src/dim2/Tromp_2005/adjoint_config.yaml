@@ -21,7 +21,7 @@ parameters:
                 time-scheme:
                    type: Newmark
                    dt: 0.02
-                   nstep: 3000
+                   nstep: 2004
                    t0: 8.0
 
         simulation-mode:
@@ -51,3 +51,6 @@ parameters:
         mesh-database: OUTPUT_FILES/database.bin
 
     sources: adjoint_sources.yaml
+
+    ## log-file configuration
+    log-file: OUTPUT_FILES/output_adjoint

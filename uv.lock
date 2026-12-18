@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 
 [[package]]
@@ -1434,6 +1434,7 @@ examples = [
     { name = "h5py" },
     { name = "imageio" },
     { name = "jinja2" },
+    { name = "matplotlib" },
     { name = "numpy" },
     { name = "obspy" },
     { name = "pyyaml" },
@@ -1445,6 +1446,7 @@ nightly-benchmarks = [
     { name = "h5py" },
     { name = "imageio" },
     { name = "jinja2" },
+    { name = "matplotlib" },
     { name = "numpy" },
     { name = "obspy" },
     { name = "pandas" },
@@ -1559,6 +1561,7 @@ examples = [
     { name = "h5py", specifier = "==3.13.0" },
     { name = "imageio", specifier = "==2.36.1" },
     { name = "jinja2", specifier = "==3.1.6" },
+    { name = "matplotlib", specifier = "==3.10.3" },
     { name = "numpy", specifier = "==2.2.4" },
     { name = "obspy", specifier = "==1.4.1" },
     { name = "pyyaml", specifier = "==6.0.2" },
@@ -1570,6 +1573,7 @@ nightly-benchmarks = [
     { name = "h5py", specifier = "==3.13.0" },
     { name = "imageio", specifier = "==2.36.1" },
     { name = "jinja2", specifier = "==3.1.6" },
+    { name = "matplotlib", specifier = "==3.10.3" },
     { name = "numpy", specifier = "==2.2.4" },
     { name = "obspy", specifier = "==1.4.1" },
     { name = "pandas", specifier = "==2.3.2" },

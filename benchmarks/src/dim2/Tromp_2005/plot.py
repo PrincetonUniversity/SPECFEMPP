@@ -201,5 +201,11 @@ def plot_old_formulation(input_directory, output):
 
 
 if __name__ == "__main__":
-    plot_kernels("OUTPUT_FILES/Kernels", "Kernels_out.png")
-    plot_old_formulation("OUTPUT_FILES/Kernels", "Kernels_OLD_FORMULATION_out.png")
+    import os
+
+    os.makedirs("OUTPUT_FILES/figures", exist_ok=True)
+    plot_kernels("OUTPUT_FILES/kernels/Kernels", "OUTPUT_FILES/figures/Kernels.png")
+    plot_old_formulation(
+        "OUTPUT_FILES/kernels/Kernels",
+        "OUTPUT_FILES/figures/Kernels_OLD_FORMULATION.png",
+    )

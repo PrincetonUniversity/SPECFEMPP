@@ -1,8 +1,5 @@
-adjoint_sources/*
-OUTPUT_FILES/*
-*.semd
-*.adj
-Par_File
+OUTPUT_FILES/
+.snakemake/
+benchmark_config.yaml
 *.pyc
-forward_config.yaml
-adjoint_config.yaml
+__pycache__/
