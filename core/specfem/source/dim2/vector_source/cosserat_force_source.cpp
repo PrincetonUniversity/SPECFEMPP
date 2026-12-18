@@ -31,8 +31,7 @@ specfem::sources::cosserat_force<
   if (medium_tag == specfem::element::medium_tag::elastic_psv_t) {
     force_vector = ViewType("force_vector", 3);
     force_vector(0) = this->f * std::sin(angle_in_rad);
-    force_vector(1) =
-        static_cast<type_real>(-1.0) * this->f * std::cos(angle_in_rad);
+    force_vector(1) = this->f * std::cos(angle_in_rad);
     force_vector(2) = this->fc;
   } else {
     KOKKOS_ABORT_WITH_LOCATION("Cosserat force source array computation not "

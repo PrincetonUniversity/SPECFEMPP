@@ -11,7 +11,7 @@
 template <>
 struct source_parameters<
     specfem::element::dimension_tag::dim2,
-    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2> > {
+    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>> {
   source_parameters() : x(0.0), z(0.0), f(0.0), fc(0.0), angle(0.0) {};
   source_parameters(std::string name, type_real x, type_real z, type_real f,
                     type_real fc, type_real angle,
@@ -33,7 +33,7 @@ struct source_parameters<
 template <>
 struct source_solution<
     specfem::element::dimension_tag::dim2,
-    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2> > {
+    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>> {
 public:
   source_solution(type_real x, type_real z, type_real f, type_real fc,
                   type_real angle, std::vector<type_real> force_vector)
@@ -58,10 +58,10 @@ public:
 // Defining short hands for the source parameters and solution types
 using CosseratForceSource2DSolution = source_solution<
     specfem::element::dimension_tag::dim2,
-    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2> >;
+    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>>;
 using CosseratForceSource2DParameters = source_parameters<
     specfem::element::dimension_tag::dim2,
-    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2> >;
+    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>>;
 
 using CosseratForceSource2DParametersAndSolution =
     std::tuple<CosseratForceSource2DParameters, CosseratForceSource2DSolution>;
@@ -69,9 +69,9 @@ using CosseratForceSource2DParametersAndSolution =
 // solutions
 template <>
 std::vector<CosseratForceSource2DParametersAndSolution>
-get_parameters_and_solutions<specfem::element::dimension_tag::dim2,
-                             specfem::sources::cosserat_force<
-                                 specfem::element::dimension_tag::dim2> >() {
+get_parameters_and_solutions<
+    specfem::element::dimension_tag::dim2,
+    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>>() {
   type_real sqrt2over2 = std::sqrt(2.0) / 2.0;
 
   return std::vector<CosseratForceSource2DParametersAndSolution>{
@@ -81,8 +81,8 @@ get_parameters_and_solutions<specfem::element::dimension_tag::dim2,
             "cosserat_elastic_psv_t and zero angle", 0.0, 0.0, 1.0, 2.0, 0.0,
             specfem::simulation::field_type::forward,
             specfem::element::medium_tag::elastic_psv_t),
-        CosseratForceSource2DSolution(
-            0.0, 0.0, 1.0, 2.0, 0.0, std::vector<type_real>{ 0.0, -1.0, 2.0 })),
+        CosseratForceSource2DSolution(0.0, 0.0, 1.0, 2.0, 0.0,
+                                      std::vector<type_real>{ 0.0, 1.0, 2.0 })),
     // Test cosserat elastic PSV-T source with 45 degree angle
     std::make_tuple(
         CosseratForceSource2DParameters(
@@ -92,7 +92,7 @@ get_parameters_and_solutions<specfem::element::dimension_tag::dim2,
         CosseratForceSource2DSolution(
             4.0, 4.0, 2.0, 1.5, 45.0,
             std::vector<type_real>{ static_cast<type_real>(2.0) * sqrt2over2,
-                                    static_cast<type_real>(-2.0) * sqrt2over2,
+                                    static_cast<type_real>(2.0) * sqrt2over2,
                                     static_cast<type_real>(1.5) })),
     // Test cosserat elastic PSV-T source with 90 degree angle
     std::make_tuple(
@@ -109,7 +109,7 @@ get_parameters_and_solutions<specfem::element::dimension_tag::dim2,
             specfem::simulation::field_type::forward,
             specfem::element::medium_tag::elastic_psv_t),
         CosseratForceSource2DSolution(2.0, 2.0, 0.8, 1.2, 180.0,
-                                      std::vector<type_real>{ 0.0, 0.8, 1.2 }))
+                                      std::vector<type_real>{ 0.0, -0.8, 1.2 }))
   };
 }
 
@@ -118,10 +118,10 @@ template <>
 specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>
 create_source<
     specfem::element::dimension_tag::dim2,
-    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2> >(
-    const source_parameters<specfem::element::dimension_tag::dim2,
-                            specfem::sources::cosserat_force<
-                                specfem::element::dimension_tag::dim2> >
+    specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>>(
+    const source_parameters<
+        specfem::element::dimension_tag::dim2,
+        specfem::sources::cosserat_force<specfem::element::dimension_tag::dim2>>
         &parameters) {
   return specfem::sources::cosserat_force<
       specfem::element::dimension_tag::dim2>(
