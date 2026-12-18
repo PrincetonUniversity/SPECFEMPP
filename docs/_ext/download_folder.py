@@ -56,7 +56,8 @@ class DownloadFolderDirective(SphinxDirective):
     root when it starts with ``/`` (as for ``literalinclude``). Build and
     workflow files (CMake files, ``Snakefile``, ``benchmark_config.yaml``,
     ``OUTPUT_FILES/``, ``.snakemake/``, caches) are left out of the zip;
-    ``:include-workflow:`` adds the ``Snakefile`` back.
+    ``:include-workflow:`` adds the ``Snakefile`` back. ``:exclude:`` takes
+    more file or directory name patterns (space separated) to leave out.
 
     Usage:
         .. download-folder:: path/to/folder
@@ -66,6 +67,9 @@ class DownloadFolderDirective(SphinxDirective):
         .. download-folder:: /../benchmarks/src/dim2/Tromp_2005
            :filename: tromp_2005.zip
            :include-workflow:
+
+        .. download-folder:: .
+           :exclude: legacy_meshes *.tar.bz2
     """
 
     has_content = False
@@ -76,6 +80,7 @@ class DownloadFolderDirective(SphinxDirective):
         "filename": directives.unchanged,
         "text": directives.unchanged,
         "include-workflow": directives.flag,
+        "exclude": directives.unchanged_required,
     }
 
     def run(self):
@@ -111,6 +116,7 @@ class DownloadFolderDirective(SphinxDirective):
         excluded = EXCLUDED_NAMES
         if "include-workflow" in self.options:
             excluded = tuple(name for name in excluded if name != "Snakefile")
+        excluded += tuple(self.options.get("exclude", "").split())
 
         # Entries sit at the archive root, without the folder name as prefix.
         try:
