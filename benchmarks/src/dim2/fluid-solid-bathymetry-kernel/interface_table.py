@@ -29,13 +29,13 @@ KERNELS = ("kappa", "rho")
 SIGNIFICANCE_FRACTION = 0.05
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("kernels_dir")
     parser.add_argument("benchmark_dir")
     parser.add_argument("output_txt")
     parser.add_argument("--count", type=int, default=17)
-    arguments = parser.parse_args()
+    arguments = parser.parse_args(argv)
 
     groups = load_kernel_groups(arguments.kernels_dir)
     fluid, solid = groups[FLUID_GROUP], groups[SOLID_GROUP]

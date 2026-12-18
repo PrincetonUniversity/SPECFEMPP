@@ -6,9 +6,10 @@ Usage:
 
 Every element is drawn from its own GLL points (triangles between neighbouring
 points, Gouraud-shaded), so nothing is regridded or interpolated across the
-fluid-solid interface. Each kernel has one symmetric colour scale shared by both
-media: the PERCENTILE of |kernel| over fluid and solid together (default 99.5).
-mu and beta exist in the solid only.
+fluid-solid interface. Each kernel is divided by its own scale, the PERCENTILE of
+|kernel| over fluid and solid together (default 99.5), so all panels share one
+colour bar from -1 to 1; the scale is printed in each panel. mu and beta exist
+in the solid only.
 
 The kernels are singular at point sources. For display only, each kernel is
 multiplied by a taper that is zero in the elements within half an element of a
@@ -23,15 +24,24 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 import matplotlib.tri as mtri
 import numpy as np
 import yaml
 
 PANELS = ("kappa", "alpha", "rho", "rhop", "mu", "beta")
-SOLID_ONLY_PANELS = ("mu", "beta")
+KERNEL_TITLES = {
+    "kappa": r"$K_\kappa$",
+    "alpha": r"$K_\alpha$",
+    "rho": r"$K_\rho$",
+    "rhop": r"$K_{\rho'}$",
+    "mu": r"$K_\mu$",
+    "beta": r"$K_\beta$",
+}
 FLUID_GROUP = "acoustic_isotropic"
 SOLID_GROUP = "elastic_psv_isotropic"
 GLL_POINTS = 5
+COLORMAP = plt.get_cmap("RdBu_r")
 
 
 def read_source_positions(line_source_path):
@@ -145,13 +155,19 @@ def source_taper(points_x, points_z, boxes, width):
     return 1.0 - np.exp(-squared_distance / width**2)
 
 
-def main():
+def scale_label(amplitude):
+    """Math text of an amplitude with two significant digits, e.g. 5.7 x 10^{-7}."""
+    mantissa, exponent = f"{amplitude:.1e}".split("e")
+    return rf"$K_{{\max}} = {mantissa} \times 10^{{{int(exponent)}}}$ s m$^{{-3}}$"
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("kernels_dir")
     parser.add_argument("benchmark_dir")
     parser.add_argument("output_png")
     parser.add_argument("--percentile", type=float, default=99.5)
-    arguments = parser.parse_args()
+    arguments = parser.parse_args(argv)
 
     groups = load_kernel_groups(arguments.kernels_dir)
     sources = read_source_positions(
@@ -193,30 +209,23 @@ def main():
             f"{kernel}: scale {amplitudes[kernel]:.3e}; max |K| after taper: {per_medium}"
         )
 
-    figure, axes_grid = plt.subplots(3, 2, figsize=(18, 14), constrained_layout=True)
+    plt.rcParams.update({"font.size": 11, "axes.titlesize": 13})
+    figure, axes_grid = plt.subplots(
+        3, 2, figsize=(10, 8), sharex=True, sharey=True, constrained_layout=True
+    )
     top = max(group["Z"].max() for group in groups.values())
+    right = groups[SOLID_GROUP]["X"].max()
     for axes, kernel in zip(axes_grid.ravel(), PANELS):
         for name, triangulation in triangulations.items():
             if kernel not in tapered[name]:
                 continue
             image = axes.tripcolor(
                 triangulation,
-                tapered[name][kernel],
-                cmap="RdBu_r",
-                vmin=-amplitudes[kernel],
-                vmax=amplitudes[kernel],
+                tapered[name][kernel] / amplitudes[kernel],
+                cmap=COLORMAP,
+                vmin=-1,
+                vmax=1,
                 shading="gouraud",
-            )
-        if kernel in SOLID_ONLY_PANELS:
-            axes.fill_between(seafloor_x, seafloor_z, top, color="0.85", zorder=2)
-            axes.text(
-                0.5 * (seafloor_x[0] + seafloor_x[-1]),
-                0.5 * (seafloor_z.max() + top),
-                "fluid (no shear kernel)",
-                ha="center",
-                va="center",
-                color="0.3",
-                zorder=3,
             )
         axes.plot(
             seafloor_x, seafloor_z, "k", linewidth=0.8, zorder=4, label="interface"
@@ -227,7 +236,7 @@ def main():
             ".",
             color="gold",
             markeredgecolor="k",
-            markersize=2.5,
+            markersize=3.5,
             markeredgewidth=0.3,
             zorder=5,
             label="source line",
@@ -237,25 +246,41 @@ def main():
             "v",
             color="limegreen",
             markeredgecolor="k",
-            markersize=9,
+            markersize=8,
             zorder=6,
             label="hydrophone",
         )
-        axes.set_title(f"{kernel}  (scale +/- {amplitudes[kernel]:.2e})", fontsize=10)
+        axes.set_facecolor(COLORMAP(0.5))
+        axes.text(
+            0.98,
+            0.96,
+            scale_label(amplitudes[kernel]),
+            transform=axes.transAxes,
+            ha="right",
+            va="top",
+            fontsize=9,
+            zorder=7,
+        )
+        axes.set_title(KERNEL_TITLES[kernel])
         axes.set_aspect("equal")
-        axes.set_xlim(0, groups[SOLID_GROUP]["X"].max())
+        axes.set_xlim(0, right)
         axes.set_ylim(0, top)
-        axes.set_xlabel("x (m)")
-        axes.set_ylabel("z (m)")
-        figure.colorbar(image, ax=axes, shrink=0.85, label=r"kernel (s m$^{-3}$)")
-    axes_grid[0, 0].legend(loc="lower left", fontsize=8)
-    figure.suptitle(
-        "Traveltime kernels at GLL resolution; one colour scale per kernel for both "
-        f"media, clipped at the {arguments.percentile:g}th percentile of |kernel| over "
-        "both media;\nzeroed in the elements within half an element of the source "
-        f"points, with a {width:.0f} m Gaussian edge (display only)"
+        axes.xaxis.set_major_locator(mticker.MultipleLocator(5000))
+        axes.yaxis.set_major_locator(mticker.MultipleLocator(4000))
+        axes.xaxis.set_major_formatter(lambda value, _: f"{value / 1000:g}")
+        axes.yaxis.set_major_formatter(lambda value, _: f"{value / 1000:g}")
+        axes.label_outer()
+    for axes in axes_grid[-1]:
+        axes.set_xlabel("x (km)")
+    for axes in axes_grid[:, 0]:
+        axes.set_ylabel("z (km)")
+    axes_grid[0, 0].legend(loc="upper left", fontsize=9, frameon=False)
+    colorbar = figure.colorbar(
+        image, ax=axes_grid, location="bottom", shrink=0.5, aspect=40, pad=0.03
     )
-    figure.savefig(arguments.output_png, dpi=150, bbox_inches="tight")
+    colorbar.set_label(r"$K / K_{\max}$")
+    colorbar.set_ticks([-1, -0.5, 0, 0.5, 1])
+    figure.savefig(arguments.output_png, dpi=200)
     plt.close(figure)
     print(f"Written: {arguments.output_png}")
 

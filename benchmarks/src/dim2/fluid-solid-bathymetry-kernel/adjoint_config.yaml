@@ -14,25 +14,25 @@ parameters:
       time-marching:
         time-scheme:
           type: Newmark
-          dt: @TIME_STEP@
-          nstep: @NUMBER_OF_STEPS@
+          dt: 1.5e-3
+          nstep: 3070
 
     simulation-mode:
       combined:
         reader:
           wavefield:
             format: npy
-            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/ForwardWavefield
+            directory: OUTPUT_FILES
         writer:
           seismogram:
             format: ascii
-            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/results_backward
+            directory: OUTPUT_FILES/seismograms_backward
           kernels:
             format: npy
-            directory: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/kernels
+            directory: OUTPUT_FILES/kernels
 
   receivers:
-    stations: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/STATIONS
+    stations: OUTPUT_FILES/STATIONS
     angle: 0.0
     seismogram-type:
       - pressure
@@ -43,11 +43,11 @@ parameters:
     number-of-runs: 1
 
   databases:
-    mesh-database: @CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/database.bin
+    mesh-database: OUTPUT_FILES/database.bin
 
   sources:
     YAML:
-      - @CURRENT_BENCHMARK_BUILD_DIR@/line_source.yaml
-      - @CURRENT_BENCHMARK_BUILD_DIR@/adjoint_source.yaml
+      - line_source.yaml
+      - adjoint_source.yaml
 
-  log-file: "@CURRENT_BENCHMARK_BUILD_DIR@/OUTPUT_FILES/output_adjoint"
+  log-file: "OUTPUT_FILES/output_adjoint"

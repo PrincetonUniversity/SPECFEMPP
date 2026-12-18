@@ -9,4 +9,4 @@ sources:
       External:
         format: ascii
         stf:
-          P-component: @CURRENT_BENCHMARK_BUILD_DIR@/adjoint_sources/AA.S0001.S2.FXP.adj
+          P-component: OUTPUT_FILES/adjoint_sources/AA.S0001.S2.CXP.adj
