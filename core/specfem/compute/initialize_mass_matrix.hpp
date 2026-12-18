@@ -22,9 +22,9 @@ namespace specfem::compute {
  *
  * Accumulates the local (per-rank) mass-matrix contributions for the medium and
  * wavefield identified by @p Tags, iterating over all property/attenuation/
- * boundary combinations. When @p Tags carries an `mpi_tag`, only the matching
- * (inner/outer) element subset is computed, enabling communication-computation
- * overlap; otherwise all elements are computed.
+ * boundary/gravity combinations. When @p Tags carries an `mpi_tag`, only the
+ * matching (inner/outer) element subset is computed, enabling
+ * communication-computation overlap; otherwise all elements are computed.
  *
  * @tparam NGLL Number of GLL points
  * @tparam Tags Compile-time tags (dimension, wavefield, medium[, mpi_tag])
@@ -48,7 +48,8 @@ void compute_mass_matrix(
           BOUNDARY_SET(none, acoustic_free_surface, stacey,
                        composite_stacey_dirichlet) *
           specfem::tag_dispatch::wavefield_set<wavefield_tag>{} *
-          specfem::tag_dispatch::mpi_set<mpi_tag>{},
+          specfem::tag_dispatch::mpi_set<mpi_tag>{} *
+          GRAVITY_SET(none, cowling),
       [&]<typename ElementTags>() {
         specfem::compute::impl::compute_mass_matrix<NGLL, ElementTags>(
             dt, assembly);

@@ -5,29 +5,38 @@
 //   is_valid_property_combo (dim × medium × property)
 //   is_valid_material_combo (dim × medium × property × attenuation)
 //   is_valid_boundary_combo (dim × medium × property × boundary)
-//   is_valid_full_combo     (dim × medium × property × attenuation × boundary)
+//   is_valid_full_combo     (dim × medium × property × attenuation × boundary
+//                            × gravity)
+//   is_valid_gravity_combo  (dim × medium × gravity)
+//   is_valid                (gravity branch of the generic tuple dispatcher)
 //
 // Both runtime (EXPECT_TRUE/FALSE) and compile-time (static_assert) coverage.
 
+#include "specfem/tag_dispatch/element_combinations.hpp"
 #include "specfem/tag_dispatch/is_valid.hpp"
 #include <gtest/gtest.h>
 
 using specfem::tag_dispatch::impl::BoundaryComboTuple;
 using specfem::tag_dispatch::impl::ElementTagTuple;
+using specfem::tag_dispatch::impl::GravityComboTuple;
+using specfem::tag_dispatch::impl::is_valid;
 using specfem::tag_dispatch::impl::is_valid_boundary_combo;
 using specfem::tag_dispatch::impl::is_valid_full_combo;
+using specfem::tag_dispatch::impl::is_valid_gravity_combo;
 using specfem::tag_dispatch::impl::is_valid_material_combo;
 using specfem::tag_dispatch::impl::is_valid_medium_combo;
 using specfem::tag_dispatch::impl::is_valid_property_combo;
 using specfem::tag_dispatch::impl::MaterialTagTuple;
 using specfem::tag_dispatch::impl::MediumTagTuple;
 using specfem::tag_dispatch::impl::PropertyComboTuple;
+using specfem::tag_dispatch::impl::TagValueTuple;
 
 using D = specfem::element::dimension_tag;
 using M = specfem::element::medium_tag;
 using P = specfem::element::property_tag;
 using A = specfem::element::attenuation_tag;
 using B = specfem::element::boundary_tag;
+using G = specfem::element::gravity_tag;
 
 // ── is_valid_medium_combo ─────────────────────────────────────────────
 
@@ -242,49 +251,130 @@ TEST(IsValidBoundary, Poroelastic_NoneOrStacey) {
 
 TEST(IsValidFull, ValidCombos) {
   EXPECT_TRUE(is_valid_full_combo(
-      { D::dim2, M::elastic_psv, P::isotropic, A::none, B::none }));
-  EXPECT_TRUE(is_valid_full_combo({ D::dim2, M::elastic_psv, P::isotropic,
-                                    A::constant_isotropic, B::stacey }));
+      { D::dim2, M::elastic_psv, P::isotropic, A::none, B::none, G::none }));
+  EXPECT_TRUE(
+      is_valid_full_combo({ D::dim2, M::elastic_psv, P::isotropic,
+                            A::constant_isotropic, B::stacey, G::none }));
   EXPECT_TRUE(is_valid_full_combo({ D::dim2, M::acoustic, P::isotropic, A::none,
-                                    B::acoustic_free_surface }));
-  EXPECT_TRUE(is_valid_full_combo(
-      { D::dim3, M::elastic, P::isotropic, A::constant_isotropic, B::none }));
-  EXPECT_TRUE(is_valid_full_combo(
-      { D::dim3, M::elastic, P::anisotropic, A::constant_isotropic, B::none }));
+                                    B::acoustic_free_surface, G::none }));
+  EXPECT_TRUE(is_valid_full_combo({ D::dim3, M::elastic, P::isotropic,
+                                    A::constant_isotropic, B::none, G::none }));
+  EXPECT_TRUE(is_valid_full_combo({ D::dim3, M::elastic, P::anisotropic,
+                                    A::constant_isotropic, B::none, G::none }));
 }
 
 TEST(IsValidFull, InvalidByMaterial) {
   // Cosserat does not allow constant_isotropic attenuation
   EXPECT_FALSE(
       is_valid_full_combo({ D::dim2, M::elastic_psv_t, P::isotropic_cosserat,
-                            A::constant_isotropic, B::none }));
+                            A::constant_isotropic, B::none, G::none }));
 }
 
 TEST(IsValidFull, InvalidByBoundary) {
   // acoustic_free_surface not allowed on elastic_psv (dim2)
-  EXPECT_FALSE(is_valid_full_combo({ D::dim2, M::elastic_psv, P::isotropic,
-                                     A::none, B::acoustic_free_surface }));
+  EXPECT_FALSE(
+      is_valid_full_combo({ D::dim2, M::elastic_psv, P::isotropic, A::none,
+                            B::acoustic_free_surface, G::none }));
   // composite_stacey_dirichlet not allowed on elastic (dim3)
   EXPECT_FALSE(is_valid_full_combo({ D::dim3, M::elastic, P::isotropic, A::none,
-                                     B::composite_stacey_dirichlet }));
+                                     B::composite_stacey_dirichlet, G::none }));
 }
 
 TEST(IsValidFull, Dim3StaceyAndAcousticFreeSurface) {
   // stacey is now valid on dim3 for both elastic and acoustic
   EXPECT_TRUE(is_valid_full_combo(
-      { D::dim3, M::elastic, P::isotropic, A::none, B::stacey }));
+      { D::dim3, M::elastic, P::isotropic, A::none, B::stacey, G::none }));
   EXPECT_TRUE(is_valid_full_combo({ D::dim3, M::acoustic, P::isotropic, A::none,
-                                    B::acoustic_free_surface }));
+                                    B::acoustic_free_surface, G::none }));
   EXPECT_TRUE(is_valid_full_combo(
-      { D::dim3, M::acoustic, P::isotropic, A::none, B::stacey }));
+      { D::dim3, M::acoustic, P::isotropic, A::none, B::stacey, G::none }));
   EXPECT_TRUE(is_valid_full_combo({ D::dim3, M::acoustic, P::isotropic, A::none,
-                                    B::composite_stacey_dirichlet }));
+                                    B::composite_stacey_dirichlet, G::none }));
 }
 
 TEST(IsValidFull, InvalidByMedium) {
   // elastic (dim3-only medium) used on dim2
   EXPECT_FALSE(is_valid_full_combo(
-      { D::dim2, M::elastic, P::isotropic, A::none, B::none }));
+      { D::dim2, M::elastic, P::isotropic, A::none, B::none, G::none }));
+}
+
+// ── is_valid_gravity_combo ────────────────────────────────────────────
+
+TEST(IsValidGravity, NoneValidForAllMedia) {
+  for (auto m : { M::elastic_psv, M::elastic_sh, M::elastic_psv_t, M::acoustic,
+                  M::poroelastic, M::electromagnetic_te })
+    EXPECT_TRUE(is_valid_gravity_combo({ D::dim2, m, G::none }));
+  for (auto m : { M::elastic, M::acoustic, M::elastic_spin })
+    EXPECT_TRUE(is_valid_gravity_combo({ D::dim3, m, G::none }));
+}
+
+TEST(IsValidGravity, CowlingOnlyForDim3ElasticAndAcoustic) {
+  EXPECT_TRUE(is_valid_gravity_combo({ D::dim3, M::elastic, G::cowling }));
+  EXPECT_TRUE(is_valid_gravity_combo({ D::dim3, M::acoustic, G::cowling }));
+  EXPECT_FALSE(
+      is_valid_gravity_combo({ D::dim3, M::elastic_spin, G::cowling }));
+  for (auto m : { M::elastic_psv, M::elastic_sh, M::elastic_psv_t, M::acoustic,
+                  M::poroelastic, M::electromagnetic_te })
+    EXPECT_FALSE(is_valid_gravity_combo({ D::dim2, m, G::cowling }));
+}
+
+// ── is_valid: gravity branch of the generic dispatcher ────────────────
+
+using FullGravityTuple = TagValueTuple<D, M, P, A, B, G>;
+
+TEST(IsValidGravity, GenericDispatcherAppliesGravityFilter) {
+  EXPECT_TRUE(is_valid(FullGravityTuple{ D::dim3, M::elastic, P::isotropic,
+                                         A::none, B::none, G::cowling }));
+  EXPECT_TRUE(is_valid(FullGravityTuple{ D::dim3, M::elastic_spin,
+                                         P::isotropic_cosserat, A::none,
+                                         B::none, G::none }));
+  EXPECT_FALSE(is_valid(FullGravityTuple{ D::dim3, M::elastic_spin,
+                                          P::isotropic_cosserat, A::none,
+                                          B::none, G::cowling }));
+  EXPECT_FALSE(is_valid(FullGravityTuple{ D::dim2, M::acoustic, P::isotropic,
+                                          A::none, B::none, G::cowling }));
+}
+
+TEST(IsValidGravity, FullComboAppliesGravityFilter) {
+  EXPECT_TRUE(is_valid_full_combo(
+      { D::dim3, M::elastic, P::isotropic, A::none, B::none, G::cowling }));
+  EXPECT_TRUE(is_valid_full_combo(
+      { D::dim3, M::acoustic, P::isotropic, A::none, B::none, G::cowling }));
+  EXPECT_FALSE(
+      is_valid_full_combo({ D::dim3, M::elastic_spin, P::isotropic_cosserat,
+                            A::none, B::none, G::cowling }));
+  EXPECT_FALSE(is_valid_full_combo(
+      { D::dim2, M::elastic_psv, P::isotropic, A::none, B::none, G::cowling }));
+}
+
+// (dimension, medium, gravity) keys of the gravity containers.
+using MediumGravityTuple = TagValueTuple<D, M, G>;
+
+TEST(IsValidGravity, GenericDispatcherValidatesMediumGravityKeys) {
+  EXPECT_TRUE(is_valid(MediumGravityTuple{ D::dim3, M::elastic, G::cowling }));
+  EXPECT_TRUE(is_valid(MediumGravityTuple{ D::dim3, M::acoustic, G::none }));
+  EXPECT_FALSE(
+      is_valid(MediumGravityTuple{ D::dim3, M::elastic_spin, G::cowling }));
+  // The medium itself must be valid for the dimension.
+  EXPECT_FALSE(
+      is_valid(MediumGravityTuple{ D::dim3, M::poroelastic, G::none }));
+  EXPECT_FALSE(is_valid(MediumGravityTuple{ D::dim2, M::elastic, G::none }));
+}
+
+// A full element tuple without a gravity slot is an element without gravity.
+TEST(IsValidGravity, GenericDispatcherDefaultsToNoGravity) {
+  using FullTuple = TagValueTuple<D, M, P, A, B>;
+  EXPECT_TRUE(is_valid(
+      FullTuple{ D::dim3, M::elastic, P::isotropic, A::none, B::none }));
+  EXPECT_TRUE(is_valid(
+      FullTuple{ D::dim2, M::elastic_psv, P::isotropic, A::none, B::stacey }));
+}
+
+TEST(IsValidGravity, GenericDispatcherStillAppliesOtherRules) {
+  // A valid gravity tag must not mask an invalid boundary.
+  EXPECT_FALSE(
+      is_valid(FullGravityTuple{ D::dim3, M::elastic, P::isotropic, A::none,
+                                 B::composite_stacey_dirichlet, G::cowling }));
 }
 
 // ── compile-time static_assert ────────────────────────────────────────
@@ -322,8 +412,32 @@ static_assert(!is_valid_boundary_combo({ D::dim3, M::elastic, P::isotropic,
                                          B::composite_stacey_dirichlet }));
 
 static_assert(is_valid_full_combo({ D::dim2, M::elastic_psv, P::isotropic,
-                                    A::none, B::stacey }));
+                                    A::none, B::stacey, G::none }));
 static_assert(!is_valid_full_combo({ D::dim2, M::elastic_psv, P::isotropic,
-                                     A::none, B::acoustic_free_surface }));
+                                     A::none, B::acoustic_free_surface,
+                                     G::none }));
+
+static_assert(is_valid_gravity_combo({ D::dim3, M::elastic, G::cowling }));
+
+// Gravity tuple shapes the generic dispatcher accepts. Any other shape is
+// rejected at compile time, because part of it would go unchecked.
+using specfem::tag_dispatch::impl::has_supported_gravity_shape;
+using MpiTag = specfem::element::mpi_tag;
+using Connection = specfem::element_connections::type;
+using Interface = specfem::element_coupling::interface_tag;
+static_assert(has_supported_gravity_shape<TagValueTuple<D, M, P, A, B>>());
+static_assert(has_supported_gravity_shape<TagValueTuple<D, M, G>>());
+static_assert(has_supported_gravity_shape<TagValueTuple<D, M, P, A, B, G>>());
+static_assert(
+    has_supported_gravity_shape<TagValueTuple<D, M, MpiTag, P, A, B, G>>());
+static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, B, G>>());
+static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, A, G>>());
+static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, P, G>>());
+static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, P, B, G>>());
+static_assert(!has_supported_gravity_shape<TagValueTuple<D, M, P, A, G>>());
+static_assert(!has_supported_gravity_shape<TagValueTuple<M, G>>());
+static_assert(
+    !has_supported_gravity_shape<TagValueTuple<D, Connection, Interface, G>>());
+static_assert(!is_valid_gravity_combo({ D::dim2, M::acoustic, G::cowling }));
 
 } // namespace

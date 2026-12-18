@@ -59,6 +59,11 @@
   specfem::tag_dispatch::wavefield_set<_SPECFEM_TAG_ENUM(_SPECFEM_WF_VAL,      \
                                                          __VA_ARGS__)> {}
 
+#define _SPECFEM_GRAV_VAL(s, _, v) specfem::element::gravity_tag::v
+#define GRAVITY_SET(...)                                                       \
+  specfem::tag_dispatch::gravity_set<_SPECFEM_TAG_ENUM(_SPECFEM_GRAV_VAL,      \
+                                                       __VA_ARGS__)> {}
+
 #define _SPECFEM_MPI_VAL(s, _, v) specfem::element::mpi_tag::v
 #define MPI_SET(...)                                                           \
   specfem::tag_dispatch::mpi_set<_SPECFEM_TAG_ENUM(_SPECFEM_MPI_VAL,           \

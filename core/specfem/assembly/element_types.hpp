@@ -20,6 +20,7 @@ template <> struct ElementSets<specfem::element::dimension_tag::dim2> {
   constexpr static auto attenuation_set =
       ATTENUATION_SET(none, constant_isotropic);
   constexpr static auto mpi_set = MPI_SET(inner, outer);
+  constexpr static auto gravity_set = GRAVITY_SET(none);
 };
 
 template <> struct ElementSets<specfem::element::dimension_tag::dim3> {
@@ -33,6 +34,7 @@ template <> struct ElementSets<specfem::element::dimension_tag::dim3> {
   constexpr static auto attenuation_set =
       ATTENUATION_SET(none, constant_isotropic);
   constexpr static auto mpi_set = MPI_SET(inner, outer);
+  constexpr static auto gravity_set = GRAVITY_SET(none, cowling);
 };
 } // namespace element_types_impl
 

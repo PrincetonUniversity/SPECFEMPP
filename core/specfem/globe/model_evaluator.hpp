@@ -78,7 +78,16 @@ public:
     double range_max = 0.0;      ///< Maximum radius divided by planet radius.
     double center_density = 0.0; ///< Innermost solid material weight, kg/m^3.
     double center_gradient =
-        0.0; ///< Inward acceleration gradient at r=0, 1/s^2.
+        0.0;                  ///< Inward acceleration gradient at r=0, 1/s^2.
+    double minus_g_cmb = 0.0; ///< Inward acceleration at the CMB, m/s^2.
+    double minus_g_icb = 0.0; ///< Inward acceleration at the ICB, m/s^2.
+    /// ICB radius of the profile that fills `density`, m. This is the
+    /// planet's gravity reference profile (PREM for Earth), so it can differ
+    /// from the selected model's RICB.
+    double density_r_icb = 0.0;
+    double density_r_cmb = 0.0; ///< CMB radius of the same profile, m.
+    double rho_top_oc = 0.0;    ///< Outer-core density at the CMB, kg/m^3.
+    double rho_bottom_oc = 0.0; ///< Outer-core density at the ICB, kg/m^3.
     std::vector<double> minus_gravity;       ///< Inward acceleration, m/s^2.
     std::vector<double> minus_deriv_gravity; ///< Radial derivative, 1/s^2.
     std::vector<double> density;             ///< Material density, kg/m^3.

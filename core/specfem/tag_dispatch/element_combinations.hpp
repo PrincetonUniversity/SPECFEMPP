@@ -72,6 +72,20 @@ template <specfem::element::boundary_tag... Vs> struct boundary_set {
 };
 
 /**
+ * @brief Tag-set type for gravity approximation values.
+ *
+ * Combos are filtered by `is_valid_gravity_combo`: `cowling` survives only for
+ * gravity-capable media.
+ *
+ * @tparam Vs  One or more `gravity_tag` enumerators to include.
+ */
+template <specfem::element::gravity_tag... Vs> struct gravity_set {
+  using tag_enum = specfem::element::gravity_tag;
+  static constexpr std::array<specfem::element::gravity_tag, sizeof...(Vs)>
+      values{ { Vs... } };
+};
+
+/**
  * @brief Tag-set type for MPI partition classification values.
  *
  * @tparam Vs  One or more `mpi_tag` enumerators to include.
@@ -118,11 +132,49 @@ template <specfem::simulation::field_type... Vs> struct wavefield_set {
 namespace impl {
 
 /**
+ * @brief Whether `is_valid` can validate the gravity slot of a tuple type.
+ *
+ * A gravity tag is validated in two tuple shapes only: full element tuples
+ * (dimension, medium, property, attenuation, boundary, gravity) and the
+ * (dimension, medium, gravity) keys of the gravity containers. Non-physical
+ * slots (wavefield, mpi) may be added to either. In any other shape, such as
+ * a tuple that also carries a boundary but no property, or an interface
+ * tuple, part of the tuple would go unchecked.
+ *
+ * @tparam Tuple  A `TagValueTuple` specialisation.
+ * @return `true` if the tuple has no gravity slot or has one of the two
+ *         supported shapes.
+ */
+template <typename Tuple> constexpr bool has_supported_gravity_shape() {
+  using D = specfem::element::dimension_tag;
+  using M = specfem::element::medium_tag;
+  using P = specfem::element::property_tag;
+  using A = specfem::element::attenuation_tag;
+  using B = specfem::element::boundary_tag;
+  using G = specfem::element::gravity_tag;
+  using C = specfem::element_connections::type;
+  using I = specfem::element_coupling::interface_tag;
+  using F = specfem::element_coupling::flux_scheme_tag;
+
+  if (!Tuple::template contains<G>())
+    return true;
+  if (!Tuple::template contains<D>() || !Tuple::template contains<M>() ||
+      Tuple::template contains<C>() || Tuple::template contains<I>() ||
+      Tuple::template contains<F>())
+    return false;
+
+  constexpr bool has_p = Tuple::template contains<P>();
+  constexpr bool has_a = Tuple::template contains<A>();
+  constexpr bool has_b = Tuple::template contains<B>();
+  return (has_p && has_a && has_b) || (!has_p && !has_a && !has_b);
+}
+
+/**
  * @brief Validate a `TagValueTuple` of element or coupling tags, independent of
  *        slot order.
  *
  * Validity depends only on the *physical* tags present — dimension, medium,
- * property, attenuation, boundary for elements; connection, interface,
+ * property, attenuation, boundary, gravity for elements; connection, interface,
  * boundary, flux for couplings. Each tag is located by its enum *type*, and
  * dispatch keys on *which* physical tag types appear, not on their slot
  * positions. As a result, slot ordering and interleaved non-physical tags
@@ -139,6 +191,12 @@ template <typename Tuple> constexpr bool is_valid(const Tuple &t) {
   using A = specfem::element::attenuation_tag;
   using B = specfem::element::boundary_tag;
   using C = specfem::element_connections::type;
+
+  // Checked before any branch is chosen, so no branch can drop a gravity tag
+  // or the tags next to it.
+  static_assert(has_supported_gravity_shape<Tuple>(),
+                "gravity_tag is only supported in full element tuples and "
+                "in (dimension, medium, gravity) tuples");
 
   if constexpr (Tuple::template contains<C>()) {
     // Interface / coupling combinations:
@@ -160,16 +218,19 @@ template <typename Tuple> constexpr bool is_valid(const Tuple &t) {
   } else if constexpr (Tuple::template contains<D>() &&
                        Tuple::template contains<M>()) {
     // Element combinations: dispatch on which material tags are present.
+    using G = specfem::element::gravity_tag;
     const auto d = t.template get_by_type<D>();
     const auto m = t.template get_by_type<M>();
     constexpr bool has_p = Tuple::template contains<P>();
     constexpr bool has_a = Tuple::template contains<A>();
     constexpr bool has_b = Tuple::template contains<B>();
+    constexpr bool has_g = Tuple::template contains<G>();
 
     if constexpr (has_p && has_a && has_b)
-      return is_valid_full_combo({ d, m, t.template get_by_type<P>(),
-                                   t.template get_by_type<A>(),
-                                   t.template get_by_type<B>() });
+      // A tuple without a gravity slot is an element without gravity.
+      return is_valid_full_combo(
+          { d, m, t.template get_by_type<P>(), t.template get_by_type<A>(),
+            t.template get_by_type<B>(), t.template get_by_type<G>() });
     else if constexpr (has_p && has_b)
       return is_valid_boundary_combo(
           { d, m, t.template get_by_type<P>(), t.template get_by_type<B>() });
@@ -178,6 +239,9 @@ template <typename Tuple> constexpr bool is_valid(const Tuple &t) {
           { d, m, t.template get_by_type<P>(), t.template get_by_type<A>() });
     else if constexpr (has_p)
       return is_valid_property_combo({ d, m, t.template get_by_type<P>() });
+    else if constexpr (has_g)
+      return is_valid_medium_combo({ d, m }) &&
+             is_valid_gravity_combo({ d, m, t.template get_by_type<G>() });
     else
       return is_valid_medium_combo({ d, m });
 
