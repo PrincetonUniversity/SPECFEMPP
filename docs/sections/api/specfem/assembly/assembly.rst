@@ -6,6 +6,10 @@
 .. doxygenstruct:: specfem::assembly::assembly
     :members:
 
+The mesh constructors accept a configured host GLL rule. Assembly transfers
+the rule to its device views and uses the same differentiation matrix layout
+on host and device.
+
 Dimension-Specific Implementations
 ----------------------------------
 

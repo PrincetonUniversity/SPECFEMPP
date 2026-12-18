@@ -34,6 +34,21 @@ TEST_F(GlobeAssembly3DTest, ConstructsCompleteAssembly) {
   EXPECT_NE(summary.find("All elements accounted for."), std::string::npos);
 }
 
+TEST_F(GlobeAssembly3DTest, RejectsRuleCountThatDiffersFromMesh) {
+  constexpr auto dim = specfem::element::dimension_tag::dim3;
+  const specfem::quadrature::QuadratureRules<type_real> rules{
+    specfem::quadrature::make_gll<type_real>(assembly->mesh.element_grid.ngllx +
+                                             1)
+  };
+  std::vector<std::shared_ptr<specfem::sources::source<dim>>> sources;
+  const std::vector<std::shared_ptr<specfem::receivers::receiver<dim>>>
+      receivers;
+  EXPECT_THROW((specfem::assembly::assembly<dim>(
+                   assembly->mesh, rules, sources, receivers, {}, 0.0, 0.01, 1,
+                   1, 1, specfem::simulation::type::forward, false, nullptr)),
+               std::runtime_error);
+}
+
 TEST_F(GlobeAssembly3DTest, ReportsGlobeStatistics) {
   const auto &assembled = assembly->assembly;
   const auto &info = assembled.info;

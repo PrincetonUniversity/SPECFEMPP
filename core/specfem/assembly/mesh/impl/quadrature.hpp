@@ -30,16 +30,34 @@ template <specfem::element::dimension_tag DimensionTag> struct GLLQuadrature {
   GLLQuadrature() = default;
 
   /**
+   * @brief Store the host rule in assembly-owned host and device views.
+   * @param rule Host nodes, weights, and nodal derivatives to transfer.
+   */
+  explicit GLLQuadrature(const specfem::quadrature::GllRule<type_real> &rule)
+      : N(rule.count()), xi("assembly GLL nodes", N),
+        weights("assembly GLL weights", N),
+        hprime("assembly GLL derivatives", N, N),
+        h_hprime(Kokkos::create_mirror_view(hprime)),
+        h_xi(Kokkos::create_mirror_view(xi)),
+        h_weights(Kokkos::create_mirror_view(weights)) {
+    Kokkos::deep_copy(h_xi, rule.nodes());
+    Kokkos::deep_copy(h_weights, rule.weights());
+    Kokkos::deep_copy(h_hprime, rule.derivatives());
+    Kokkos::deep_copy(xi, h_xi);
+    Kokkos::deep_copy(weights, h_weights);
+    Kokkos::deep_copy(hprime, h_hprime);
+  }
+
+  /**
    * @brief Constructor from quadrature object.
    *
    * Copies GLL data from source quadrature to device/host views.
    */
   GLLQuadrature(const specfem::quadrature::quadratures &quadratures)
       : N(quadratures.gll.get_N()), xi(quadratures.gll.get_xi()),
-        weights(quadratures.gll.get_w()), h_xi(quadratures.gll.get_hxi()),
-        h_weights(quadratures.gll.get_hw()),
-        hprime(quadratures.gll.get_hprime()),
-        h_hprime(quadratures.gll.get_hhprime()) {}
+        weights(quadratures.gll.get_w()), hprime(quadratures.gll.get_hprime()),
+        h_hprime(quadratures.gll.get_hhprime()),
+        h_xi(quadratures.gll.get_hxi()), h_weights(quadratures.gll.get_hw()) {}
 };
 
 /**
@@ -53,14 +71,7 @@ struct quadrature
 public:
   constexpr static auto dimension_tag = DimensionTag;
 
-  quadrature() = default;
-
-  /**
-   * @brief Constructor from quadrature object.
-   */
-  quadrature(const specfem::quadrature::quadratures &quadratures)
-      : specfem::assembly::mesh_impl::GLLQuadrature<DimensionTag>(quadratures) {
-  }
+  using GLLQuadrature<DimensionTag>::GLLQuadrature;
 };
 
 } // namespace specfem::assembly::mesh_impl

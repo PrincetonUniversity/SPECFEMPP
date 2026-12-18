@@ -66,13 +66,13 @@ public:
    */
   setup(const YAML::Node &parameter_dict);
   /**
-   * @brief Instantiate quadrature objects in x and z dimensions
+   * @brief Instantiate the host quadrature rules selected by the configuration.
    *
-   * @return std::tuple<specfem::quadrature::quadrature,
-   * specfem::quadrature::quadrature> Quadrature objects in x and z dimensions
+   * @return The instantiated host quadrature rules.
    */
-  specfem::quadrature::quadratures instantiate_quadrature() const {
-    return this->quadrature->instantiate();
+  specfem::quadrature::QuadratureRules<type_real>
+  instantiate_quadrature() const {
+    return { specfem::quadrature::make_gll<type_real>(quadrature->get_ngll()) };
   }
   /**
    * @brief Instantiate the Timescheme

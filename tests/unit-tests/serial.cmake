@@ -187,13 +187,21 @@ specfem_add_test(optimization_tests
             Kokkos::kokkos
 )
 
+# In Trilinos builds the GLL rule comes from Intrepid2. The TRILINOS label
+# puts these tests in the Trilinos CI job, which selects tests with -L TRILINOS.
+set(_gll_test_labels "")
+if(SPECFEM_ENABLE_TRILINOS)
+  set(_gll_test_labels TRILINOS)
+endif()
 specfem_add_test(gll_tests
   SOURCES   gll/gll_tests.cpp
+            gll/rule_tests.cpp
   LIBRARIES gtest_main
             specfem::quadrature
             specfem_environment
             point
             -lpthread -lm
+  LABELS    ${_gll_test_labels}
 )
 
 specfem_add_test(quadrature_basis_tests
@@ -1054,6 +1062,14 @@ specfem_add_test(damping_assembler_tests
             ${BOOST_LIBS}
             -lpthread -lm
   LABELS    TRILINOS
+)
+
+specfem_add_test(mesh_quadrature_configuration_tests
+  SOURCES   runtime_configuration/runner.cpp
+            runtime_configuration/quadrature_tests.cpp
+  LIBRARIES specfem::runtime_configuration
+            specfem_environment
+            gtest_main
 )
 
 specfem_add_test(seismogram_sampling_tests

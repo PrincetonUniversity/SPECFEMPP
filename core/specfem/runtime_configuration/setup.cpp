@@ -97,6 +97,14 @@ specfem::runtime_configuration::setup::setup(const YAML::Node &parameter_dict) {
 
   // Get Quadrature info
   if (const YAML::Node &n_quadrature = simulation_setup["quadrature"]) {
+    // Check supplied values before a preset can replace them with defaults.
+    for (const char *key : { "alpha", "beta" }) {
+      if (const auto value = n_quadrature[key];
+          value && value.as<double>() != 0.0) {
+        throw std::runtime_error(
+            "Mesh quadrature supports only GLL (alpha and beta must be zero).");
+      }
+    }
     this->quadrature =
         std::make_unique<specfem::runtime_configuration::quadrature>(
             n_quadrature);

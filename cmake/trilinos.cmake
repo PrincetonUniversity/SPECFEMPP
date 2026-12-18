@@ -30,13 +30,17 @@ if(SPECFEM_ENABLE_TRILINOS)
             "  Trilinos_ROOT and Kokkos_ROOT), or pass -DKokkos_ROOT=<path> to cmake.")
     endif()
 
+    # Intrepid2 generates the GLL nodes and weights in Trilinos builds
+    # (core/specfem/quadrature/gll_rule.cpp). It must come from the same
+    # installation as the solvers so the link has one Teuchos.
     find_package(Trilinos REQUIRED
-        COMPONENTS Tpetra Belos Ifpack2 MueLu Amesos2
+        COMPONENTS Tpetra Belos Ifpack2 MueLu Amesos2 Intrepid2
         HINTS
             ${Trilinos_ROOT}
             ENV Trilinos_ROOT)
 
     add_compile_definitions(SPECFEM_ENABLE_TRILINOS)
+    set(SPECFEM_GLL_GENERATOR "Intrepid2")
 
     # Trilinos dylibs carry "@rpath/..." install names. On macOS, dyld ignores
     # LD_LIBRARY_PATH (all the TROMP modulefiles set) and SIP strips DYLD_*
@@ -60,4 +64,5 @@ if(SPECFEM_ENABLE_TRILINOS)
 
 else()
     message(STATUS "Trilinos support is disabled. Set SPECFEM_ENABLE_TRILINOS to ON to enable it.")
+    set(SPECFEM_GLL_GENERATOR "built-in")
 endif()

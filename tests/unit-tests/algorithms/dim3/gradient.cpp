@@ -306,8 +306,8 @@ std::array<std::array<type_real, 5>, 5>
 init_quadrature(const QuadratureInitializer3D::LAGRANGE &) {
   std::array<std::array<type_real, 5>, 5> quadrature{};
 
-  const specfem::quadrature::gll::gll gll{};
-  const auto hprime = gll.get_hhprime();
+  const auto rule = specfem::quadrature::make_gll<type_real>(5);
+  const auto hprime = rule.derivatives();
   for (int i = 0; i < 5; ++i) {
     for (int j = 0; j < 5; ++j) {
       quadrature[j][i] = hprime(i, j); // Transpose for proper indexing
