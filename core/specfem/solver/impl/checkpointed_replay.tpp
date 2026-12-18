@@ -203,7 +203,7 @@ template <specfem::element::dimension_tag DimensionTag, int NGLL>
 void specfem::solver::impl::CheckpointedReplay<
     DimensionTag, NGLL>::advance_forward(const StepRange &range) {
   for (int step = range.begin_step; step < range.end_step; ++step) {
-    specfem::solver::impl::apply_forward_step<
+    specfem::solver::impl::apply_step<
         NGLL, specfem::simulation::field_type::forward, DimensionTag>(
         time_scheme_, assembly_, mpi_buffers_, step);
   }
@@ -228,7 +228,7 @@ void specfem::solver::impl::CheckpointedReplay<
     }
   }
 
-  specfem::solver::impl::apply_adjoint_step<
+  specfem::solver::impl::apply_step<
       NGLL, specfem::simulation::field_type::adjoint, DimensionTag>(
       time_scheme_, assembly_, mpi_buffers_, step);
   specfem::compute::compute_derivatives<NGLL,
