@@ -8,48 +8,42 @@ seismic wave propagation codes. This benchmark uses the default CUBIT-generated 
 
 ## Running the benchmark
 
-To run the benchmark, you first need to install uv following these
-[instructions](https://docs.astral.sh/uv/getting-started/installation). Once you've done
-so, you can install the dependencies for the benchmarks by running the following
-command in the current directory:
+Install the dependencies following the instructions in the benchmarks README,
+then, from this directory, run
 
 ```bash
-# verify uv is installed
-uv --version
-
-# install dependencies
-uv sync --group examples
-
-```
-
-After installing the dependencies, you can run the benchmark by running the
-following command within the benchmark directory:
-
-```bash
-
-# run the benchmark
 uv run snakemake -j 1
-
-# or to run the benchmark on a slurm cluster
-uv run snakemake --executor slurm -j 1
-
 ```
 
-## Cleaning up
+The workflow can be started from any directory with
+`snakemake -s <path>/Snakefile -j 1`: all of its paths are relative to the
+directory of the `Snakefile`. The executables are taken from the `PATH`, or from
+the `bin_dir` entry of an optional `benchmark_config.yaml` next to the
+`Snakefile`. The simulation is long (100000 time steps); a GPU build is
+recommended.
 
-To clean up the benchmark directory, you can run the following command:
+This runs the mesher, then the simulation, and writes the output to
+`OUTPUT_FILES`:
 
-```bash
+- `OUTPUT_FILES/figures/traces_{X,Z}.png`: record sections of the 10 receivers away
+  from the source.
+- `OUTPUT_FILES/seismograms/AA.S00{01..11}.S2.FX{X,Z}.semd`: displacement
+  seismograms.
+- `OUTPUT_FILES/display/wavefield*.png`: wavefield snapshots, only if the
+  `display` writer is uncommented in `specfem_config.yaml`.
+  `uv run snakemake -j 1 video` combines them into
+  `OUTPUT_FILES/figures/wavefield.mp4`.
 
-# clean up the benchmark
-uv run snakemake clean -j 1
+The reference results are in `reference/`: `traces_X.png` and `traces_Z.png`
+and `wavefield.mp4`, from a GPU run of 1000000 steps (5 s), ten times longer than
+the committed configuration (0.5 s).
 
-```
+Run `uv run snakemake clean -j 1` to remove `OUTPUT_FILES`.
 
 ## Details
 
 - **Mesh**: External mesh from CUBIT (4-node quadrilateral elements)
-- **Source**: Ricker wavelet force source at (5000.0, 3450.0) meters with f0=5.0 Hz
+- **Source**: Ricker wavelet force source in the water layer (it acts as a pressure source) at (5000.0, 3450.0) meters with f0=5.0 Hz
 - **Receivers**: 11 receivers distributed along a horizontal line from x=1000m to x=11000m at z=3450m
 - **Time stepping**: Newmark scheme with dt=5.0e-6s for 100000 steps (0.5s total)
 - **Boundary conditions**: Stacey absorbing conditions on bottom, left, and right edges
@@ -63,10 +57,10 @@ This benchmark includes several directories for mesh generation and alternative 
   - CUBIT journal files
   - Pre-generated CUBIT mesh files (.cub format)
 
-- **MESH-default/** - Default mesh used by the benchmark (included in build)
+- **MESH-default/** - Default mesh used by the benchmark
   - Contains all mesh files needed to run the simulation
 
-- **DATA/** - Parameter files for different mesh configurations
+- **DATA/** - Legacy SPECFEM2D parameter files for different mesh configurations
   - `Par_file` - Default parameter file
   - `Par_file.mesh-improved` - Parameter file for improved meshes
   - `SOURCE` and `SOURCE.mesh-improved` - Source files for different configurations

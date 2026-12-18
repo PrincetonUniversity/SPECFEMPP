@@ -13,9 +13,10 @@ making it an excellent benchmark for validating numerical methods.
     All cookbook files can be copy and pasted from the code blocks below, or you
     can download a zip file containing all the files needed to run this example.
 
-    .. download-folder:: parameter_files
+    .. download-folder:: .
         :filename: marmousi_cookbook.zip
-        :text: Marmou si2 cookbook
+        :text: Marmousi2 cookbook
+        :exclude: CUBIT_meshing DATA improved_mesh_from_* original_mesh_from_*
 
 .. warning::
 
@@ -69,7 +70,8 @@ artifacts.
 .. code:: bash
 
     mkdir -p OUTPUT_FILES
-    mkdir -p OUTPUT_FILES/results
+    mkdir -p OUTPUT_FILES/seismograms
+    mkdir -p OUTPUT_FILES/display
 
     touch specfem_config.yaml
     touch sources.yaml
@@ -93,7 +95,7 @@ in this example, along with a brief description of their contents.
     files using the link provided at the beginning of this cookbook. Or,
     download the just the ``MESH-default`` directory:
 
-    .. download-folder:: parameter_files/MESH-default
+    .. download-folder:: MESH-default
         :filename: MESH-default.zip
         :text: MESH-default
 
@@ -103,7 +105,7 @@ mesh_file
 
 Element connectivity information
 
-.. literalinclude:: parameter_files/MESH-default/mesh_file
+.. literalinclude:: MESH-default/mesh_file
    :caption: MESH-default/mesh_file
    :lines: 1-20
 
@@ -112,7 +114,7 @@ nodes_coords_file
 
 Node coordinates
 
-.. literalinclude:: parameter_files/MESH-default/nodes_coords_file
+.. literalinclude:: MESH-default/nodes_coords_file
    :caption: MESH-default/nodes_coords_file
    :lines: 1-20
 
@@ -121,7 +123,7 @@ materials_file
 
 Material assignments for each element
 
-.. literalinclude:: parameter_files/MESH-default/materials_file
+.. literalinclude:: MESH-default/materials_file
    :caption: MESH-default/materials_file
    :lines: 1-20
 
@@ -130,7 +132,7 @@ nummaterial_velocity_file_marmousi2
 
 Velocity model properties
 
-.. literalinclude:: parameter_files/MESH-default/nummaterial_velocity_file_marmousi2
+.. literalinclude:: MESH-default/nummaterial_velocity_file_marmousi2
    :caption: MESH-default/nummaterial_velocity_file_marmousi2
    :lines: 1-20
 
@@ -139,7 +141,7 @@ free_surface_file
 
 Free surface boundary definition
 
-.. literalinclude:: parameter_files/MESH-default/free_surface_file
+.. literalinclude:: MESH-default/free_surface_file
    :caption: MESH-default/free_surface_file
    :lines: 1-20
 
@@ -148,7 +150,7 @@ absorbing_surface_file
 
 Absorbing boundary conditions
 
-.. literalinclude:: parameter_files/MESH-default/absorbing_surface_file
+.. literalinclude:: MESH-default/absorbing_surface_file
    :caption: MESH-default/absorbing_surface_file
    :lines: 1-20
 
@@ -167,7 +169,7 @@ the mesh files (in ``MESH-default``), and the mesher executable (``xmeshfem2D``)
 Parameter File
 ~~~~~~~~~~~~~~
 
-.. literalinclude:: parameter_files/Par_file
+.. literalinclude:: Par_file
     :caption: Par_file
     :language: bash
     :emphasize-lines: 11,54,64-69,120,130-136
@@ -185,7 +187,7 @@ Receiver Configuration
 The receivers are defined in the Par_file using the receiver set parameters.
 The mesher will automatically generate a STATIONS file based on these parameters:
 
-.. literalinclude:: parameter_files/Par_file
+.. literalinclude:: Par_file
     :caption: Par_file (receiver configuration)
     :language: bash
     :linenos:
@@ -223,12 +225,13 @@ Defining sources
 Next we define the source using a YAML file. For full description on parameters
 used to define sources refer :ref:`source_description`.
 
-.. literalinclude:: parameter_files/sources.yaml
+.. literalinclude:: sources.yaml
     :caption: sources.yaml
     :language: yaml
-    :emphasize-lines: 3-6,12-13
+    :emphasize-lines: 3-5,10-13
 
 In this file, we define a single force source at coordinates (5000.0, 3450.0) meters.
+The source lies in the water layer, where it acts as a pressure source.
 The source uses a Ricker wavelet with a peak frequency of 5.0 Hz, which is appropriate
 for this model given its complex structure and heterogeneity.
 
@@ -240,7 +243,7 @@ set up the solver. To do this we define another YAML file ``specfem_config.yaml`
 For full description on parameters used to configure the solver refer
 :ref:`parameter_documentation`.
 
-.. literalinclude:: parameter_files/specfem_config.yaml
+.. literalinclude:: specfem_config.yaml
     :caption: specfem_config.yaml
     :language: yaml
     :emphasize-lines: 18-27,32-34,58
@@ -248,7 +251,7 @@ For full description on parameters used to configure the solver refer
 Key configuration points for the Marmousi2 simulation:
 
 - **Time step**: ``dt: 5.0e-6`` (5 microseconds) - small enough for numerical stability
-- **Number of steps**: ``nstep: 1000`` - total simulation time of 0.005 seconds
+- **Number of steps**: ``nstep: 100000`` - total simulation time of 0.5 seconds
 - **Quadrature**: ``GLL4`` - 4th order Gauss-Lobatto-Legendre quadrature
 - **Time scheme**: ``Newmark`` - second-order accurate time integration
 - **Output format**: ``ascii`` for seismograms
@@ -274,16 +277,22 @@ Finally, to run the SPECFEM++ solver:
     executable directory is added to your ``PATH``.
 
 The solver will output progress information and save seismograms to
-``OUTPUT_FILES/results/``.
+``OUTPUT_FILES/seismograms/``.
 
 Visualizing seismograms
 -----------------------
 
-Let us now plot the traces generated by the solver using ``obspy``. The following
-Python script reads the ASCII seismogram files and creates plots for each component.
+Let us now plot the traces generated by the solver. The following Python script
+reads the ASCII seismogram files and draws one record section per component:
+time on the horizontal axis, each trace placed at its receiver position, and a
+single amplitude scale shared by all traces. The receiver at the source position
+is left out because its amplitude dwarfs the others; the script finds it from
+``sources.yaml`` and ``OUTPUT_FILES/STATIONS``. The figures are written to
+``OUTPUT_FILES/figures/traces_X.png`` and ``OUTPUT_FILES/figures/traces_Z.png``.
 
-.. literalinclude:: parameter_files/plot_traces.py
+.. literalinclude:: plot_traces.py
     :language: python
+    :caption: plot_traces.py
 
 To run the plotting script:
 
@@ -291,19 +300,22 @@ To run the plotting script:
 
     python plot_traces.py
 
-This will display the seismograms for both X and Z components.
-
 Expected Results
 ~~~~~~~~~~~~~~~~
 
-.. figure:: traces_X.svg
+The figures below are the reference results. The repository workflow writes
+its figures to ``OUTPUT_FILES/figures``. The reference figures and video come
+from a GPU run of 1000000 steps (5 s), ten times longer than the committed
+configuration (0.5 s).
+
+.. figure:: reference/traces_X.png
    :alt: X-component traces
    :width: 800
    :align: center
 
    X-component seismograms from the Marmousi2 simulation
 
-.. figure:: traces_Z.svg
+.. figure:: reference/traces_Z.png
    :alt: Z-component traces
    :width: 800
    :align: center
@@ -324,18 +336,39 @@ off the heterogeneous velocity structure in the Marmousi2 model. You should obse
 If you enabled the display section output in the ``specfem_config.yaml``, you
 should be able to visualize wavefield snapshots using the built in VTK plotter.
 
-The output snapshots will be saved in the ``OUTPUT_FILES/display/`` directory as
-PNGs. If you coalesce them into a video using ``ffmpeg``, the resulting wavefield
-should look like this:
+The ``display`` writer is commented out in ``specfem_config.yaml``;
+uncommenting it writes a wavefield snapshot every 333 time steps as a PNG file
+into ``OUTPUT_FILES/display``.
 
-.. video:: marmousi.mp4
+.. literalinclude:: specfem_config.yaml
+    :language: yaml
+    :caption: specfem_config.yaml
+    :start-at: # display:
+    :end-at: time-interval: 333
+
+If you combine the snapshots into a video using ``ffmpeg``, the resulting
+wavefield looks like the video below. The video is written to
+``OUTPUT_FILES/figures/wavefield.mp4``.
+
+.. code-block:: bash
+
+    ffmpeg -y -framerate 24 -pattern_type glob \
+        -i 'OUTPUT_FILES/display/wavefield*.png' \
+        -vf scale=1280:-2 -c:v libx264 -pix_fmt yuv420p \
+        OUTPUT_FILES/figures/wavefield.mp4
+
+In the repository benchmark, ``snakemake -j 1 video`` runs this step.
+
+.. video:: reference/wavefield.mp4
    :width: 800
    :alt: Wavefield propagation through the Marmousi2 model
    :align: center
 
-   Wavefield propagation through the Marmousi2 model. The source is an explosive
-   moment tensor located at (5000m, 3450m) with 5 Hz Ricker wavelet as source
-   time function. We plot the magnitude of the displacement field.
+   Wavefield propagation through the Marmousi2 model. The source is a pressure
+   source in the water layer at (5000m, 3450m) with a 5 Hz Ricker wavelet as source time
+   function. We plot the magnitude of the displacement field. The reference
+   video comes from a GPU run of 1000000 steps (5 s), ten times longer than the
+   committed configuration (0.5 s).
 
 About the Marmousi2 Model
 -------------------------

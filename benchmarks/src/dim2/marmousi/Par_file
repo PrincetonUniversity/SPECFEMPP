@@ -5,7 +5,7 @@
 #-----------------------------------------------------------
 
 # title of job
-title                           = Marmousi2 simulation
+title                           = Marmousi2 benchmark
 
 # parameters concerning partitioning
 NPROC                           = 1              # number of processes
@@ -70,7 +70,7 @@ record_at_surface_same_vertical = .false.        # receivers inside the medium o
 
 
 # Stationsfilename
-stations_filename               = STATIONS       # file containing the receivers positions and orientations (if not using an existing STATION file)
+stations_filename               = OUTPUT_FILES/STATIONS       # file containing the receivers positions and orientations (if not using an existing STATION file)
 
 
 #-----------------------------------------------------------
